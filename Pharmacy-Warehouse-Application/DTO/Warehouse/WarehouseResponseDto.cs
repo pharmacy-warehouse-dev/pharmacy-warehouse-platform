@@ -9,14 +9,15 @@ namespace Pharmacy_Warehouse_Application.DTO.Warehouse
     public   class WarehouseResponseDto
     {
         public Guid Id { get; init; }
-        public Guid UserId { get; init; }
+        public int PublicId { get; init; }
         public string UserName { get; init; } = string.Empty;
         public string PhoneNumber { get; init; } = string.Empty;
         public string Name { get; init; } = string.Empty;
         public string Governorate { get; init; } = string.Empty;
         public string Address { get; init; } = string.Empty;
         public string OwnerPhone { get; init; } = string.Empty;
-        public string ManagerPhone { get; init; } = string.Empty;
+        public string WhatsAppPhone { get; init; } = string.Empty;
+        public string Email { get; init; } = string.Empty;
         public bool IsActive { get; init; }
         public bool SearchVisible { get; init; }
         public bool CanReceiveOrders { get; init; }

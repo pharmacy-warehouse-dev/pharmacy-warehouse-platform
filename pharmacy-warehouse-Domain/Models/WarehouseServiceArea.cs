@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace pharmacy_warehouse_Domain.Models
 {
-    public class WarehouseServiceArea : BaseEntity
+    public class WarehouseServiceArea 
     {
         private WarehouseServiceArea()
         {
@@ -54,7 +54,10 @@ namespace pharmacy_warehouse_Domain.Models
         public Warehouse Warehouse { get; private set; } = null!;
 
         public User? ApprovedByAdmin { get; private set; }
+        public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
+        public DateTime? UpdatedAt { get; private set; }
 
+        protected void MarkAsUpdated() => UpdatedAt = DateTime.UtcNow;
         public void Approve(Guid approvedByAdminId)
         {
             if (approvedByAdminId == Guid.Empty)
@@ -92,6 +95,8 @@ namespace pharmacy_warehouse_Domain.Models
                 throw new InvalidOperationException(
                     "Active service area must be deactivated before replacing its polygon.");
 
+            if (polygon.SRID != 4326)
+                polygon.SRID = 4326;
             Polygon = polygon;
             ApprovedByAdminId = null;
             ApprovedAt = null;

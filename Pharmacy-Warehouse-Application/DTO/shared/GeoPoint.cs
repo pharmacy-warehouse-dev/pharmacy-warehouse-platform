@@ -10,9 +10,9 @@ namespace Pharmacy_Warehouse_Application.DTO.shared
     public   class GeoPointDto
     {
         [Required, Range(-90, 90)]
-        public double? Latitude { get; init; }
+        public double Latitude { get; init; }
 
         [Required, Range(-180, 180)]
-        public double? Longitude { get; init; }
+        public double Longitude { get; init; }
     }
 }
