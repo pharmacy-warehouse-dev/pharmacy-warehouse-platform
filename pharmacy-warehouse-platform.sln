@@ -1,9 +1,15 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
-VisualStudioVersion = 17.14.36511.14 d17.14
+VisualStudioVersion = 17.14.36511.14
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "pharmacy-warehouse-platform", "pharmacy-warehouse-platform\pharmacy-warehouse-platform.csproj", "{B6CB9AF8-AE79-4428-BD31-775F07F82FDD}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "pharmacy-warehouse-API", "pharmacy-warehouse-platform\pharmacy-warehouse-API.csproj", "{B6CB9AF8-AE79-4428-BD31-775F07F82FDD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pharmacy-Warehouse-Application", "Pharmacy-Warehouse-Application\Pharmacy-Warehouse-Application.csproj", "{2CB0CF0C-1E5C-4BF4-A9C8-742773B65197}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "pharmacy-warehouse-Domain", "pharmacy-warehouse-Domain\pharmacy-warehouse-Domain.csproj", "{BB244BA5-DF1A-44CA-8B5B-CA5F20E5CCFB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "pharmacy-warehouse-Infrastructure", "pharmacy-warehouse-Infrastructure\pharmacy-warehouse-Infrastructure.csproj", "{C8495BC7-AF1A-4498-9F79-C90CE632D787}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -15,6 +21,18 @@ Global
 		{B6CB9AF8-AE79-4428-BD31-775F07F82FDD}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B6CB9AF8-AE79-4428-BD31-775F07F82FDD}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B6CB9AF8-AE79-4428-BD31-775F07F82FDD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2CB0CF0C-1E5C-4BF4-A9C8-742773B65197}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2CB0CF0C-1E5C-4BF4-A9C8-742773B65197}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2CB0CF0C-1E5C-4BF4-A9C8-742773B65197}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2CB0CF0C-1E5C-4BF4-A9C8-742773B65197}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BB244BA5-DF1A-44CA-8B5B-CA5F20E5CCFB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BB244BA5-DF1A-44CA-8B5B-CA5F20E5CCFB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BB244BA5-DF1A-44CA-8B5B-CA5F20E5CCFB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BB244BA5-DF1A-44CA-8B5B-CA5F20E5CCFB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C8495BC7-AF1A-4498-9F79-C90CE632D787}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C8495BC7-AF1A-4498-9F79-C90CE632D787}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C8495BC7-AF1A-4498-9F79-C90CE632D787}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C8495BC7-AF1A-4498-9F79-C90CE632D787}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
