@@ -11,9 +11,15 @@ namespace pharmacy_warehouse_platform
             var builder = WebApplication.CreateBuilder(args);
 
             // Add services to the container.
-            var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-              ?? throw new InvalidOperationException(
-                  "Connection string 'DefaultConnection' was not configured.");
+            var connectionString =
+       builder.Configuration.GetConnectionString("DefaultConnection");
+
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                throw new InvalidOperationException(
+                    "Connection string 'DefaultConnection' was not configured. " +
+                    "Please configure ConnectionStrings__DefaultConnection environment variable.");
+            }
 
             // AddDbContext registers ApplicationDbContext with a scoped lifetime by default.
             builder.Services.AddDbContext<ApplicationDbContext>(options =>

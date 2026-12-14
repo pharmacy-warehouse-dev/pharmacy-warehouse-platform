@@ -18,6 +18,17 @@ packages/
 
 ## Logs
 *.log
+  
+
+## Environment Variables
+.env
+.env.*
+!.env.example
+
+## Application Settings
+appsettings.*.json
+!appsettings.example.json
+
 
 ## OS
 .DS_Store
