@@ -38,7 +38,52 @@ public sealed class ApplicationDbContext
         var entity = modelBuilder.Entity<User>();
 
         // User and all derived entities use TPH because they inherit from IdentityUser<Guid>.
-        entity.ToTable("AspNetUsers");
+        entity.ToTable("AspNetUsers", table =>
+            {
+            table.HasCheckConstraint("CK_AspNetUsers_AccountType", "\"AccountType\" IN (1, 2, 3, 4)");
+            table.HasCheckConstraint("CK_AspNetUsers_AdminRole", "\"Role\" IN (1, 2, 3)");
+                table.HasCheckConstraint(
+          "CK_AspNetUsers_PatientRequiredFields",
+          "\"UserType\" <> 'Patient' OR (" +
+          "\"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 " +
+          "AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 " +
+          "AND \"District\" IS NOT NULL AND length(trim(\"District\")) > 0 " +
+          "AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 " +
+          "AND \"Landmark\" IS NOT NULL AND length(trim(\"Landmark\")) > 0 " +
+          "AND \"GpsLocation\" IS NOT NULL " +
+          "AND ST_SRID(\"GpsLocation\") = 4326 " +
+          "AND ST_X(\"GpsLocation\") BETWEEN -180 AND 180 " +
+          "AND ST_Y(\"GpsLocation\") BETWEEN -90 AND 90)");
+
+                table.HasCheckConstraint(
+                    "CK_AspNetUsers_PharmacyRequiredFields",
+                    "\"UserType\" <> 'Pharmacy' OR (" +
+                    "\"Name\" IS NOT NULL AND length(trim(\"Name\")) > 0 " +
+                    "AND \"OwnerPhone\" IS NOT NULL AND length(trim(\"OwnerPhone\")) > 0 " +
+                    "AND \"PurchasingManagerPhone\" IS NOT NULL AND length(trim(\"PurchasingManagerPhone\")) > 0 " +
+                    "AND \"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 " +
+                    "AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 " +
+                    "AND \"DistrictOrMarkaz\" IS NOT NULL AND length(trim(\"DistrictOrMarkaz\")) > 0 " +
+                    "AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 " +
+                    "AND \"LicensePhoto\" IS NOT NULL AND length(trim(\"LicensePhoto\")) > 0 " +
+                    "AND \"LocationPin\" IS NOT NULL " +
+                    "AND ST_SRID(\"LocationPin\") = 4326 " +
+                    "AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 " +
+                    "AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90 " +
+                    "AND \"ApprovalStatus\" IN (1, 2, 3) " +
+                    "AND ((\"IsOwner\" = TRUE AND \"ParentPharmacyId\" IS NULL) OR " +
+                    "(\"IsOwner\" = FALSE AND \"ParentPharmacyId\" IS NOT NULL)))");
+
+                table.HasCheckConstraint(
+                    "CK_AspNetUsers_WarehouseCommissionPercentage",
+                    "\"CommissionPercentage\" BETWEEN 0 AND 100");
+
+                table.HasCheckConstraint(
+                    "CK_AspNetUsers_WarehouseMinOrderAmount",
+                    "\"MinOrderAmount\" >= 0");
+            }
+
+            );
         entity.HasDiscriminator<string>("UserType")
             .HasValue<User>("User")
             .HasValue<Patient>("Patient")
@@ -62,14 +107,14 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.IsActiveUser).IsRequired().HasDefaultValue(true);
         entity.Property(x => x.CreatedAt).IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
         entity.Property(x => x.UpdatedAt).IsRequired(false);
-        entity.HasCheckConstraint("CK_AspNetUsers_AccountType", "\"AccountType\" IN (1, 2, 3, 4)");
+       // entity.HasCheckConstraint("CK_AspNetUsers_AccountType", "\"AccountType\" IN (1, 2, 3, 4)");
     }
 
     private static void ConfigureAdmin(ModelBuilder modelBuilder)
     {
         var entity = modelBuilder.Entity<Admin>();
         entity.Property(x => x.Role).HasConversion<int>().IsRequired();
-        entity.HasCheckConstraint("CK_AspNetUsers_AdminRole", "\"Role\" IN (1, 2, 3)");
+       // entity.HasCheckConstraint("CK_AspNetUsers_AdminRole", "\"Role\" IN (1, 2, 3)");
     }
 
     private static void ConfigurePatient(ModelBuilder modelBuilder)
@@ -81,18 +126,7 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.Street).HasMaxLength(300).IsRequired(false);
         entity.Property(x => x.Landmark).HasMaxLength(200).IsRequired(false);
         entity.Property(x => x.GpsLocation).HasColumnType("geometry(Point,4326)").IsRequired(false);
-        entity.HasCheckConstraint(
-            "CK_AspNetUsers_PatientRequiredFields",
-            "\"UserType\" <> 'Patient' OR (" +
-            "\"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 " +
-            "AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 " +
-            "AND \"District\" IS NOT NULL AND length(trim(\"District\")) > 0 " +
-            "AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 " +
-            "AND \"Landmark\" IS NOT NULL AND length(trim(\"Landmark\")) > 0 " +
-            "AND \"GpsLocation\" IS NOT NULL " +
-            "AND ST_SRID(\"GpsLocation\") = 4326 " +
-            "AND ST_X(\"GpsLocation\") BETWEEN -180 AND 180 " +
-            "AND ST_Y(\"GpsLocation\") BETWEEN -90 AND 90)");
+       
     }
 
     private static void ConfigurePharmacy(ModelBuilder modelBuilder)
@@ -121,25 +155,7 @@ public sealed class ApplicationDbContext
             .WithMany()
             .HasForeignKey(x => x.ReviewedByAdminId)
             .OnDelete(DeleteBehavior.SetNull);
-
-        entity.HasCheckConstraint(
-            "CK_AspNetUsers_PharmacyRequiredFields",
-            "\"UserType\" <> 'Pharmacy' OR (" +
-            "\"Name\" IS NOT NULL AND length(trim(\"Name\")) > 0 " +
-            "AND \"OwnerPhone\" IS NOT NULL AND length(trim(\"OwnerPhone\")) > 0 " +
-            "AND \"PurchasingManagerPhone\" IS NOT NULL AND length(trim(\"PurchasingManagerPhone\")) > 0 " +
-            "AND \"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 " +
-            "AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 " +
-            "AND \"DistrictOrMarkaz\" IS NOT NULL AND length(trim(\"DistrictOrMarkaz\")) > 0 " +
-            "AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 " +
-            "AND \"LicensePhoto\" IS NOT NULL AND length(trim(\"LicensePhoto\")) > 0 " +
-            "AND \"LocationPin\" IS NOT NULL " +
-            "AND ST_SRID(\"LocationPin\") = 4326 " +
-            "AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 " +
-            "AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90 " +
-            "AND \"ApprovalStatus\" IN (1, 2, 3) " +
-            "AND ((\"IsOwner\" = TRUE AND \"ParentPharmacyId\" IS NULL) OR " +
-            "(\"IsOwner\" = FALSE AND \"ParentPharmacyId\" IS NOT NULL)))");
+ 
     }
 
     private static void ConfigureWarehouse(ModelBuilder modelBuilder)
@@ -157,14 +173,18 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.CreditPurchaseEnabled).IsRequired().HasDefaultValue(false);
         entity.Property(x => x.CommissionPercentage).HasPrecision(5, 2).IsRequired();
         entity.Property(x => x.MinOrderAmount).HasPrecision(18, 2).IsRequired();
-        entity.HasCheckConstraint("CK_AspNetUsers_WarehouseCommissionPercentage", "\"CommissionPercentage\" BETWEEN 0 AND 100");
-        entity.HasCheckConstraint("CK_AspNetUsers_WarehouseMinOrderAmount", "\"MinOrderAmount\" >= 0");
+      
     }
 
     private static void ConfigureWarehouseServiceArea(ModelBuilder modelBuilder)
     {
         var entity = modelBuilder.Entity<WarehouseServiceArea>();
-        entity.ToTable("WarehouseServiceAreas");
+        entity.ToTable("WarehouseServiceAreas", table =>
+        {
+            table.HasCheckConstraint(
+          "CK_WarehouseServiceAreas_Polygon",
+          "ST_SRID(\"Polygon\") = 4326 AND NOT ST_IsEmpty(\"Polygon\") AND ST_IsValid(\"Polygon\")");
+        });
         entity.HasKey(x => x.Id);
         entity.Property(x => x.Id).ValueGeneratedNever();
         entity.Property(x => x.WarehouseId).IsRequired();
@@ -183,8 +203,6 @@ public sealed class ApplicationDbContext
             .WithMany()
             .HasForeignKey(x => x.ApprovedByAdminId)
             .OnDelete(DeleteBehavior.SetNull);
-        entity.HasCheckConstraint(
-            "CK_WarehouseServiceAreas_Polygon",
-            "ST_SRID(\"Polygon\") = 4326 AND NOT ST_IsEmpty(\"Polygon\") AND ST_IsValid(\"Polygon\")");
+      
     }
 }
