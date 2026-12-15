@@ -8,6 +8,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="AutoMapper" Version="15.1.1" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\pharmacy-warehouse-Domain\pharmacy-warehouse-Domain.csproj" />
   </ItemGroup>
 

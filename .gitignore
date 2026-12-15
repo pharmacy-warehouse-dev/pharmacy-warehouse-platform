@@ -22,3 +22,5 @@ packages/
 ## OS
 .DS_Store
 Thumbs.db
+
+/pharmacy-warehouse-platform/appsettings.json
