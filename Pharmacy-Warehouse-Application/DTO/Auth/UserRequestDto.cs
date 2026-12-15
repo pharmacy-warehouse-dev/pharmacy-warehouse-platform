@@ -13,7 +13,7 @@ namespace Pharmacy_Warehouse_Application.DTO.Auth
         [Required(ErrorMessage = "Email is required.")]
         [EmailAddress(ErrorMessage = "Email is not valid.")]
         [StringLength(256, ErrorMessage = "Email must not exceed 256 characters.")]
-        public string Email { get; init; }
+        public string Email { get; init; } = string.Empty;
 
         [Required(ErrorMessage = "Phone number is required.")]
         [Phone(ErrorMessage = "Phone number is not valid.")]

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Pharmacy_Warehouse_Application.Common;
 using Pharmacy_Warehouse_Application.Interfaces;
@@ -17,9 +18,15 @@ namespace pharmacy_warehouse_platform
             var builder = WebApplication.CreateBuilder(args);
 
             // Add services to the container.
-            var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-              ?? throw new InvalidOperationException(
-                  "Connection string 'DefaultConnection' was not configured.");
+            var connectionString =
+       builder.Configuration.GetConnectionString("DefaultConnection");
+
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                throw new InvalidOperationException(
+                    "Connection string 'DefaultConnection' was not configured. " +
+                    "Please configure ConnectionStrings__DefaultConnection environment variable.");
+            }
 
             // AddDbContext registers ApplicationDbContext with a scoped lifetime by default.
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
@@ -27,47 +34,41 @@ namespace pharmacy_warehouse_platform
                     connectionString,
                     npgsqlOptions => npgsqlOptions.UseNetTopologySuite()));
 
-            builder.Services
-                .AddIdentityCore<User>(options =>
-                {
-                    options.User.RequireUniqueEmail = true;
-
-                    options.Password.RequiredLength = 8;
-                    options.Password.RequireDigit = false;
-                    options.Password.RequireLowercase = false;
-                    options.Password.RequireUppercase = false;
-                    options.Password.RequireNonAlphanumeric = false;
-                    options.User.RequireUniqueEmail = true;
-
-                    options.Lockout.AllowedForNewUsers = true;
-                    options.Lockout.MaxFailedAccessAttempts = 5;
-                    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-                })
-                .AddRoles<AppRole>()
-                .AddEntityFrameworkStores<ApplicationDbContext>();
-
             builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
             builder.Services.AddAutoMapper(_ => { }, typeof(MappingProfile).Assembly);
 
+            // Identity's UserManager, role manager and EF stores are not registered
+            // anymore, so password hashing is wired on its own. The hash format is the
+            // same one UserManager used.
+            builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+
             builder.Services.AddScoped<IAuthService, AuthService>();
+            builder.Services.AddScoped<IRepository<User>, Repository<User>>();
             builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
             builder.Services.AddScoped<ITokenService, TokenService>();
+
+            var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>();
+
+            if (jwtOptions is null || string.IsNullOrWhiteSpace(jwtOptions.SecretKey))
+            {
+                throw new InvalidOperationException(
+                    "Jwt configuration was not configured. Please configure Jwt__SecretKey, Jwt__Issuer and Jwt__Audience.");
+            }
+
             builder.Services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
                 options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
             }).AddJwtBearer(options =>
             {
-                var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>();
-
                 options.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
                 {
                     ValidateIssuer = false,
                     ValidateAudience = false,
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
-                    ValidIssuer = jwtOptions!.Issuer,
+                    ValidIssuer = jwtOptions.Issuer,
                     ValidAudience = jwtOptions.Audience,
                     IssuerSigningKey = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(
                         System.Text.Encoding.UTF8.GetBytes(jwtOptions.SecretKey)),

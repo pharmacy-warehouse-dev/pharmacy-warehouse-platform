@@ -8,7 +8,10 @@ namespace Pharmacy_Warehouse_Application.Common.Mappings
     {
         public MappingProfile()
         {
-            CreateMap<User, ResponseUserDto>().ReverseMap();
+            // Reverse mapping is not configured: the rewritten User entity has a
+            // protected constructor and private setters, so AutoMapper cannot build it
+            // from a DTO. Only User -> ResponseUserDto is used.
+            CreateMap<User, ResponseUserDto>();
         }
     }
 }

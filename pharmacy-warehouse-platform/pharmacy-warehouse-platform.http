@@ -1,6 +1,27 @@
 @pharmacy_warehouse_platform_HostAddress = http://localhost:5068
 
-GET {{pharmacy_warehouse_platform_HostAddress}}/weatherforecast/
-Accept: application/json
+POST {{pharmacy_warehouse_platform_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "userName": "pharmacy1",
+  "email": "owner@example.com",
+  "phoneNumber": "01012345678",
+  "firstName": "Mina",
+  "lastName": "Hany",
+  "accountType": "Pharmacy",
+  "password": "P@ssw0rd123",
+  "confirmPassword": "P@ssw0rd123"
+}
+
+###
+
+POST {{pharmacy_warehouse_platform_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "emailOrPhone": "owner@example.com",
+  "password": "P@ssw0rd123"
+}
 
 ###
