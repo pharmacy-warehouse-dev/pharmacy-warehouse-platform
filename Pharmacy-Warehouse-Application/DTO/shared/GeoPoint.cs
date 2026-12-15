@@ -1,18 +1,15 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace Pharmacy_Warehouse_Application.DTO.shared
 {
-    public   class GeoPointDto
+    public class GeoPointDto
     {
-        [Required, Range(-90, 90)]
+        [Required(ErrorMessage = "Latitude is required.")]
+        [Range(-90, 90, ErrorMessage = "Latitude must be between -90 and 90.")]
         public double? Latitude { get; init; }
 
-        [Required, Range(-180, 180)]
+        [Required(ErrorMessage = "Longitude is required.")]
+        [Range(-180, 180, ErrorMessage = "Longitude must be between -180 and 180.")]
         public double? Longitude { get; init; }
     }
 }
