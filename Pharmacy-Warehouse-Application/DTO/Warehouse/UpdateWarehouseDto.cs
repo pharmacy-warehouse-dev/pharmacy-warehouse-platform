@@ -12,8 +12,8 @@ namespace Pharmacy_Warehouse_Application.DTO.Warehouse
         [Required, StringLength(200)]
         public string Name { get; init; } = string.Empty;
 
-        [StringLength(2048)]
-        public string? LicensePhoto { get; init; }
+        [Required,StringLength(2048)]
+        public string LicensePhoto { get; init; }= string.Empty;
 
         [Required, StringLength(100)]
         public string Governorate { get; init; } = string.Empty;
@@ -25,6 +25,6 @@ namespace Pharmacy_Warehouse_Application.DTO.Warehouse
         public string OwnerPhone { get; init; } = string.Empty;
 
         [Required, Phone, StringLength(32)]
-        public string ManagerPhone { get; init; } = string.Empty;
+        public string WhatsappPhone { get; init; } = string.Empty;
     }
 }

@@ -1,57 +1,46 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
-namespace pharmacy_warehouse_Domain.Models
+﻿namespace pharmacy_warehouse_Domain.Models
 {
-    public class Warehouse : BaseEntity
+    public class Warehouse : User
     {
         private Warehouse()
         {
         }
 
         public Warehouse(
-            Guid id,
-            Guid userId,
+         
+            string userName,
+            string email,
+            string phoneNumber,
+            string firstName,
+            string lastName,
             string name,
             string licensePhoto,
             string governorate,
             string address,
-             string ownerPhone,
-            string managerPhone)
+            string ownerPhone,
+            string whatsappPhone)
+            : base(
+                
+                userName,
+                email,
+                phoneNumber,
+                firstName,
+                lastName,
+                pharmacy_warehouse_Domain.Enums.UserEnums.AccountType.Warehouse)
         {
-            if (id == Guid.Empty)
-                throw new ArgumentException(
-                    "Warehouse id is required.",
-                    nameof(id));
-
-            if (userId == Guid.Empty)
-                throw new ArgumentException(
-                    "Warehouse user id is required.",
-                    nameof(userId));
-
-            Id = id;
-            UserId = userId;
-
             UpdateData(
                 name,
                 licensePhoto,
                 governorate,
                 address,
-                 ownerPhone,
-                managerPhone);
+                ownerPhone,
+                whatsappPhone);
 
             IsActive = false;
             SearchVisible = true;
             CanReceiveOrders = true;
             CreditPurchaseEnabled = false;
         }
-
-        public Guid Id { get; private set; }
-
-        public Guid UserId { get; private set; }
 
         public string Name { get; private set; } = null!;
 
@@ -63,9 +52,8 @@ namespace pharmacy_warehouse_Domain.Models
 
         public string OwnerPhone { get; private set; } = null!;
 
-        public string ManagerPhone { get; private set; } = null!;
+        public string WhatsappPhone { get; private set; } = null!;
 
- 
         public bool IsActive { get; private set; }
 
         public bool SearchVisible { get; private set; } = true;
@@ -78,8 +66,6 @@ namespace pharmacy_warehouse_Domain.Models
 
         public decimal MinOrderAmount { get; private set; }
 
-        public User User { get; private set; } = null!;
-
         public ICollection<WarehouseServiceArea> ServiceAreas { get; private set; }
             = new List<WarehouseServiceArea>();
 
@@ -87,54 +73,56 @@ namespace pharmacy_warehouse_Domain.Models
         {
             if (IsActive)
                 throw new InvalidOperationException(
-                    "warehouse is already active.");
+                    "Warehouse is already active.");
+
             IsActive = true;
-            MarkAsUpdated();
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public void Deactivate()
         {
             if (!IsActive)
                 throw new InvalidOperationException(
-                    "warehouse is already inactive.");
+                    "Warehouse is already inactive.");
+
             IsActive = false;
-            MarkAsUpdated();
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public void EnableSearch()
         {
             SearchVisible = true;
-            MarkAsUpdated();
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public void DisableSearch()
         {
             SearchVisible = false;
-            MarkAsUpdated();
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public void EnableOrderReceiving()
         {
             CanReceiveOrders = true;
-            MarkAsUpdated();
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public void DisableOrderReceiving()
         {
             CanReceiveOrders = false;
-            MarkAsUpdated();
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public void EnableCreditPurchase()
         {
             CreditPurchaseEnabled = true;
-            MarkAsUpdated();
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public void DisableCreditPurchase()
         {
             CreditPurchaseEnabled = false;
-            MarkAsUpdated();
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public void SetCommissionPercentage(decimal percentage)
@@ -145,7 +133,7 @@ namespace pharmacy_warehouse_Domain.Models
                     "Commission percentage must be between 0 and 100.");
 
             CommissionPercentage = percentage;
-            MarkAsUpdated();
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public void SetMinimumOrderAmount(decimal amount)
@@ -156,10 +144,8 @@ namespace pharmacy_warehouse_Domain.Models
                     "Minimum order amount cannot be negative.");
 
             MinOrderAmount = amount;
-            MarkAsUpdated();
+            UpdatedAt = DateTime.UtcNow;
         }
-
-        
 
         public bool CanReceiveNewOrders()
         {
@@ -168,8 +154,7 @@ namespace pharmacy_warehouse_Domain.Models
 
         public bool CanBeShownToPharmacies()
         {
-            return IsActive &&
-                   SearchVisible;
+            return IsActive && SearchVisible;
         }
 
         public void UpdateData(
@@ -177,8 +162,8 @@ namespace pharmacy_warehouse_Domain.Models
             string licensePhoto,
             string governorate,
             string address,
-             string ownerPhone,
-            string managerPhone)
+            string ownerPhone,
+            string whatsappPhone)
         {
             if (string.IsNullOrWhiteSpace(name))
                 throw new ArgumentException(
@@ -200,25 +185,24 @@ namespace pharmacy_warehouse_Domain.Models
                     "Address is required.",
                     nameof(address));
 
-           
             if (string.IsNullOrWhiteSpace(ownerPhone))
                 throw new ArgumentException(
                     "Owner phone is required.",
                     nameof(ownerPhone));
 
-            if (string.IsNullOrWhiteSpace(managerPhone))
+            if (string.IsNullOrWhiteSpace(whatsappPhone))
                 throw new ArgumentException(
-                    "Manager phone is required.",
-                    nameof(managerPhone));
+                    "WhatsApp phone is required.",
+                    nameof(whatsappPhone));
 
             Name = name.Trim();
             LicensePhoto = licensePhoto.Trim();
             Governorate = governorate.Trim();
             Address = address.Trim();
-             OwnerPhone = ownerPhone.Trim();
-            ManagerPhone = managerPhone.Trim();
+            OwnerPhone = ownerPhone.Trim();
+            WhatsappPhone = whatsappPhone.Trim();
 
-            MarkAsUpdated();
+            UpdatedAt = DateTime.UtcNow;
         }
     }
 }

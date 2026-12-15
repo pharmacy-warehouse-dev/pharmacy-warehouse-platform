@@ -1,41 +1,33 @@
 ﻿using pharmacy_warehouse_Domain.Enums.UserEnums;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace pharmacy_warehouse_Domain.Models
 {
-    public class Admin
+    public class Admin : User
     {
         private Admin()
         {
         }
 
         public Admin(
-            Guid userId,
+             string userName,
+            string email,
+            string phoneNumber,
+            string firstName,
+            string lastName,
             AdminRole role)
+            : base(
+                
+                userName,
+                email,
+                phoneNumber,
+                firstName,
+                lastName,
+                AccountType.Admin)
         {
-            if (userId == Guid.Empty)
-                throw new ArgumentException(
-                    "User id is required.",
-                    nameof(userId));
-
-            if (!Enum.IsDefined(role))
-                throw new ArgumentException(
-                    "Invalid admin role.",
-                    nameof(role));
-
-            UserId = userId;
-            Role = role;
+            ChangeRole(role);
         }
 
-        public Guid UserId { get; private set; }
-
         public AdminRole Role { get; private set; }
-
-        public User User { get; private set; } = null!;
 
         public void ChangeRole(AdminRole role)
         {

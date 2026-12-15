@@ -1,0 +1,66 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using Pharmacy_Warehouse_Application.Common;
+using Pharmacy_Warehouse_Application.Interfaces;
+using pharmacy_warehouse_Domain.Models;
+
+namespace pharmacy_warehouse_Infrastructure.Services;
+
+public sealed class TokenService : ITokenService
+{
+    private readonly JwtOptions _jwtOptions;
+
+    public TokenService(IOptions<JwtOptions> jwtOptions)
+    {
+        _jwtOptions = jwtOptions.Value;
+    }
+
+    public GeneratedTokens GenerateTokens(User user)
+    {
+        var jti = Guid.NewGuid().ToString();
+        var now = DateTime.UtcNow;
+        var accessTokenExpiresAtUtc = now.AddMinutes(_jwtOptions.JwtExpiresInMinutes);
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Role, user.AccountType.ToString()),
+            new(JwtRegisteredClaimNames.Jti, jti)
+        };
+
+        if (!string.IsNullOrWhiteSpace(user.UserName))
+        {
+            claims.Add(new Claim(ClaimTypes.Name, user.UserName));
+        }
+
+        if (!string.IsNullOrWhiteSpace(user.Email))
+        {
+            claims.Add(new Claim(ClaimTypes.Email, user.Email));
+        }
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtOptions.SecretKey));
+        var signingCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+        var jwt = new JwtSecurityToken(
+            issuer: _jwtOptions.Issuer,
+            audience: _jwtOptions.Audience,
+            claims: claims,
+            expires: accessTokenExpiresAtUtc,
+            signingCredentials: signingCredentials);
+        var accessToken = new JwtSecurityTokenHandler().WriteToken(jwt);
+        var refreshToken = new RefreshToken
+        {
+            Token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64)),
+            JwtId = jti,
+            IsUsed = false,
+            IsRevoked = false,
+            AddedDate = now,
+            ExpiryDate = now.AddMonths(_jwtOptions.RefreshTokenExpiresInMonths),
+            UserId = user.Id
+        };
+
+        return new GeneratedTokens(accessToken, jwt.ValidTo, refreshToken);
+    }
+}
