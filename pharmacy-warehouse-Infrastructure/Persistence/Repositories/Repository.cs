@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
-using Pharmacy_Warehouse_Application.Interfaces;
+using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 
 namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories;
 

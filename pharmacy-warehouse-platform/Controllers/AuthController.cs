@@ -6,7 +6,7 @@ using Pharmacy_Warehouse_Application.DTO.Auth;
 using Pharmacy_Warehouse_Application.DTO.Patient;
 using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using Pharmacy_Warehouse_Application.DTO.Warehouse;
-using Pharmacy_Warehouse_Application.Interfaces;
+using Pharmacy_Warehouse_Application.Interfaces.Authentication;
 using pharmacy_warehouse_Domain.Enums.UserEnums;
 
 namespace pharmacy_warehouse_platform.Controllers

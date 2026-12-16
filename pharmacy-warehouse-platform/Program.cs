@@ -1,12 +1,15 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Pharmacy_Warehouse_Application.Common;
-using Pharmacy_Warehouse_Application.Interfaces;
+using Pharmacy_Warehouse_Application.Interfaces.Authentication;
+using Pharmacy_Warehouse_Application.Interfaces.Persistence;
+using Pharmacy_Warehouse_Application.Interfaces.Security;
 using Pharmacy_Warehouse_Application.Common.Mappings;
+using Pharmacy_Warehouse_Application.Services;
 using pharmacy_warehouse_Domain.Models;
 using pharmacy_warehouse_Infrastructure.Persistence;
 using pharmacy_warehouse_Infrastructure.Persistence.Repositories;
 using pharmacy_warehouse_Infrastructure.Services;
+using pharmacy_warehouse_Infrastructure.Options;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 
 namespace pharmacy_warehouse_platform
@@ -57,6 +60,7 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddAutoMapper(_ => { }, typeof(MappingProfile).Assembly);
 
             builder.Services.AddScoped<IAuthService, AuthService>();
+            builder.Services.AddScoped<IIdentityUserService, IdentityUserService>();
             builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
             builder.Services.AddScoped<ITokenService, TokenService>();

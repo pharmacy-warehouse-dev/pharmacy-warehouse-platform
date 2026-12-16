@@ -5,8 +5,9 @@ using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Pharmacy_Warehouse_Application.Common;
-using Pharmacy_Warehouse_Application.Interfaces;
+using Pharmacy_Warehouse_Application.Interfaces.Security;
 using pharmacy_warehouse_Domain.Models;
+using pharmacy_warehouse_Infrastructure.Options;
 
 namespace pharmacy_warehouse_Infrastructure.Services;
 

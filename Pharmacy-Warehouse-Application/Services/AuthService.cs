@@ -1,32 +1,31 @@
 using AutoMapper;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using Pharmacy_Warehouse_Application.Common;
 using Pharmacy_Warehouse_Application.DTO.Admin;
 using Pharmacy_Warehouse_Application.DTO.Auth;
 using Pharmacy_Warehouse_Application.DTO.Patient;
 using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using Pharmacy_Warehouse_Application.DTO.Warehouse;
-using Pharmacy_Warehouse_Application.Interfaces;
+using Pharmacy_Warehouse_Application.Interfaces.Authentication;
+using Pharmacy_Warehouse_Application.Interfaces.Persistence;
+using Pharmacy_Warehouse_Application.Interfaces.Security;
 using pharmacy_warehouse_Domain.Models;
 
-namespace pharmacy_warehouse_Infrastructure.Services;
+namespace Pharmacy_Warehouse_Application.Services;
 
-public class AuthService : IAuthService
+public sealed class AuthService : IAuthService
 {
-    private readonly UserManager<User> _userManager;
+    private readonly IIdentityUserService _identityUsers;
     private readonly IMapper _mapper;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ITokenService _tokenService;
 
     public AuthService(
-        UserManager<User> userManager,
+        IIdentityUserService identityUsers,
         IMapper mapper,
         IUnitOfWork unitOfWork,
         ITokenService tokenService)
     {
-        _userManager = userManager;
+        _identityUsers = identityUsers;
         _mapper = mapper;
         _unitOfWork = unitOfWork;
         _tokenService = tokenService;
@@ -115,13 +114,16 @@ public class AuthService : IAuthService
 
     public async Task<ServiceResult<LoginResponseDto>> Login(LoginRequestDto loginDto)
     {
-        var user = await _userManager.FindByEmailAsync(loginDto.EmailOrPhone!) ?? await _userManager.Users.FirstOrDefaultAsync(u => u.PhoneNumber == loginDto.EmailOrPhone);
-        if (user == null || !await _userManager.CheckPasswordAsync(user, loginDto.Password!))
+        var user = await _identityUsers.FindByEmailOrPhoneAsync(loginDto.EmailOrPhone!);
+        if (user is null || !await _identityUsers.CheckPasswordAsync(user, loginDto.Password!))
         {
             return ServiceResult<LoginResponseDto>.Failure(
                 "Invalid email or phone or password.",
                 401,
-                new Dictionary<string, string[]> { ["login"] = ["Invalid email or phone or password."] });
+                new Dictionary<string, string[]>
+                {
+                    ["login"] = ["Invalid email or phone or password."]
+                });
         }
 
         if (!user.IsAccountActive())
@@ -135,7 +137,7 @@ public class AuthService : IAuthService
                 });
         }
 
-        var data = _mapper.Map<ResponseUserDto>(user);
+        var responseUser = _mapper.Map<ResponseUserDto>(user);
         var tokens = _tokenService.GenerateTokens(user);
         await _unitOfWork.RefreshTokens.AddAsync(tokens.RefreshToken);
         await _unitOfWork.SaveChangesAsync();
@@ -145,18 +147,16 @@ public class AuthService : IAuthService
             AccessToken = tokens.AccessToken,
             RefreshToken = tokens.RefreshToken.Token,
             AccessTokenExpiresAtUtc = tokens.AccessTokenExpiresAtUtc,
-            User = data
+            User = responseUser
         };
 
-        return ServiceResult<LoginResponseDto>.Success(
-            response,
-            "Login successful.",
-            200);
+        return ServiceResult<LoginResponseDto>.Success(response, "Login successful.");
     }
+
     public async Task<ServiceResult<RefreshTokenResponseDto>> Refresh(RefreshTokenRequestDto refreshTokenDto)
     {
         var refreshToken = await _unitOfWork.RefreshTokens.GetByTokenAsync(refreshTokenDto.RefreshToken);
-        if (refreshToken == null ||
+        if (refreshToken is null ||
             refreshToken.IsUsed ||
             refreshToken.IsRevoked ||
             refreshToken.ExpiryDate <= DateTime.UtcNow)
@@ -170,8 +170,8 @@ public class AuthService : IAuthService
                 });
         }
 
-        var user = await _userManager.FindByIdAsync(refreshToken.UserId.ToString());
-        if (user == null || !user.IsAccountActive())
+        var user = await _identityUsers.FindByIdAsync(refreshToken.UserId);
+        if (user is null || !user.IsAccountActive())
         {
             return ServiceResult<RefreshTokenResponseDto>.Failure(
                 "The account associated with this refresh token is unavailable.",
@@ -197,7 +197,9 @@ public class AuthService : IAuthService
     public async Task<ServiceResult<bool>> Logout(LogoutDto logoutDto)
     {
         var refreshToken = await _unitOfWork.RefreshTokens.GetByTokenAsync(logoutDto.RefreshToken);
-        if (refreshToken == null || refreshToken.IsRevoked || refreshToken.ExpiryDate <= DateTime.UtcNow)
+        if (refreshToken is null ||
+            refreshToken.IsRevoked ||
+            refreshToken.ExpiryDate <= DateTime.UtcNow)
         {
             return ServiceResult<bool>.Failure(
                 "Refresh token is invalid or expired.",
@@ -220,76 +222,19 @@ public class AuthService : IAuthService
         Func<UserRequestDto, TUser> createUser)
         where TUser : User
     {
-        var phoneNumber = userDto.PhoneNumber.Trim();
-        var phoneNumberExists = await _userManager.Users
-            .AsNoTracking()
-            .AnyAsync(existing => existing.PhoneNumber == phoneNumber);
-
-        if (phoneNumberExists)
-        {
-            return ServiceResult<bool>.Failure(
-                "Phone number is already in use.",
-                409,
-                new Dictionary<string, string[]>
-                {
-                    ["phoneNumber"] = ["Phone number is already in use."]
-                });
-        }
-
         var user = createUser(userDto);
-        IdentityResult identityResult;
-        try
-        {
-            identityResult = await _userManager.CreateAsync(user, userDto.Password);
-        }
-        catch (DbUpdateException exception)
-        {
-            if (exception.InnerException is not PostgresException postgresException ||
-                postgresException.SqlState != PostgresErrorCodes.UniqueViolation)
-            {
-                throw;
-            }
+        var creationResult = await _identityUsers.CreateAsync(user, userDto.Password);
 
-            var duplicateField = postgresException.ConstraintName switch
+        if (!creationResult.Succeeded)
+        {
+            var (message, statusCode) = creationResult.Failure switch
             {
-                "IX_AspNetUsers_PhoneNumber" => "phoneNumber",
-                "EmailIndex" or "UserNameIndex" => "email",
-                _ => null
+                UserCreationFailure.DuplicateEmail => ("Email is already in use.", 409),
+                UserCreationFailure.DuplicatePhone => ("Phone number is already in use.", 409),
+                _ => ("Account creation failed.", 400)
             };
 
-            if (duplicateField is null)
-                throw;
-
-            var message = duplicateField == "phoneNumber"
-                ? "Phone number is already in use."
-                : "Email is already in use.";
-
-            return ServiceResult<bool>.Failure(
-                message,
-                409,
-                new Dictionary<string, string[]>
-                {
-                    [duplicateField] = [message]
-                });
-        }
-
-        if (!identityResult.Succeeded)
-        {
-            var errors = identityResult.Errors
-                .GroupBy(error => GetIdentityErrorField(error.Code))
-                .ToDictionary(
-                    group => group.Key,
-                    group => group.Select(error => error.Description).ToArray());
-
-            var hasDuplicate = identityResult.Errors.Any(error =>
-                error.Code is "DuplicateEmail" or "DuplicateUserName");
-
-            return ServiceResult<bool>.Failure(
-                hasDuplicate
-                ? "Email is already in use."
-                    : "Account creation failed.",
-                hasDuplicate ? 409 : 400,
-                errors);
+            return ServiceResult<bool>.Failure(message, statusCode, creationResult.Errors);
         }
 
         return ServiceResult<bool>.Success(
@@ -297,19 +242,4 @@ public class AuthService : IAuthService
             "Account created successfully.",
             201);
     }
-
-    private static string GetIdentityErrorField(string code)
-    {
-        if (code is "DuplicateEmail" or "InvalidEmail")
-            return "email";
-
-        if (code is "DuplicateUserName" or "InvalidUserName")
-            return "email";
-
-        if (code.StartsWith("Password", StringComparison.Ordinal))
-            return "password";
-
-        return "account";
-    }
-
 }
