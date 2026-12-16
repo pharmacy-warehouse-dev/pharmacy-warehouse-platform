@@ -111,6 +111,46 @@ public class AuthService : IAuthService
             "Login successful.",
             200);
     }
+    public async Task<ServiceResult<RefreshTokenResponseDto>> Refresh(RefreshTokenRequestDto refreshTokenDto)
+    {
+        var refreshToken = await _unitOfWork.RefreshTokens.GetByTokenAsync(refreshTokenDto.RefreshToken);
+        if (refreshToken == null ||
+            refreshToken.IsUsed ||
+            refreshToken.IsRevoked ||
+            refreshToken.ExpiryDate <= DateTime.UtcNow)
+        {
+            return ServiceResult<RefreshTokenResponseDto>.Failure(
+                "Refresh token is invalid or expired.",
+                401,
+                new Dictionary<string, string[]>
+                {
+                    ["refreshToken"] = ["Refresh token is invalid or expired."]
+                });
+        }
+
+        var user = await _userManager.FindByIdAsync(refreshToken.UserId.ToString());
+        if (user == null || !user.IsAccountActive())
+        {
+            return ServiceResult<RefreshTokenResponseDto>.Failure(
+                "The account associated with this refresh token is unavailable.",
+                401,
+                new Dictionary<string, string[]>
+                {
+                    ["refreshToken"] = ["The account associated with this refresh token is unavailable."]
+                });
+        }
+
+        var accessToken = _tokenService.GenerateAccessToken(user);
+        var response = new RefreshTokenResponseDto
+        {
+            AccessToken = accessToken.AccessToken,
+            AccessTokenExpiresAtUtc = accessToken.AccessTokenExpiresAtUtc
+        };
+
+        return ServiceResult<RefreshTokenResponseDto>.Success(
+            response,
+            "Access token refreshed successfully.");
+    }
 
     public async Task<ServiceResult<bool>> Logout(LogoutDto logoutDto)
     {

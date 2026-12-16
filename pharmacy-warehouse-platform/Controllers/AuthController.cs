@@ -60,6 +60,32 @@ namespace pharmacy_warehouse_platform.Controllers
                 ApiResponse<LoginResponseDto>.Success(result.StatusCode,result.Message,result.Data!));
         }
 
+        [HttpPost("refresh")]
+        [ProducesResponseType(typeof(ApiResponse<RefreshTokenResponseDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> Refresh([FromBody] RefreshTokenRequestDto dto)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+            }
+
+            var result = await _authService.Refresh(dto);
+
+            if (!result.Succeeded)
+            {
+                return StatusCode(result.StatusCode, ApiResponse.Failure(result.StatusCode, result.Message, result.Errors));
+            }
+
+            return StatusCode(
+                result.StatusCode,
+                ApiResponse<RefreshTokenResponseDto>.Success(
+                    result.StatusCode,
+                    result.Message,
+                    result.Data!));
+        }
+
         [HttpPost("logout")]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
@@ -78,7 +104,7 @@ namespace pharmacy_warehouse_platform.Controllers
                 return StatusCode(result.StatusCode, ApiResponse.Failure(result.StatusCode, result.Message, result.Errors));
             }
 
-            return StatusCode(result.StatusCode, ApiResponse.Success(result.StatusCode, result.Message));
+            return NoContent();
         }
     }
 }

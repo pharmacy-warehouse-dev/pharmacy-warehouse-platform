@@ -6,4 +6,5 @@ namespace Pharmacy_Warehouse_Application.Interfaces;
 public interface ITokenService
 {
     GeneratedTokens GenerateTokens(User user);
+    GeneratedAccessToken GenerateAccessToken(User user);
 }

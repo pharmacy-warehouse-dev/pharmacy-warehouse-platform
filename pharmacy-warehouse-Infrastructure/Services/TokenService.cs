@@ -21,6 +21,27 @@ public sealed class TokenService : ITokenService
 
     public GeneratedTokens GenerateTokens(User user)
     {
+        var accessToken = GenerateAccessToken(user);
+        var now = DateTime.UtcNow;
+        var refreshToken = new RefreshToken
+        {
+            Token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64)),
+            JwtId = accessToken.JwtId,
+            IsUsed = false,
+            IsRevoked = false,
+            AddedDate = now,
+            ExpiryDate = now.AddMonths(_jwtOptions.RefreshTokenExpiresInMonths),
+            UserId = user.Id
+        };
+
+        return new GeneratedTokens(
+            accessToken.AccessToken,
+            accessToken.AccessTokenExpiresAtUtc,
+            refreshToken);
+    }
+
+    public GeneratedAccessToken GenerateAccessToken(User user)
+    {
         var jti = Guid.NewGuid().ToString();
         var now = DateTime.UtcNow;
         var accessTokenExpiresAtUtc = now.AddMinutes(_jwtOptions.JwtExpiresInMinutes);
@@ -49,18 +70,8 @@ public sealed class TokenService : ITokenService
             claims: claims,
             expires: accessTokenExpiresAtUtc,
             signingCredentials: signingCredentials);
-        var accessToken = new JwtSecurityTokenHandler().WriteToken(jwt);
-        var refreshToken = new RefreshToken
-        {
-            Token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64)),
-            JwtId = jti,
-            IsUsed = false,
-            IsRevoked = false,
-            AddedDate = now,
-            ExpiryDate = now.AddMonths(_jwtOptions.RefreshTokenExpiresInMonths),
-            UserId = user.Id
-        };
+        var token = new JwtSecurityTokenHandler().WriteToken(jwt);
 
-        return new GeneratedTokens(accessToken, jwt.ValidTo, refreshToken);
+        return new GeneratedAccessToken(token, jwt.ValidTo, jti);
     }
 }
