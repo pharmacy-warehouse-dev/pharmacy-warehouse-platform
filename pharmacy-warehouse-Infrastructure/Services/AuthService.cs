@@ -42,7 +42,7 @@ public class AuthService : IAuthService
                 });
         }
 
-        var exUser = await _userManager.FindByEmailAsync(userDto.Email!);
+        var exUser = await _userManager.FindByEmailAsync(userDto.Email);
         if (exUser != null)
         {
             return ServiceResult<ResponseUserDto>.Failure(
@@ -56,7 +56,7 @@ public class AuthService : IAuthService
 
         var newUser = User.Create(
             userDto.UserName.Trim(),
-            userDto.Email!.Trim(),
+            userDto.Email.Trim(),
             userDto.PhoneNumber.Trim(),
             userDto.FirstName.Trim(),
             userDto.LastName.Trim(),
@@ -84,8 +84,8 @@ public class AuthService : IAuthService
 
     public async Task<ServiceResult<LoginResponseDto>> Login(LoginRequestDto loginDto)
     {
-        var user = await _userManager.FindByEmailAsync(loginDto.EmailOrPhone!) ?? await _userManager.Users.FirstOrDefaultAsync(u => u.PhoneNumber == loginDto.EmailOrPhone);
-        if (user == null || !await _userManager.CheckPasswordAsync(user, loginDto.Password!))
+        var user = await _userManager.FindByEmailAsync(loginDto.EmailOrPhone) ?? await _userManager.Users.FirstOrDefaultAsync(u => u.PhoneNumber == loginDto.EmailOrPhone);
+        if (user == null || !await _userManager.CheckPasswordAsync(user, loginDto.Password))
         {
             return ServiceResult<LoginResponseDto>.Failure(
                 "Invalid email or phone or password.",
