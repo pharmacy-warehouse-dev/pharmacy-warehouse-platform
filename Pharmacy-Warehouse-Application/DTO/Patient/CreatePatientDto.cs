@@ -15,7 +15,7 @@ namespace Pharmacy_Warehouse_Application.DTO.Patient
         public UserRequestDto User { get; init; } = new();
 
         [Required,Phone, StringLength(32)]
-        public string? WhatsappPhone { get; init; }
+        public string WhatsappPhone { get; init; }
 
         [Required, StringLength(100)]
         public string Governorate { get; init; } = string.Empty;
