@@ -1,13 +1,18 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Pharmacy_Warehouse_Application.Common;
-using Pharmacy_Warehouse_Application.Interfaces;
+using Pharmacy_Warehouse_Application.Interfaces.Authentication;
+using Pharmacy_Warehouse_Application.Interfaces.Persistence;
+using Pharmacy_Warehouse_Application.Interfaces.Security;
 using Pharmacy_Warehouse_Application.Common.Mappings;
+using Pharmacy_Warehouse_Application.Services;
 using pharmacy_warehouse_Domain.Models;
 using pharmacy_warehouse_Infrastructure.Persistence;
 using pharmacy_warehouse_Infrastructure.Persistence.Repositories;
 using pharmacy_warehouse_Infrastructure.Services;
+using pharmacy_warehouse_Infrastructure.Options;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.OpenApi.Models;
+using pharmacy_warehouse_platform.Swagger;
 
 namespace pharmacy_warehouse_platform
 {
@@ -38,13 +43,14 @@ namespace pharmacy_warehouse_platform
                 .AddIdentityCore<User>(options =>
                 {
                     options.User.RequireUniqueEmail = true;
+                    options.User.AllowedUserNameCharacters =
+                        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._@+!#$%&'*?/=`{|}~^";
 
                     options.Password.RequiredLength = 8;
                     options.Password.RequireDigit = false;
                     options.Password.RequireLowercase = false;
                     options.Password.RequireUppercase = false;
                     options.Password.RequireNonAlphanumeric = false;
-                    options.User.RequireUniqueEmail = true;
 
                     options.Lockout.AllowedForNewUsers = true;
                     options.Lockout.MaxFailedAccessAttempts = 5;
@@ -56,6 +62,7 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddAutoMapper(_ => { }, typeof(MappingProfile).Assembly);
 
             builder.Services.AddScoped<IAuthService, AuthService>();
+            builder.Services.AddScoped<IIdentityUserService, IdentityUserService>();
             builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
             builder.Services.AddScoped<ITokenService, TokenService>();
@@ -99,7 +106,20 @@ namespace pharmacy_warehouse_platform
 
             // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
             builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen();
+            builder.Services.AddSwaggerGen(options =>
+            {
+                options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+                {
+                    Name = "Authorization",
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT",
+                    In = ParameterLocation.Header,
+                    Description = "Paste the access token returned by POST /api/auth/login. Do not include the 'Bearer ' prefix."
+                });
+
+                options.OperationFilter<AuthorizeOperationFilter>();
+            });
 
             var app = builder.Build();
 

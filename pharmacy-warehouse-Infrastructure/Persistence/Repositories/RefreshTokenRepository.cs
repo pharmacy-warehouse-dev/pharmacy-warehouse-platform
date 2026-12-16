@@ -1,4 +1,4 @@
-using Pharmacy_Warehouse_Application.Interfaces;
+using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using pharmacy_warehouse_Domain.Models;
 
 namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories;

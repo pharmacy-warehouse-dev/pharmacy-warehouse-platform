@@ -10,18 +10,12 @@ namespace pharmacy_warehouse_Domain.Models
         }
 
         protected User(
-            string userName,
             string email,
             string phoneNumber,
             string firstName,
             string lastName,
-            AccountType accountType)
+            UserType accountType)
         {
-            if (string.IsNullOrWhiteSpace(userName))
-                throw new ArgumentException(
-                    "Username is required.",
-                    nameof(userName));
-
             if (string.IsNullOrWhiteSpace(phoneNumber))
                 throw new ArgumentException(
                     "Phone number is required.",
@@ -42,32 +36,18 @@ namespace pharmacy_warehouse_Domain.Models
                     nameof(email));
 
             Email = email.Trim();
-            UserName = userName.Trim();
+            UserName = Email;
             PhoneNumber = phoneNumber.Trim();
             FirstName = firstName.Trim();
             LastName = lastName.Trim();
             AccountType = accountType;
+            ApprovalStatus = accountType == UserType.Patient
+                ? ApprovalState.Approved
+                : ApprovalState.Pending;
 
             IsActiveUser = true;
             CreatedAt = DateTime.UtcNow;
         }
-        public static User Create(
-            string userName,
-            string email,
-            string phoneNumber,
-            string firstName,
-            string lastName,
-            AccountType accountType)
-        {
-            return new User(
-                userName,
-                email,
-                phoneNumber,
-                firstName,
-                lastName,
-                accountType);
-        }
-
         public int PublicId { get; private set; }
         public string FirstName { get; private set; } = null!;
 
@@ -77,7 +57,9 @@ namespace pharmacy_warehouse_Domain.Models
 
         public DateTime? UpdatedAt { get; protected set; }
 
-        public AccountType AccountType { get; private set; }
+        public UserType AccountType { get; private set; }
+
+        public ApprovalState ApprovalStatus { get; private set; }
 
         public bool IsActiveUser { get; protected set; } = true;
 
@@ -122,19 +104,54 @@ namespace pharmacy_warehouse_Domain.Models
             UpdatedAt = DateTime.UtcNow;
         }
 
-        public void ChangeAccountType(AccountType accountType)
+        public void ChangeAccountType(UserType accountType)
         {
-            if (accountType == AccountType.Admin)
+            if (accountType == UserType.Admin)
                 throw new InvalidOperationException(
                     "Admin account type cannot be assigned through a normal user operation.");
 
             AccountType = accountType;
+            ApprovalStatus = accountType == UserType.Patient
+                ? ApprovalState.Approved
+                : ApprovalState.Pending;
             UpdatedAt = DateTime.UtcNow;
+        }
+
+        public void ApproveRegistration()
+        {
+            EnsureApprovalRequiredAccount();
+
+            if (ApprovalStatus != ApprovalState.Pending)
+                throw new InvalidOperationException(
+                    "Only pending registrations can be approved.");
+
+            ApprovalStatus = ApprovalState.Approved;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        public void RejectRegistration()
+        {
+            EnsureApprovalRequiredAccount();
+
+            if (ApprovalStatus != ApprovalState.Pending)
+                throw new InvalidOperationException(
+                    "Only pending registrations can be rejected.");
+
+            ApprovalStatus = ApprovalState.Rejected;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        private void EnsureApprovalRequiredAccount()
+        {
+            if (AccountType == UserType.Patient)
+                throw new InvalidOperationException(
+                    "Patient registrations do not require approval.");
         }
 
         public bool IsAccountActive()
         {
-            return IsActiveUser;
+            return IsActiveUser &&
+                   ApprovalStatus == ApprovalState.Approved;
         }
 
         public bool IsCurrentlyLockedOut()

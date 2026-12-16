@@ -14,7 +14,6 @@ namespace Pharmacy_Warehouse_Application.DTO.Admin
         [Required]
         public UserRequestDto User { get; init; } = new();
 
-        [Required]
         public AdminRole Role { get; init; }
     }
 }

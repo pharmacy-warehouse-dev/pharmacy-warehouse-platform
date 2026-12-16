@@ -1,0 +1,339 @@
+using AutoMapper;
+using Pharmacy_Warehouse_Application.Common;
+using Pharmacy_Warehouse_Application.DTO.Admin;
+using Pharmacy_Warehouse_Application.DTO.Auth;
+using Pharmacy_Warehouse_Application.DTO.Patient;
+using Pharmacy_Warehouse_Application.DTO.Pharmacy;
+using Pharmacy_Warehouse_Application.DTO.Warehouse;
+using Pharmacy_Warehouse_Application.DTO.shared;
+using Pharmacy_Warehouse_Application.Interfaces.Authentication;
+using Pharmacy_Warehouse_Application.Interfaces.Persistence;
+using Pharmacy_Warehouse_Application.Interfaces.Security;
+using pharmacy_warehouse_Domain.Models;
+
+namespace Pharmacy_Warehouse_Application.Services;
+
+public sealed class AuthService : IAuthService
+{
+    private readonly IIdentityUserService _identityUsers;
+    private readonly IMapper _mapper;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly ITokenService _tokenService;
+
+    public AuthService(
+        IIdentityUserService identityUsers,
+        IMapper mapper,
+        IUnitOfWork unitOfWork,
+        ITokenService tokenService)
+    {
+        _identityUsers = identityUsers;
+        _mapper = mapper;
+        _unitOfWork = unitOfWork;
+        _tokenService = tokenService;
+    }
+
+    public Task<ServiceResult<bool>> RegisterPatient(CreatePatientDto dto)
+    {
+        return RegisterAsync(
+            dto.User,
+            user => new Patient(
+                user.Email!,
+                user.PhoneNumber,
+                user.FirstName,
+                user.LastName,
+                dto.Governorate,
+                dto.District,
+                dto.Street,
+                dto.Landmark,
+                dto.WhatsappPhone!,
+                dto.Location.Latitude!.Value,
+                dto.Location.Longitude!.Value));
+    }
+
+    public Task<ServiceResult<bool>> RegisterWarehouse(CreateWarehouseDto dto)
+    {
+        return RegisterAsync(
+            dto.User,
+            user => new Warehouse(
+                user.Email!,
+                user.PhoneNumber,
+                user.FirstName,
+                user.LastName,
+                dto.Name!,
+                dto.LicensePhoto,
+                dto.Governorate,
+                dto.Address,
+                dto.OwnerPhone!,
+                dto.WhatsappPhone!));
+    }
+
+    public Task<ServiceResult<bool>> RegisterPharmacy(CreatePharmacyDto dto)
+    {
+        return RegisterAsync(
+            dto.User,
+            user => new Pharmacy(
+                user.Email!,
+                user.PhoneNumber,
+                user.FirstName,
+                user.LastName,
+                dto.Name!,
+                dto.OwnerPhone!,
+                dto.PurchasingManagerPhone!,
+                dto.WhatsappPhone!,
+                dto.Governorate,
+                dto.DistrictOrMarkaz,
+                dto.Street,
+                dto.LicensePhoto,
+                dto.Location.Latitude!.Value,
+                dto.Location.Longitude!.Value,
+                isOwner: true,
+                parentPharmacyId: null));
+    }
+
+    public Task<ServiceResult<bool>> RegisterAdmin(CreateAdminDto dto)
+    {
+        if (!Enum.IsDefined(dto.Role))
+        {
+            return Task.FromResult(ServiceResult<bool>.Failure(
+                "Admin role is invalid.",
+                400,
+                new Dictionary<string, string[]>
+                {
+                    ["role"] = ["Choose a valid admin role."]
+                }));
+        }
+
+        return RegisterAsync(
+            dto.User,
+            user => new Admin(
+                user.Email!,
+                user.PhoneNumber,
+                user.FirstName,
+                user.LastName,
+                dto.Role));
+    }
+
+    public async Task<ServiceResult<CurrentUserResponseDto>> GetMe(Guid userId)
+    {
+        var user = await _identityUsers.FindByIdAsync(userId);
+        if (user is null)
+        {
+            return ServiceResult<CurrentUserResponseDto>.Failure(
+                "User account was not found.",
+                404);
+        }
+
+        var response = new CurrentUserResponseDto
+        {
+            User = _mapper.Map<ResponseUserDto>(user)
+        };
+
+        switch (user)
+        {
+            case Patient patient:
+                response.Patient = new PatientCurrentUserDetailsDto
+                {
+                    WhatsappPhone = patient.WhatsappPhone,
+                    Governorate = patient.Governorate,
+                    District = patient.District,
+                    Street = patient.Street,
+                    Landmark = patient.Landmark,
+                    Location = new GeoPointDto
+                    {
+                        Latitude = patient.GpsLocation.Y,
+                        Longitude = patient.GpsLocation.X
+                    }
+                };
+                break;
+
+            case Pharmacy pharmacy:
+                response.Pharmacy = new PharmacyCurrentUserDetailsDto
+                {
+                    Name = pharmacy.Name,
+                    OwnerPhone = pharmacy.OwnerPhone,
+                    PurchasingManagerPhone = pharmacy.PurchasingManagerPhone,
+                    WhatsappPhone = pharmacy.WhatsappPhone,
+                    Governorate = pharmacy.Governorate,
+                    DistrictOrMarkaz = pharmacy.DistrictOrMarkaz,
+                    Street = pharmacy.Street,
+                    LicensePhoto = pharmacy.LicensePhoto,
+                    Location = new GeoPointDto
+                    {
+                        Latitude = pharmacy.LocationPin.Y,
+                        Longitude = pharmacy.LocationPin.X
+                    },
+                    IsActive = pharmacy.IsActive,
+                    IsOwner = pharmacy.IsOwner,
+                    ParentPharmacyId = pharmacy.ParentPharmacyId,
+                    ReviewedByAdminId = pharmacy.ReviewedByAdminId,
+                    RejectionReason = pharmacy.RejectionReason
+                };
+                break;
+
+            case Warehouse warehouse:
+                response.Warehouse = new WarehouseCurrentUserDetailsDto
+                {
+                    Name = warehouse.Name,
+                    LicensePhoto = warehouse.LicensePhoto,
+                    Governorate = warehouse.Governorate,
+                    Address = warehouse.Address,
+                    OwnerPhone = warehouse.OwnerPhone,
+                    WhatsappPhone = warehouse.WhatsappPhone,
+                    IsActive = warehouse.IsActive,
+                    SearchVisible = warehouse.SearchVisible,
+                    CanReceiveOrders = warehouse.CanReceiveOrders,
+                    CreditPurchaseEnabled = warehouse.CreditPurchaseEnabled,
+                    CommissionPercentage = warehouse.CommissionPercentage,
+                    MinOrderAmount = warehouse.MinOrderAmount
+                };
+                break;
+
+            case Admin admin:
+                response.Admin = new AdminCurrentUserDetailsDto
+                {
+                    Role = admin.Role
+                };
+                break;
+
+            default:
+                return ServiceResult<CurrentUserResponseDto>.Failure(
+                    "User account type is not supported.",
+                    500);
+        }
+
+        return ServiceResult<CurrentUserResponseDto>.Success(
+            response,
+            "Current user retrieved successfully.");
+    }
+
+    public async Task<ServiceResult<LoginResponseDto>> Login(LoginRequestDto loginDto)
+    {
+        var user = await _identityUsers.FindByEmailOrPhoneAsync(loginDto.EmailOrPhone!);
+        if (user is null || !await _identityUsers.CheckPasswordAsync(user, loginDto.Password!))
+        {
+            return ServiceResult<LoginResponseDto>.Failure(
+                "Invalid email or phone or password.",
+                401,
+                new Dictionary<string, string[]>
+                {
+                    ["login"] = ["Invalid email or phone or password."]
+                });
+        }
+
+        if (!user.IsAccountActive())
+        {
+            return ServiceResult<LoginResponseDto>.Failure(
+                "The account is pending approval or inactive.",
+                403,
+                new Dictionary<string, string[]>
+                {
+                    ["account"] = ["The account is pending approval or inactive."]
+                });
+        }
+
+        var responseUser = _mapper.Map<ResponseUserDto>(user);
+        var tokens = _tokenService.GenerateTokens(user);
+        await _unitOfWork.RefreshTokens.AddAsync(tokens.RefreshToken);
+        await _unitOfWork.SaveChangesAsync();
+
+        var response = new LoginResponseDto
+        {
+            AccessToken = tokens.AccessToken,
+            RefreshToken = tokens.RefreshToken.Token,
+            AccessTokenExpiresAtUtc = tokens.AccessTokenExpiresAtUtc,
+            User = responseUser
+        };
+
+        return ServiceResult<LoginResponseDto>.Success(response, "Login successful.");
+    }
+
+    public async Task<ServiceResult<RefreshTokenResponseDto>> Refresh(RefreshTokenRequestDto refreshTokenDto)
+    {
+        var refreshToken = await _unitOfWork.RefreshTokens.GetByTokenAsync(refreshTokenDto.RefreshToken);
+        if (refreshToken is null ||
+            refreshToken.IsUsed ||
+            refreshToken.IsRevoked ||
+            refreshToken.ExpiryDate <= DateTime.UtcNow)
+        {
+            return ServiceResult<RefreshTokenResponseDto>.Failure(
+                "Refresh token is invalid or expired.",
+                401,
+                new Dictionary<string, string[]>
+                {
+                    ["refreshToken"] = ["Refresh token is invalid or expired."]
+                });
+        }
+
+        var user = await _identityUsers.FindByIdAsync(refreshToken.UserId);
+        if (user is null || !user.IsAccountActive())
+        {
+            return ServiceResult<RefreshTokenResponseDto>.Failure(
+                "The account associated with this refresh token is unavailable.",
+                401,
+                new Dictionary<string, string[]>
+                {
+                    ["refreshToken"] = ["The account associated with this refresh token is unavailable."]
+                });
+        }
+
+        var accessToken = _tokenService.GenerateAccessToken(user);
+        var response = new RefreshTokenResponseDto
+        {
+            AccessToken = accessToken.AccessToken,
+            AccessTokenExpiresAtUtc = accessToken.AccessTokenExpiresAtUtc
+        };
+
+        return ServiceResult<RefreshTokenResponseDto>.Success(
+            response,
+            "Access token refreshed successfully.");
+    }
+
+    public async Task<ServiceResult<bool>> Logout(LogoutDto logoutDto)
+    {
+        var refreshToken = await _unitOfWork.RefreshTokens.GetByTokenAsync(logoutDto.RefreshToken);
+        if (refreshToken is null ||
+            refreshToken.IsRevoked ||
+            refreshToken.ExpiryDate <= DateTime.UtcNow)
+        {
+            return ServiceResult<bool>.Failure(
+                "Refresh token is invalid or expired.",
+                401,
+                new Dictionary<string, string[]>
+                {
+                    ["refreshToken"] = ["Refresh token is invalid or expired."]
+                });
+        }
+
+        refreshToken.IsRevoked = true;
+        _unitOfWork.RefreshTokens.Update(refreshToken);
+        await _unitOfWork.SaveChangesAsync();
+
+        return ServiceResult<bool>.Success(true, "Logout successful.", 204);
+    }
+
+    private async Task<ServiceResult<bool>> RegisterAsync<TUser>(
+        UserRequestDto userDto,
+        Func<UserRequestDto, TUser> createUser)
+        where TUser : User
+    {
+        var user = createUser(userDto);
+        var creationResult = await _identityUsers.CreateAsync(user, userDto.Password);
+
+        if (!creationResult.Succeeded)
+        {
+            var (message, statusCode) = creationResult.Failure switch
+            {
+                UserCreationFailure.DuplicateEmail => ("Email is already in use.", 409),
+                UserCreationFailure.DuplicatePhone => ("Phone number is already in use.", 409),
+                _ => ("Account creation failed.", 400)
+            };
+
+            return ServiceResult<bool>.Failure(message, statusCode, creationResult.Errors);
+        }
+
+        return ServiceResult<bool>.Success(
+            true,
+            "Account created successfully.",
+            201);
+    }
+}
