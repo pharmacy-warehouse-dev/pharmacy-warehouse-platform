@@ -22,9 +22,9 @@ namespace Pharmacy_Warehouse_Application.DTO.Warehouse
         public string Address { get; init; } = string.Empty;
 
         [Required, Phone, StringLength(32)]
-        public string? OwnerPhone { get; init; }
+        public string OwnerPhone { get; init; }
 
         [Required, Phone, StringLength(32)]
-        public string? WhatsappPhone { get; init; }
+        public string WhatsappPhone { get; init; }
     }
 }
