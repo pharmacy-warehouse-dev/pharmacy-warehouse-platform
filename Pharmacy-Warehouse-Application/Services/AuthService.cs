@@ -5,6 +5,7 @@ using Pharmacy_Warehouse_Application.DTO.Auth;
 using Pharmacy_Warehouse_Application.DTO.Patient;
 using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using Pharmacy_Warehouse_Application.DTO.Warehouse;
+using Pharmacy_Warehouse_Application.DTO.shared;
 using Pharmacy_Warehouse_Application.Interfaces.Authentication;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.Security;
@@ -110,6 +111,99 @@ public sealed class AuthService : IAuthService
                 user.FirstName,
                 user.LastName,
                 dto.Role));
+    }
+
+    public async Task<ServiceResult<CurrentUserResponseDto>> GetMe(Guid userId)
+    {
+        var user = await _identityUsers.FindByIdAsync(userId);
+        if (user is null)
+        {
+            return ServiceResult<CurrentUserResponseDto>.Failure(
+                "User account was not found.",
+                404);
+        }
+
+        var response = new CurrentUserResponseDto
+        {
+            User = _mapper.Map<ResponseUserDto>(user)
+        };
+
+        switch (user)
+        {
+            case Patient patient:
+                response.Patient = new PatientCurrentUserDetailsDto
+                {
+                    WhatsappPhone = patient.WhatsappPhone,
+                    Governorate = patient.Governorate,
+                    District = patient.District,
+                    Street = patient.Street,
+                    Landmark = patient.Landmark,
+                    Location = new GeoPointDto
+                    {
+                        Latitude = patient.GpsLocation.Y,
+                        Longitude = patient.GpsLocation.X
+                    }
+                };
+                break;
+
+            case Pharmacy pharmacy:
+                response.Pharmacy = new PharmacyCurrentUserDetailsDto
+                {
+                    Name = pharmacy.Name,
+                    OwnerPhone = pharmacy.OwnerPhone,
+                    PurchasingManagerPhone = pharmacy.PurchasingManagerPhone,
+                    WhatsappPhone = pharmacy.WhatsappPhone,
+                    Governorate = pharmacy.Governorate,
+                    DistrictOrMarkaz = pharmacy.DistrictOrMarkaz,
+                    Street = pharmacy.Street,
+                    LicensePhoto = pharmacy.LicensePhoto,
+                    Location = new GeoPointDto
+                    {
+                        Latitude = pharmacy.LocationPin.Y,
+                        Longitude = pharmacy.LocationPin.X
+                    },
+                    IsActive = pharmacy.IsActive,
+                    IsOwner = pharmacy.IsOwner,
+                    ParentPharmacyId = pharmacy.ParentPharmacyId,
+                    ReviewedByAdminId = pharmacy.ReviewedByAdminId,
+                    RejectionReason = pharmacy.RejectionReason
+                };
+                break;
+
+            case Warehouse warehouse:
+                response.Warehouse = new WarehouseCurrentUserDetailsDto
+                {
+                    Name = warehouse.Name,
+                    LicensePhoto = warehouse.LicensePhoto,
+                    Governorate = warehouse.Governorate,
+                    Address = warehouse.Address,
+                    OwnerPhone = warehouse.OwnerPhone,
+                    WhatsappPhone = warehouse.WhatsappPhone,
+                    IsActive = warehouse.IsActive,
+                    SearchVisible = warehouse.SearchVisible,
+                    CanReceiveOrders = warehouse.CanReceiveOrders,
+                    CreditPurchaseEnabled = warehouse.CreditPurchaseEnabled,
+                    CommissionPercentage = warehouse.CommissionPercentage,
+                    MinOrderAmount = warehouse.MinOrderAmount
+                };
+                break;
+
+            case Admin admin:
+                response.Admin = new AdminCurrentUserDetailsDto
+                {
+                    Role = admin.Role
+                };
+                break;
+
+            default:
+                return ServiceResult<CurrentUserResponseDto>.Failure(
+                    "User account type is not supported.",
+                    500);
+        }
+
+        return ServiceResult<CurrentUserResponseDto>.Success(
+            response,
+            "Current user retrieved successfully.");
     }
 
     public async Task<ServiceResult<LoginResponseDto>> Login(LoginRequestDto loginDto)

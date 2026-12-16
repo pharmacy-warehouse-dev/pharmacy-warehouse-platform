@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 using Pharmacy_Warehouse_Application.Common;
 using Pharmacy_Warehouse_Application.DTO.Admin;
 using Pharmacy_Warehouse_Application.DTO.Auth;
@@ -20,6 +21,35 @@ namespace pharmacy_warehouse_platform.Controllers
         public AuthController(IAuthService authService)
         {
             _authService = authService;
+        }
+
+        [Authorize]
+        [HttpGet("me")]
+        [ProducesResponseType(typeof(ApiResponse<CurrentUserResponseDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> Me()
+        {
+            var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!Guid.TryParse(userIdValue, out var userId))
+            {
+                return Unauthorized(ApiResponse.Failure(
+                    StatusCodes.Status401Unauthorized,
+                    "Authenticated user identifier is invalid."));
+            }
+
+            var result = await _authService.GetMe(userId);
+            if (!result.Succeeded)
+            {
+                return StatusCode(
+                    result.StatusCode,
+                    ApiResponse.Failure(result.StatusCode, result.Message, result.Errors));
+            }
+
+            return Ok(ApiResponse<CurrentUserResponseDto>.Success(
+                result.StatusCode,
+                result.Message,
+                result.Data!));
         }
 
         [AllowAnonymous]
