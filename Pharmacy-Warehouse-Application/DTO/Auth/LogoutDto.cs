@@ -1,14 +1,10 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.ComponentModel.DataAnnotations;
 
 namespace Pharmacy_Warehouse_Application.DTO.Auth
 {
-    public  class LogoutDto
+    public class LogoutDto
     {
-        public Guid UserId { get; set; }
-
+        [Required(ErrorMessage = "Refresh token is required.")]
+        public string RefreshToken { get; init; }
     }
 }

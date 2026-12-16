@@ -7,6 +7,7 @@ namespace Pharmacy_Warehouse_Application.Interfaces
     {
         public Task<ServiceResult<ResponseUserDto>> Register(UserRequestDto userDto);
         public Task<ServiceResult<LoginResponseDto>> Login(LoginRequestDto loginDto);
+        public Task<ServiceResult<bool>> Logout(LogoutDto logoutDto);
     }
 }
 

@@ -59,5 +59,26 @@ namespace pharmacy_warehouse_platform.Controllers
                 result.StatusCode,
                 ApiResponse<LoginResponseDto>.Success(result.StatusCode,result.Message,result.Data!));
         }
+
+        [HttpPost("logout")]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status204NoContent)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> Logout([FromBody] LogoutDto dto)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+            }
+
+            var result = await _authService.Logout(dto);
+
+            if (!result.Succeeded)
+            {
+                return StatusCode(result.StatusCode, ApiResponse.Failure(result.StatusCode, result.Message, result.Errors));
+            }
+
+            return StatusCode(result.StatusCode, ApiResponse.Success(result.StatusCode, result.Message));
+        }
     }
 }

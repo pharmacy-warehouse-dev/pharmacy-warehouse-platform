@@ -111,4 +111,25 @@ public class AuthService : IAuthService
             "Login successful.",
             200);
     }
+
+    public async Task<ServiceResult<bool>> Logout(LogoutDto logoutDto)
+    {
+        var refreshToken = await _unitOfWork.RefreshTokens.GetByTokenAsync(logoutDto.RefreshToken);
+        if (refreshToken == null || refreshToken.IsRevoked || refreshToken.ExpiryDate <= DateTime.UtcNow)
+        {
+            return ServiceResult<bool>.Failure(
+                "Refresh token is invalid or expired.",
+                401,
+                new Dictionary<string, string[]>
+                {
+                    ["refreshToken"] = ["Refresh token is invalid or expired."]
+                });
+        }
+
+        refreshToken.IsRevoked = true;
+        _unitOfWork.RefreshTokens.Update(refreshToken);
+        await _unitOfWork.SaveChangesAsync();
+
+        return ServiceResult<bool>.Success(true, "Logout successful.", 204);
+    }
 }
