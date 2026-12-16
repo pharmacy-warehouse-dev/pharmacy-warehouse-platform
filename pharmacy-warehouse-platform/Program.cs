@@ -11,6 +11,8 @@ using pharmacy_warehouse_Infrastructure.Persistence.Repositories;
 using pharmacy_warehouse_Infrastructure.Services;
 using pharmacy_warehouse_Infrastructure.Options;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.OpenApi.Models;
+using pharmacy_warehouse_platform.Swagger;
 
 namespace pharmacy_warehouse_platform
 {
@@ -104,7 +106,20 @@ namespace pharmacy_warehouse_platform
 
             // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
             builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen();
+            builder.Services.AddSwaggerGen(options =>
+            {
+                options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+                {
+                    Name = "Authorization",
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT",
+                    In = ParameterLocation.Header,
+                    Description = "Paste the access token returned by POST /api/auth/login. Do not include the 'Bearer ' prefix."
+                });
+
+                options.OperationFilter<AuthorizeOperationFilter>();
+            });
 
             var app = builder.Build();
 
