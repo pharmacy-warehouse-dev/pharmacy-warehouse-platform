@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using pharmacy_warehouse_Domain.Enums.UserEnums;
 
 namespace Pharmacy_Warehouse_Application.DTO.Warehouse
 {
@@ -18,6 +19,7 @@ namespace Pharmacy_Warehouse_Application.DTO.Warehouse
         public string OwnerPhone { get; init; } = string.Empty;
         public string WhatsappPhone { get; init; } = string.Empty;
         public string Email { get; init; } = string.Empty;
+        public ApprovalState ApprovalStatus { get; init; }
         public bool IsActive { get; init; }
         public bool SearchVisible { get; init; }
         public bool CanReceiveOrders { get; init; }

@@ -22,7 +22,7 @@ namespace Pharmacy_Warehouse_Application.DTO.Pharmacy
         public string Street { get; init; } = string.Empty;
         public string LicensePhoto { get; init; } = string.Empty;
         public GeoPointDto Location { get; init; } = new();
-        public ApprovalStatus ApprovalStatus { get; init; }
+        public ApprovalState ApprovalStatus { get; init; }
         public string? RejectionReason { get; init; }
         public bool IsActive { get; init; }
         public bool IsOwner { get; init; }

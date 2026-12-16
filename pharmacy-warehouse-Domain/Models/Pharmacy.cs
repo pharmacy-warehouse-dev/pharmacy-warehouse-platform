@@ -10,8 +10,6 @@ namespace pharmacy_warehouse_Domain.Models
         }
 
         public Pharmacy(
-
-            string userName,
             string email,
             string phoneNumber,
             string firstName,
@@ -29,13 +27,11 @@ namespace pharmacy_warehouse_Domain.Models
             bool isOwner = true,
             Guid? parentPharmacyId = null)
             : base(
-
-                userName,
                 email,
                 phoneNumber,
                 firstName,
                 lastName,
-                AccountType.Pharmacy)
+                UserType.Pharmacy)
         {
             if (!isOwner && parentPharmacyId is null)
                 throw new ArgumentException(
@@ -61,7 +57,6 @@ namespace pharmacy_warehouse_Domain.Models
                 licensePhoto);
 
             SetLocation(latitude, longitude);
-            ApprovalStatus = ApprovalStatus.Pending;
             IsActive = false;
         }
 
@@ -83,9 +78,6 @@ namespace pharmacy_warehouse_Domain.Models
         public string LicensePhoto { get; private set; } = null!;
 
         public Guid? ReviewedByAdminId { get; private set; }
-
-        public ApprovalStatus ApprovalStatus { get; private set; }
-            = ApprovalStatus.Pending;
 
         public string? RejectionReason { get; private set; }
 
@@ -133,7 +125,7 @@ namespace pharmacy_warehouse_Domain.Models
                     "Reviewer admin id is required.",
                     nameof(reviewedByAdminId));
 
-            if (ApprovalStatus != ApprovalStatus.Pending)
+            if (ApprovalStatus != ApprovalState.Pending)
                 throw new InvalidOperationException(
                     "Only pending pharmacies can be approved.");
 
@@ -141,7 +133,7 @@ namespace pharmacy_warehouse_Domain.Models
                 throw new InvalidOperationException(
                     "Pharmacy license photo is required before approval.");
 
-            ApprovalStatus = ApprovalStatus.Approved;
+            ApproveRegistration();
             IsActive = true;
             ReviewedByAdminId = reviewedByAdminId;
             RejectionReason = null;
@@ -157,7 +149,7 @@ namespace pharmacy_warehouse_Domain.Models
                     "Reviewer admin id is required.",
                     nameof(reviewedByAdminId));
 
-            if (ApprovalStatus != ApprovalStatus.Pending)
+            if (ApprovalStatus != ApprovalState.Pending)
                 throw new InvalidOperationException(
                     "Only pending pharmacies can be rejected.");
 
@@ -166,7 +158,7 @@ namespace pharmacy_warehouse_Domain.Models
                     "Rejection reason is required.",
                     nameof(reason));
 
-            ApprovalStatus = ApprovalStatus.Rejected;
+            RejectRegistration();
             IsActive = false;
             ReviewedByAdminId = reviewedByAdminId;
             RejectionReason = reason.Trim();
@@ -175,7 +167,7 @@ namespace pharmacy_warehouse_Domain.Models
 
         public void Reactivate()
         {
-            if (ApprovalStatus != ApprovalStatus.Approved)
+            if (ApprovalStatus != ApprovalState.Approved)
                 throw new InvalidOperationException(
                     "Only approved pharmacies can be activated.");
 
@@ -200,7 +192,7 @@ namespace pharmacy_warehouse_Domain.Models
         public bool CanOperate()
         {
             return IsActive &&
-                   ApprovalStatus == ApprovalStatus.Approved;
+                   ApprovalStatus == ApprovalState.Approved;
         }
 
         public void SetLocation(double latitude, double longitude)

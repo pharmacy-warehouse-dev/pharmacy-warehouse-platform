@@ -9,20 +9,17 @@ namespace pharmacy_warehouse_Domain.Models
         }
 
         public Admin(
-             string userName,
             string email,
             string phoneNumber,
             string firstName,
             string lastName,
             AdminRole role)
             : base(
-                
-                userName,
                 email,
                 phoneNumber,
                 firstName,
                 lastName,
-                AccountType.Admin)
+                UserType.Admin)
         {
             ChangeRole(role);
         }

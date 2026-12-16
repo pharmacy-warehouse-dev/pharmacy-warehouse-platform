@@ -38,13 +38,14 @@ namespace pharmacy_warehouse_platform
                 .AddIdentityCore<User>(options =>
                 {
                     options.User.RequireUniqueEmail = true;
+                    options.User.AllowedUserNameCharacters =
+                        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._@+!#$%&'*?/=`{|}~^";
 
                     options.Password.RequiredLength = 8;
                     options.Password.RequireDigit = false;
                     options.Password.RequireLowercase = false;
                     options.Password.RequireUppercase = false;
                     options.Password.RequireNonAlphanumeric = false;
-                    options.User.RequireUniqueEmail = true;
 
                     options.Lockout.AllowedForNewUsers = true;
                     options.Lockout.MaxFailedAccessAttempts = 5;

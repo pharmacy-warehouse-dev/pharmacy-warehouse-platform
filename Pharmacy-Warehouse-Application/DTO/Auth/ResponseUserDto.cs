@@ -12,7 +12,8 @@ public  class ResponseUserDto
     public string LastName { get; init; } = string.Empty;
     public string PhoneNumber { get; init; } = string.Empty;
     public string Email { get; init; }= string.Empty;
-    public AccountType AccountType { get; init; }
+    public UserType AccountType { get; init; }
+    public ApprovalState ApprovalStatus { get; init; }
     public bool IsActiveUser { get; init; }
     public DateTime CreatedAt { get; init; }
     public DateTime? UpdatedAt { get; init; }

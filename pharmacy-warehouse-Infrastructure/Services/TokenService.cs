@@ -52,6 +52,11 @@ public sealed class TokenService : ITokenService
             new(JwtRegisteredClaimNames.Jti, jti)
         };
 
+        if (user is Admin admin)
+        {
+            claims.Add(new Claim(ClaimTypes.Role, admin.Role.ToString()));
+        }
+
         if (!string.IsNullOrWhiteSpace(user.UserName))
         {
             claims.Add(new Claim(ClaimTypes.Name, user.UserName));

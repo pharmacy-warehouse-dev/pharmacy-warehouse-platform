@@ -7,8 +7,6 @@
         }
 
         public Warehouse(
-         
-            string userName,
             string email,
             string phoneNumber,
             string firstName,
@@ -20,13 +18,11 @@
             string ownerPhone,
             string whatsappPhone)
             : base(
-                
-                userName,
                 email,
                 phoneNumber,
                 firstName,
                 lastName,
-                pharmacy_warehouse_Domain.Enums.UserEnums.AccountType.Warehouse)
+                Enums.UserEnums.UserType.Warehouse)
         {
             UpdateData(
                 name,
@@ -71,6 +67,10 @@
 
         public void Activate()
         {
+            if (ApprovalStatus != Enums.UserEnums.ApprovalState.Approved)
+                throw new InvalidOperationException(
+                    "Warehouse must be approved before it can be activated.");
+
             if (IsActive)
                 throw new InvalidOperationException(
                     "Warehouse is already active.");

@@ -42,14 +42,15 @@ public sealed class ApplicationDbContext
         entity.ToTable("AspNetUsers", table =>
             {
             table.HasCheckConstraint("CK_AspNetUsers_AccountType", "\"AccountType\" IN (1, 2, 3, 4)");
+            table.HasCheckConstraint("CK_AspNetUsers_ApprovalStatus", "\"ApprovalStatus\" IN (1, 2, 3)");
             table.HasCheckConstraint("CK_AspNetUsers_AdminRole", "\"Role\" IN (1, 2, 3)");
                 table.HasCheckConstraint(
           "CK_AspNetUsers_PatientRequiredFields",
           "\"UserType\" <> 'Patient' OR (" +
-          "\"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 " +
-          "AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 " +
+          "\"Patient_WhatsappPhone\" IS NOT NULL AND length(trim(\"Patient_WhatsappPhone\")) > 0 " +
+          "AND \"Patient_Governorate\" IS NOT NULL AND length(trim(\"Patient_Governorate\")) > 0 " +
           "AND \"District\" IS NOT NULL AND length(trim(\"District\")) > 0 " +
-          "AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 " +
+          "AND \"Patient_Street\" IS NOT NULL AND length(trim(\"Patient_Street\")) > 0 " +
           "AND \"Landmark\" IS NOT NULL AND length(trim(\"Landmark\")) > 0 " +
           "AND \"GpsLocation\" IS NOT NULL " +
           "AND ST_SRID(\"GpsLocation\") = 4326 " +
@@ -71,7 +72,6 @@ public sealed class ApplicationDbContext
                     "AND ST_SRID(\"LocationPin\") = 4326 " +
                     "AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 " +
                     "AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90 " +
-                    "AND \"ApprovalStatus\" IN (1, 2, 3) " +
                     "AND ((\"IsOwner\" = TRUE AND \"ParentPharmacyId\" IS NULL) OR " +
                     "(\"IsOwner\" = FALSE AND \"ParentPharmacyId\" IS NOT NULL)))");
 
@@ -96,15 +96,24 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.PublicId).ValueGeneratedOnAdd();
         entity.HasIndex(x => x.PublicId).IsUnique();
 
-        entity.Property(x => x.UserName).HasMaxLength(100).IsRequired();
-        entity.HasIndex(x => x.UserName).IsUnique();
-        entity.Property(x => x.NormalizedUserName).HasMaxLength(100);
+        entity.Property(x => x.UserName).HasMaxLength(256).IsRequired();
+        entity.Property(x => x.NormalizedUserName).HasMaxLength(256);
+        entity.HasIndex(x => x.NormalizedUserName)
+            .IsUnique()
+            .HasDatabaseName("UserNameIndex");
         entity.Property(x => x.Email).HasMaxLength(256).IsRequired();
         entity.Property(x => x.NormalizedEmail).HasMaxLength(256);
+        entity.HasIndex(x => x.NormalizedEmail)
+            .IsUnique()
+            .HasDatabaseName("EmailIndex");
         entity.Property(x => x.PhoneNumber).HasMaxLength(32).IsRequired();
+        entity.HasIndex(x => x.PhoneNumber)
+            .IsUnique()
+            .HasDatabaseName("IX_AspNetUsers_PhoneNumber");
         entity.Property(x => x.FirstName).HasMaxLength(100).IsRequired();
         entity.Property(x => x.LastName).HasMaxLength(100).IsRequired();
         entity.Property(x => x.AccountType).HasConversion<int>().IsRequired();
+        entity.Property(x => x.ApprovalStatus).HasConversion<int>().IsRequired();
         entity.Property(x => x.IsActiveUser).IsRequired().HasDefaultValue(true);
         entity.Property(x => x.CreatedAt).IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
         entity.Property(x => x.UpdatedAt).IsRequired(false);
@@ -142,10 +151,9 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.Street).HasMaxLength(300).IsRequired(false);
         entity.Property(x => x.LocationPin).HasColumnType("geometry(Point,4326)").IsRequired(false);
         entity.Property(x => x.LicensePhoto).HasMaxLength(2048).IsRequired(false);
-        entity.Property(x => x.ApprovalStatus).HasConversion<int>().IsRequired(false);
         entity.Property(x => x.RejectionReason).HasMaxLength(1000).IsRequired(false);
-        entity.Property(x => x.IsActive).IsRequired(false).HasDefaultValue(false);
-        entity.Property(x => x.IsOwner).IsRequired(false).HasDefaultValue(true);
+        entity.Property(x => x.IsActive).IsRequired().HasDefaultValue(false);
+        entity.Property(x => x.IsOwner).IsRequired().HasDefaultValue(true);
 
         entity.HasIndex(x => x.ParentPharmacyId);
         entity.HasOne(x => x.ParentPharmacy)

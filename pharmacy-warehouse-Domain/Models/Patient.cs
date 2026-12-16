@@ -1,4 +1,5 @@
 ﻿using NetTopologySuite.Geometries;
+using pharmacy_warehouse_Domain.Enums.UserEnums;
 
 namespace pharmacy_warehouse_Domain.Models;
 
@@ -9,7 +10,6 @@ public class Patient : User
      }
 
     public Patient(
-        string userName,
         string email,
         string phoneNumber,
         string firstName,
@@ -22,12 +22,11 @@ public class Patient : User
         double latitude,
         double longitude)
         : base(
-            userName,
             email,
             phoneNumber,
             firstName,
             lastName,
-            pharmacy_warehouse_Domain.Enums.UserEnums.AccountType.Patient)
+            UserType.Patient)
     {
         UpdateProfile(governorate, district, street, landmark);
         ChangeWhatsappPhone(whatsappPhone);
