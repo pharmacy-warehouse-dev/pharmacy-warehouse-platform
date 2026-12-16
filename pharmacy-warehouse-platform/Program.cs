@@ -34,16 +34,28 @@ namespace pharmacy_warehouse_platform
                     connectionString,
                     npgsqlOptions => npgsqlOptions.UseNetTopologySuite()));
 
+            builder.Services
+                .AddIdentityCore<User>(options =>
+                {
+                    options.User.RequireUniqueEmail = true;
+
+                    options.Password.RequiredLength = 8;
+                    options.Password.RequireDigit = false;
+                    options.Password.RequireLowercase = false;
+                    options.Password.RequireUppercase = false;
+                    options.Password.RequireNonAlphanumeric = false;
+                    options.User.RequireUniqueEmail = true;
+
+                    options.Lockout.AllowedForNewUsers = true;
+                    options.Lockout.MaxFailedAccessAttempts = 5;
+                    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                })
+                .AddEntityFrameworkStores<ApplicationDbContext>();
+
             builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
             builder.Services.AddAutoMapper(_ => { }, typeof(MappingProfile).Assembly);
 
-            // Identity's UserManager, role manager and EF stores are not registered
-            // anymore, so password hashing is wired on its own. The hash format is the
-            // same one UserManager used.
-            builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
-
             builder.Services.AddScoped<IAuthService, AuthService>();
-            builder.Services.AddScoped<IRepository<User>, Repository<User>>();
             builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
             builder.Services.AddScoped<ITokenService, TokenService>();

@@ -1,5 +1,6 @@
 using AutoMapper;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Pharmacy_Warehouse_Application.Common;
 using Pharmacy_Warehouse_Application.DTO.Auth;
 using Pharmacy_Warehouse_Application.Interfaces;
@@ -10,18 +11,18 @@ namespace pharmacy_warehouse_Infrastructure.Services;
 
 public class AuthService : IAuthService
 {
-    private readonly IPasswordHasher<User> _passwordHasher;
+    private readonly UserManager<User> _userManager;
     private readonly IMapper _mapper;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ITokenService _tokenService;
 
     public AuthService(
-        IPasswordHasher<User> passwordHasher,
+        UserManager<User> userManager,
         IMapper mapper,
         IUnitOfWork unitOfWork,
         ITokenService tokenService)
     {
-        _passwordHasher = passwordHasher;
+        _userManager = userManager;
         _mapper = mapper;
         _unitOfWork = unitOfWork;
         _tokenService = tokenService;
@@ -41,13 +42,8 @@ public class AuthService : IAuthService
                 });
         }
 
-        var email = userDto.Email.Trim();
-        var normalizedEmail = email.ToUpperInvariant();
-
-        var emailExists = await _unitOfWork.Users.AnyAsync(
-            user => user.NormalizedEmail == normalizedEmail);
-
-        if (emailExists)
+        var exUser = await _userManager.FindByEmailAsync(userDto.Email);
+        if (exUser != null)
         {
             return ServiceResult<ResponseUserDto>.Failure(
                 "An account with this email already exists.",
@@ -58,24 +54,26 @@ public class AuthService : IAuthService
                 });
         }
 
-        var userName = userDto.UserName.Trim();
-
         var newUser = User.Create(
-            userName,
-            email,
+            userDto.UserName.Trim(),
+            userDto.Email.Trim(),
             userDto.PhoneNumber.Trim(),
             userDto.FirstName.Trim(),
             userDto.LastName.Trim(),
             userDto.AccountType);
 
-        // UserManager used to fill the normalized columns and the password hash.
-        // It is not registered anymore, so the service does both itself.
-        newUser.NormalizedUserName = userName.ToUpperInvariant();
-        newUser.NormalizedEmail = normalizedEmail;
-        newUser.PasswordHash = _passwordHasher.HashPassword(newUser, userDto.Password);
+        var result = await _userManager.CreateAsync(newUser, userDto.Password);
+        if (!result.Succeeded)
+        {
+            var errors = result.Errors
+                .Select(error => error.Description)
+                .ToArray();
 
-        await _unitOfWork.Users.AddAsync(newUser);
-        await _unitOfWork.SaveChangesAsync();
+            return ServiceResult<ResponseUserDto>.Failure(
+                "Account creation failed.",
+                400,
+                new Dictionary<string, string[]> { ["account"] = errors });
+        }
 
         var response = _mapper.Map<ResponseUserDto>(newUser);
         return ServiceResult<ResponseUserDto>.Success(
@@ -86,17 +84,8 @@ public class AuthService : IAuthService
 
     public async Task<ServiceResult<LoginResponseDto>> Login(LoginRequestDto loginDto)
     {
-        var identifier = loginDto.EmailOrPhone.Trim();
-        var normalizedEmail = identifier.ToUpperInvariant();
-
-        var user = await _unitOfWork.Users.FirstOrDefaultAsync(
-            candidate => candidate.NormalizedEmail == normalizedEmail ||
-                         candidate.PhoneNumber == identifier);
-
-        if (user is null ||
-            string.IsNullOrEmpty(user.PasswordHash) ||
-            _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, loginDto.Password)
-                == PasswordVerificationResult.Failed)
+        var user = await _userManager.FindByEmailAsync(loginDto.EmailOrPhone) ?? await _userManager.Users.FirstOrDefaultAsync(u => u.PhoneNumber == loginDto.EmailOrPhone);
+        if (user == null || !await _userManager.CheckPasswordAsync(user, loginDto.Password))
         {
             return ServiceResult<LoginResponseDto>.Failure(
                 "Invalid email or phone or password.",
