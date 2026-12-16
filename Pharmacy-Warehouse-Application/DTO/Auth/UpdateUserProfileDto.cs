@@ -16,9 +16,9 @@ namespace Pharmacy_Warehouse_Application.DTO.Auth
         public string LastName { get; init; } = string.Empty;
 
         [Required, Phone, StringLength(32)]
-        public string? PhoneNumber { get; init; }
+        public string PhoneNumber { get; init; }
 
         [Required,EmailAddress, StringLength(256)]
-        public string? Email { get; init; }
+        public string Email { get; init; }
     }
 }
