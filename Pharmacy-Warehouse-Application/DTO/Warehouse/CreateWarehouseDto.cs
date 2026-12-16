@@ -13,7 +13,7 @@ namespace Pharmacy_Warehouse_Application.DTO.Warehouse
         public CreateWarehouseUserDto User { get; init; } = new();
 
         [Required, StringLength(200, MinimumLength = 2)]
-        public string Name { get; init; } = string.Empty;
+        public string? Name { get; init; }
 
         [Required, StringLength(2048)]
         public string LicensePhoto { get; init; } = string.Empty;
@@ -25,10 +25,10 @@ namespace Pharmacy_Warehouse_Application.DTO.Warehouse
         public string Address { get; init; } = string.Empty;
 
         [Required, Phone, StringLength(32)]
-        public string OwnerPhone { get; init; } = string.Empty;
+        public string? OwnerPhone { get; init; }
 
         [Required, Phone, StringLength(32)]
-        public string WhatsappPhone { get; init; } = string.Empty;
+        public string? WhatsappPhone { get; init; }
     }
  
 

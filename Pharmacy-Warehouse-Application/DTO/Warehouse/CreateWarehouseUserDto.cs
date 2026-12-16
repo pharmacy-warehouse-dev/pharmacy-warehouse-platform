@@ -10,10 +10,10 @@ namespace Pharmacy_Warehouse_Application.DTO.Warehouse
     public class CreateWarehouseUserDto
     {
         [Required,EmailAddress, StringLength(256)]
-        public string Email { get; init; }= string.Empty;
+        public string? Email { get; init; }
 
         [Required, Phone, StringLength(32)]
-        public string PhoneNumber { get; init; } = string.Empty;
+        public string? PhoneNumber { get; init; }
 
         [Required, StringLength(100)]
         public string FirstName { get; init; } = string.Empty;
@@ -21,7 +21,7 @@ namespace Pharmacy_Warehouse_Application.DTO.Warehouse
         [Required, StringLength(100)]
         public string LastName { get; init; } = string.Empty;
         [Required, MinLength(8)]
-        public string Password { get; init; } = string.Empty;
+        public string? Password { get; init; }
 
         [Required, Compare(nameof(Password))]
         public string ConfirmPassword { get; init; } = string.Empty;
