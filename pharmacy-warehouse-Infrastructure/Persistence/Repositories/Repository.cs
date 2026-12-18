@@ -23,9 +23,13 @@ public class Repository<T> : IRepository<T> where T : class
         return await DbSet.ToListAsync();
     }
 
-    public async Task AddAsync(T entity)
+    public async Task AddAsync(
+      T entity,
+      CancellationToken cancellationToken = default)
     {
-        await DbSet.AddAsync(entity);
+        await DbSet.AddAsync(
+            entity,
+            cancellationToken);
     }
 
     public void Update(T entity)

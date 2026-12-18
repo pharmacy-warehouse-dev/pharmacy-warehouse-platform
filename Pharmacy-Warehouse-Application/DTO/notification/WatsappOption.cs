@@ -1,0 +1,29 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Pharmacy_Warehouse_Application.DTO.notification
+{
+    public sealed class WhatsAppOptions
+    {
+        public string BaseUrl { get; set; }
+            = "https://graph.facebook.com";
+
+        public string ApiVersion { get; set; }
+            = string.Empty;
+
+        public string PhoneNumberId { get; set; }
+            = string.Empty;
+
+        public string AccessToken { get; set; }
+            = string.Empty;
+
+        public string DisconnectTemplateName { get; set; }
+            = "warehouse_agent_disconnected";
+
+        public string LanguageCode { get; set; }
+            = "ar";
+    }
+}

@@ -1,9 +1,7 @@
-namespace Pharmacy_Warehouse_Application.Interfaces
-{
-    public interface IUnitOfWork
-    {
-        IRefreshTokenRepository RefreshTokens { get; }
+namespace Pharmacy_Warehouse_Application.Interfaces;
 
-        Task<int> SaveChangesAsync();
-    }
+public interface IUnitOfWork
+{
+    IRefreshTokenRepository RefreshTokens { get; }
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

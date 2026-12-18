@@ -1,0 +1,33 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Pharmacy_Warehouse_Application.DTO.Agent;
+using Pharmacy_Warehouse_Application.InterfacesRepo;
+using pharmacy_warehouse_Domain.Models;
+ using System.Threading;
+
+namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories;
+
+public sealed class WarehouseConnectionRepo : Repository<WarehouseConnection>, IWarehouseConnectionRepo
+{
+    private readonly ApplicationDbContext _db;
+
+    public WarehouseConnectionRepo(ApplicationDbContext db) : base(db) => _db = db;
+
+    public async Task<HeartbeatConnectionData?> GetWarehouseConnectionByWarehouseIdAsync(
+        Guid warehouseId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _db.WarehouseConnections
+          .Where(x => x.WarehouseId == warehouseId)
+          .Select(x => new HeartbeatConnectionData
+          {
+              Connection = x,
+              WarehouseId=x.WarehouseId,
+              WarehouseIsActive =
+                  x.Warehouse.IsActive,
+
+              UserIsActive =
+                  x.Warehouse.IsActiveUser
+          })
+          .SingleOrDefaultAsync(cancellationToken);
+    }
+}

@@ -1,13 +1,20 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Pharmacy_Warehouse_Application.Common;
-using Pharmacy_Warehouse_Application.Interfaces;
 using Pharmacy_Warehouse_Application.Common.Mappings;
+using Pharmacy_Warehouse_Application.DTO.notification;
+using Pharmacy_Warehouse_Application.Interfaces;
+using Pharmacy_Warehouse_Application.InterfacesRepo;
+using Pharmacy_Warehouse_Application.services.implementation;
+using Pharmacy_Warehouse_Application.services.interfaces;
+using Pharmacy_Warehouse_Application.Services.Implementation;
+using Pharmacy_Warehouse_Application.Services.Interfaces;
 using pharmacy_warehouse_Domain.Models;
+using pharmacy_warehouse_Infrastructure.backgroundservice;
 using pharmacy_warehouse_Infrastructure.Persistence;
 using pharmacy_warehouse_Infrastructure.Persistence.Repositories;
 using pharmacy_warehouse_Infrastructure.Services;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 
 namespace pharmacy_warehouse_platform
 {
@@ -56,9 +63,56 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddAutoMapper(_ => { }, typeof(MappingProfile).Assembly);
 
             builder.Services.AddScoped<IAuthService, AuthService>();
-            builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
-            builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
-            builder.Services.AddScoped<ITokenService, TokenService>();
+
+            builder.Services.AddScoped<
+                IRefreshTokenRepository,
+                RefreshTokenRepository>();
+
+            builder.Services.AddScoped<
+                IUnitOfWork,
+                UnitOfWork>();
+
+            builder.Services.AddScoped<
+                ITokenService,
+                TokenService>();
+
+            builder.Services.AddScoped(
+                typeof(IRepository<>),
+                typeof(Repository<>));
+
+            builder.Services.AddScoped<
+                IWarehouseConnectionRepo,
+                WarehouseConnectionRepo>();
+
+            builder.Services.AddScoped<
+                IAgentHearthbeatMointerRepo,
+                AgentHearthbeatMointerRepo>();
+
+            builder.Services.AddScoped<
+                IAgentConnectionInitializationService,
+                AgentConnectionInitializationService>();
+
+            builder.Services.AddScoped<
+                IAgentHeartbeatService,
+                AgentHeartbeatService>();
+
+            builder.Services.AddScoped<
+                IAgentHeartbeatMonitorService,
+                AgentHeartbeatMonitorService>();
+
+            builder.Services.Configure<WhatsAppOptions>(
+                builder.Configuration.GetSection("WhatsApp"));
+
+            builder.Services.AddHttpClient<
+                IWhatsAppClient,
+                WhatsAppClient>();
+
+            builder.Services.AddHostedService<
+                AgentHeartbeatMonitorWorker>();
+
+            builder.Services.AddHostedService<
+                WhatsAppNotificationWorker>();
+
 
             var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>();
 

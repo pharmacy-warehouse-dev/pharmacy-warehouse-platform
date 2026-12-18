@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using pharmacy_warehouse_Domain.Enums.UserEnums;
 using pharmacy_warehouse_Domain.Models;
+using pharmacy_warehouse_Domain.Models.pharmacy_warehouse_Domain.Models;
 
 namespace pharmacy_warehouse_Infrastructure.Persistence;
 
@@ -19,19 +20,30 @@ public sealed class ApplicationDbContext
     public DbSet<Pharmacy> Pharmacies => Set<Pharmacy>();
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
     public DbSet<WarehouseServiceArea> WarehouseServiceAreas => Set<WarehouseServiceArea>();
+    public DbSet<WarehouseConnection> WarehouseConnections =>
+      Set<WarehouseConnection>();
+
+    public DbSet<ConnectionEvent> ConnectionEvents =>
+        Set<ConnectionEvent>();
+
+    public DbSet<Notification> Notifications =>
+        Set<Notification>();
     public DbSet<RefreshToken> RefreshTokens {get; set;}
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasPostgresExtension("postgis");
-
+        //
         ConfigureUser(modelBuilder);
         ConfigureAdmin(modelBuilder);
         ConfigurePatient(modelBuilder);
         ConfigurePharmacy(modelBuilder);
         ConfigureWarehouse(modelBuilder);
         ConfigureWarehouseServiceArea(modelBuilder);
+        ConfigureWarehouseConnection(modelBuilder);
+        ConfigureConnectionEvent(modelBuilder);
+        ConfigureNotification(modelBuilder);
     }
 
     private static void ConfigureUser(ModelBuilder modelBuilder)
@@ -205,5 +217,162 @@ public sealed class ApplicationDbContext
             .HasForeignKey(x => x.ApprovedByAdminId)
             .OnDelete(DeleteBehavior.SetNull);
       
+    }
+  private static void ConfigureWarehouseConnection(
+        ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<WarehouseConnection>();
+
+        entity.ToTable("WarehouseConnections");
+
+        entity.HasKey(x => x.Id);
+
+        entity.Property(x => x.Id)
+            .ValueGeneratedNever();
+
+        entity.Property(x => x.WarehouseId)
+            .IsRequired();
+
+        entity.Property(x => x.Mode)
+            .HasConversion<int>()
+            .IsRequired();
+
+        entity.Property(x => x.Status)
+            .HasConversion<int>()
+            .IsRequired();
+
+        entity.Property(x => x.AgentVersion)
+            .HasMaxLength(255)
+            .IsRequired();
+
+        entity.Property(x => x.LastHeartbeatAt)
+            .IsRequired(false);
+
+        entity.Property(x => x.LastSyncAt)
+            .IsRequired(false);
+
+        // Every warehouse has only one agent connection.
+        entity.HasIndex(x => x.WarehouseId)
+            .IsUnique();
+
+        // Used by the monitor to find online stale connections.
+        entity.HasIndex(x => new
+        {
+            x.Status,
+            x.LastHeartbeatAt
+        });
+
+        // PostgreSQL optimistic concurrency token.
+        entity.Property<uint>("xmin")
+            .IsRowVersion();
+
+        entity.HasOne(x => x.Warehouse)
+            .WithMany()
+            .HasForeignKey(x => x.WarehouseId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    private static void ConfigureConnectionEvent(
+        ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<ConnectionEvent>();
+
+        entity.ToTable("ConnectionEvents");
+
+        entity.HasKey(x => x.Id);
+
+        entity.Property(x => x.Id)
+            .ValueGeneratedNever();
+
+        entity.Property(x => x.WarehouseConnectionId)
+            .IsRequired();
+
+        entity.Property(x => x.EventType)
+            .HasConversion<int>()
+            .IsRequired();
+
+        entity.Property(x => x.OccurredAt)
+            .IsRequired();
+
+        entity.Property(x => x.Details)
+            .HasMaxLength(2000)
+            .IsRequired();
+
+        entity.HasIndex(x => new
+        {
+            x.WarehouseConnectionId,
+            x.OccurredAt
+        });
+
+        entity.HasOne(x => x.WarehouseConnection)
+            .WithMany(x => x.Events)
+            .HasForeignKey(x => x.WarehouseConnectionId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    private static void ConfigureNotification(
+      ModelBuilder modelBuilder)
+    {
+        var entity =
+            modelBuilder.Entity<Notification>();
+
+        entity.ToTable("Notifications");
+
+        entity.HasKey(x => x.Id);
+
+        entity.Property(x => x.Id)
+            .ValueGeneratedNever();
+
+        entity.Property(x => x.UserId)
+            .IsRequired();
+
+        entity.Property(x => x.Type)
+            .HasConversion<int>()
+            .IsRequired();
+
+        entity.Property(x => x.Message)
+            .HasMaxLength(4000)
+            .IsRequired();
+
+        entity.Property(x => x.CreatedAt)
+            .IsRequired();
+
+        entity.Property(x => x.SentAt)
+            .IsRequired(false);
+
+        entity.Property(x => x.AttemptCount)
+            .IsRequired()
+            .HasDefaultValue(0);
+
+        entity.Property(x => x.NextAttemptAt)
+            .IsRequired();
+
+        entity.Property(x => x.LastAttemptAt)
+            .IsRequired(false);
+
+        entity.Property(x => x.LastError)
+            .HasMaxLength(2000)
+            .IsRequired(false);
+
+        entity.Property(x => x.ProcessingUntil)
+            .IsRequired(false);
+
+        entity.HasIndex(x => new
+        {
+            x.Type,
+            x.SentAt,
+            x.NextAttemptAt
+        });
+
+        entity.HasIndex(x => new
+        {
+            x.UserId,
+            x.SentAt
+        });
+
+        entity.HasOne(x => x.User)
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
