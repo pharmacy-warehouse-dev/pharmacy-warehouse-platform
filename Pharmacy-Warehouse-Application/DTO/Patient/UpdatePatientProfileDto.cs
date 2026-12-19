@@ -1,15 +1,14 @@
-﻿using Pharmacy_Warehouse_Application.DTO.shared;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Pharmacy_Warehouse_Application.DTO.Auth;
+using Pharmacy_Warehouse_Application.DTO.shared;
 
 namespace Pharmacy_Warehouse_Application.DTO.Patient
 {
-    public  class UpdatePatientProfileDto
+    public class UpdatePatientProfileDto
     {
+        [Required]
+        public UpdateUserProfileDto User { get; init; } = new();
+
         [Phone, StringLength(32)]
         public string? WhatsappPhone { get; init; }
 

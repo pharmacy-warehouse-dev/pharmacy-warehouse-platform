@@ -50,6 +50,44 @@ public sealed class AuthService : IAuthService
                 dto.Location.Longitude!.Value));
     }
 
+    public async Task<ServiceResult<bool>> UpdatePatientProfile(Guid patientId, UpdatePatientProfileDto dto)
+    {
+        var user = await _identityUsers.FindByIdAsync(patientId);
+        if (user is null)
+        {
+            return ServiceResult<bool>.Failure("Patient account was not found.", 404);
+        }
+
+        if (user is not Patient patient)
+        {
+            return ServiceResult<bool>.Failure("Only patient accounts can update a patient profile.", 403);
+        }
+
+        patient.ChangeName(dto.User.FirstName, dto.User.LastName);
+        patient.ChangeContactInfo(dto.User.Email!, dto.User.PhoneNumber!);
+        patient.UpdateProfile(dto.Governorate, dto.District, dto.Street, dto.Landmark);
+
+        if (!string.IsNullOrWhiteSpace(dto.WhatsappPhone))
+            patient.ChangeWhatsappPhone(dto.WhatsappPhone);
+
+        patient.SetGpsLocation(dto.Location.Latitude!.Value, dto.Location.Longitude!.Value);
+
+        var updateResult = await _identityUsers.UpdateAsync(patient);
+        if (!updateResult.Succeeded)
+        {
+            var (message, statusCode) = updateResult.Failure switch
+            {
+                UserProfileUpdateFailure.DuplicateEmail => ("Email is already in use.", 409),
+                UserProfileUpdateFailure.DuplicatePhone => ("Phone number is already in use.", 409),
+                _ => ("Patient profile update failed.", 400)
+            };
+
+            return ServiceResult<bool>.Failure(message, statusCode, updateResult.Errors);
+        }
+
+        return ServiceResult<bool>.Success(true, "Patient profile updated successfully.");
+    }
+
     public Task<ServiceResult<bool>> RegisterWarehouse(CreateWarehouseDto dto)
     {
         return RegisterAsync(

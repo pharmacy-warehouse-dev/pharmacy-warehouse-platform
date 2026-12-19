@@ -10,6 +10,7 @@ namespace Pharmacy_Warehouse_Application.Interfaces.Authentication;
 public interface IAuthService
 {
     Task<ServiceResult<bool>> RegisterPatient(CreatePatientDto dto);
+    Task<ServiceResult<bool>> UpdatePatientProfile(Guid patientId, UpdatePatientProfileDto dto);
     Task<ServiceResult<bool>> RegisterWarehouse(CreateWarehouseDto dto);
     Task<ServiceResult<bool>> RegisterPharmacy(CreatePharmacyDto dto);
     Task<ServiceResult<bool>> RegisterAdmin(CreateAdminDto dto);

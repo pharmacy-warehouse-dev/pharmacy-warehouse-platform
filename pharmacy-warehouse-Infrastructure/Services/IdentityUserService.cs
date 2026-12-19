@@ -34,6 +34,18 @@ public sealed class IdentityUserService : IIdentityUserService
 
     public async Task<UserCreationResult> CreateAsync(User user, string password)
     {
+        var email = user.Email!.Trim();
+        var existingEmail = await _userManager.FindByEmailAsync(email);
+        if (existingEmail is not null && existingEmail.Id != user.Id)
+        {
+            return UserCreationResult.Failed(
+                UserCreationFailure.DuplicateEmail,
+                new Dictionary<string, string[]>
+                {
+                    ["email"] = ["Email is already in use."]
+                });
+        }
+
         var phoneNumber = user.PhoneNumber!.Trim();
         var phoneNumberExists = await _userManager.Users
             .AsNoTracking()
@@ -105,6 +117,94 @@ public sealed class IdentityUserService : IIdentityUserService
         }
 
         return UserCreationResult.Success();
+    }
+    public async Task<UserProfileUpdateResult> UpdateAsync(User user)
+    {
+        var email = user.Email!.Trim();
+        var existingEmail = await _userManager.FindByEmailAsync(email);
+        if (existingEmail is not null && existingEmail.Id != user.Id)
+        {
+            return UserProfileUpdateResult.Failed(
+                UserProfileUpdateFailure.DuplicateEmail,
+                new Dictionary<string, string[]>
+                {
+                    ["email"] = ["Email is already in use."]
+                });
+        }
+
+        var phoneNumber = user.PhoneNumber!.Trim();
+        var phoneNumberExists = await _userManager.Users
+            .AsNoTracking()
+            .AnyAsync(existing =>
+                existing.Id != user.Id &&
+                existing.PhoneNumber == phoneNumber);
+
+        if (phoneNumberExists)
+        {
+            return UserProfileUpdateResult.Failed(
+                UserProfileUpdateFailure.DuplicatePhone,
+                new Dictionary<string, string[]>
+                {
+                    ["phoneNumber"] = ["Phone number is already in use."]
+                });
+        }
+
+        IdentityResult identityResult;
+        try
+        {
+            identityResult = await _userManager.UpdateAsync(user);
+        }
+        catch (DbUpdateException exception)
+        {
+            if (exception.InnerException is not PostgresException postgresException ||
+                postgresException.SqlState != PostgresErrorCodes.UniqueViolation)
+            {
+                throw;
+            }
+
+            var duplicateField = postgresException.ConstraintName switch
+            {
+                "IX_AspNetUsers_PhoneNumber" => "phoneNumber",
+                "EmailIndex" or "UserNameIndex" => "email",
+                _ => null
+            };
+
+            if (duplicateField is null)
+                throw;
+
+            var isPhoneNumber = duplicateField == "phoneNumber";
+            return UserProfileUpdateResult.Failed(
+                isPhoneNumber
+                    ? UserProfileUpdateFailure.DuplicatePhone
+                    : UserProfileUpdateFailure.DuplicateEmail,
+                new Dictionary<string, string[]>
+                {
+                    [duplicateField] =
+                    [isPhoneNumber
+                        ? "Phone number is already in use."
+                        : "Email is already in use."]
+                });
+        }
+
+        if (!identityResult.Succeeded)
+        {
+            var errors = identityResult.Errors
+                .GroupBy(error => GetIdentityErrorField(error.Code))
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Select(error => error.Description).ToArray());
+
+            var hasDuplicateEmail = identityResult.Errors.Any(error =>
+                error.Code is "DuplicateEmail" or "DuplicateUserName");
+
+            return UserProfileUpdateResult.Failed(
+                hasDuplicateEmail
+                    ? UserProfileUpdateFailure.DuplicateEmail
+                    : UserProfileUpdateFailure.Validation,
+                errors);
+        }
+
+        return UserProfileUpdateResult.Success();
     }
 
     private static string GetIdentityErrorField(string code)

@@ -103,6 +103,19 @@ namespace pharmacy_warehouse_Domain.Models
             LastName = lastName.Trim();
             UpdatedAt = DateTime.UtcNow;
         }
+        public void ChangeContactInfo(string email, string phoneNumber)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+                throw new ArgumentException("Email is required.", nameof(email));
+
+            if (string.IsNullOrWhiteSpace(phoneNumber))
+                throw new ArgumentException("Phone number is required.", nameof(phoneNumber));
+
+            Email = email.Trim();
+            UserName = Email;
+            PhoneNumber = phoneNumber.Trim();
+            UpdatedAt = DateTime.UtcNow;
+        }
 
         public void ChangeAccountType(UserType accountType)
         {
