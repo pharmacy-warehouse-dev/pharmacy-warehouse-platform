@@ -72,20 +72,20 @@ public sealed class AuthService : IAuthService
 
         patient.SetGpsLocation(dto.Location.Latitude!.Value, dto.Location.Longitude!.Value);
 
-        var updateResult = await _identityUsers.UpdateAsync(patient);
-        if (!updateResult.Succeeded)
-        {
-            var (message, statusCode) = updateResult.Failure switch
-            {
-                UserProfileUpdateFailure.DuplicateEmail => ("Email is already in use.", 409),
-                UserProfileUpdateFailure.DuplicatePhone => ("Phone number is already in use.", 409),
-                _ => ("Patient profile update failed.", 400)
-            };
+        return await SavePatientChangesAsync(patient, "Patient profile updated successfully.");
+    }
 
-            return ServiceResult<bool>.Failure(message, statusCode, updateResult.Errors);
-        }
+    public async Task<ServiceResult<bool>> UpdatePatientLocation(Guid patientId, GeoPointDto location)
+    {
+        var user = await _identityUsers.FindByIdAsync(patientId);
+        if (user is null)
+            return ServiceResult<bool>.Failure("Patient account was not found.", 404);
 
-        return ServiceResult<bool>.Success(true, "Patient profile updated successfully.");
+        if (user is not Patient patient)
+            return ServiceResult<bool>.Failure("Only patient accounts can update a patient location.", 403);
+
+        patient.SetGpsLocation(location.Latitude!.Value, location.Longitude!.Value);
+        return await SavePatientChangesAsync(patient, "Patient location updated successfully.");
     }
 
     public Task<ServiceResult<bool>> RegisterWarehouse(CreateWarehouseDto dto)
@@ -347,6 +347,23 @@ public sealed class AuthService : IAuthService
         await _unitOfWork.SaveChangesAsync();
 
         return ServiceResult<bool>.Success(true, "Logout successful.", 204);
+    }
+    private async Task<ServiceResult<bool>> SavePatientChangesAsync(Patient patient, string successMessage)
+    {
+        var updateResult = await _identityUsers.UpdateAsync(patient);
+        if (!updateResult.Succeeded)
+        {
+            var (message, statusCode) = updateResult.Failure switch
+            {
+                UserProfileUpdateFailure.DuplicateEmail => ("Email is already in use.", 409),
+                UserProfileUpdateFailure.DuplicatePhone => ("Phone number is already in use.", 409),
+                _ => ("Patient profile update failed.", 400)
+            };
+
+            return ServiceResult<bool>.Failure(message, statusCode, updateResult.Errors);
+        }
+
+        return ServiceResult<bool>.Success(true, successMessage);
     }
 
     private async Task<ServiceResult<bool>> RegisterAsync<TUser>(
