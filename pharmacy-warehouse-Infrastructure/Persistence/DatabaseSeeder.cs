@@ -133,6 +133,7 @@ public static class DatabaseSeeder
     {
         var roleNames = Enum.GetNames<AdminRole>()
             .Concat(Enum.GetNames<MemberRole>())
+            .Append(UserType.Patient.ToString())
             .Distinct(StringComparer.Ordinal);
 
         foreach (var roleName in roleNames)

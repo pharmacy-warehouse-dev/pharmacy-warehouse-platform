@@ -47,7 +47,7 @@ The API listens on the address in `Properties/launchSettings.json` (`http://loca
 
 ## Seed data
 
-On startup, the API creates any missing Identity roles from `AdminRole` and `MemberRole`. In Development, it also creates two approved, active demo pharmacies when `SeedData:PharmacyPassword` is configured. Both accounts use that password:
+On startup, the API creates any missing Identity roles from `AdminRole` and `MemberRole`, plus the `Patient` role. In Development, it also creates two approved, active demo pharmacies when `SeedData:PharmacyPassword` is configured. Both accounts use that password:
 
 - `pharma1@example.com`
 - `pharma2@example.com`
