@@ -38,7 +38,46 @@ public static class DatabaseSeeder
             "Demo Street 2",
             "https://example.test/licenses/dokki.png",
             30.0384,
-            31.2123)
+            31.2123),
+        new(
+            "pharma3@example.com",
+            "+201000000003",
+            "Alexandria",
+            "Alexandria Demo Pharmacy",
+            "+201000000013",
+            "+201000000023",
+            "Alexandria",
+            "Sidi Gaber",
+            "Demo Street 3",
+            "https://example.test/licenses/alexandria.png",
+            31.2001,
+            29.9187),
+        new(
+            "pharma4@example.com",
+            "+201000000004",
+            "Mansoura",
+            "Mansoura Demo Pharmacy",
+            "+201000000014",
+            "+201000000024",
+            "Dakahlia",
+            "Mansoura",
+            "Demo Street 4",
+            "https://example.test/licenses/mansoura.png",
+            31.0409,
+            31.3785),
+        new(
+            "pharma5@example.com",
+            "+201000000005",
+            "Aswan",
+            "Aswan Demo Pharmacy",
+            "+201000000015",
+            "+201000000025",
+            "Aswan",
+            "Aswan",
+            "Demo Street 5",
+            "https://example.test/licenses/aswan.png",
+            24.0889,
+            32.8998)
     ];
 
     public static async Task SeedAsync(
