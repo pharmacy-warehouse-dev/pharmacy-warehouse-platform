@@ -106,6 +106,9 @@ namespace pharmacy_warehouse_platform
                 IPrescriptionRequestService,
                 PrescriptionRequestService>();
             builder.Services.AddScoped<
+                IPharmacyPrescriptionRequestService,
+                PharmacyPrescriptionRequestService>();
+            builder.Services.AddScoped<
                 IPrescriptionRequestRepository,
                 PrescriptionRequestRepository>();
             builder.Services.AddScoped<IImageStorageService, LocalImageStorageService>();

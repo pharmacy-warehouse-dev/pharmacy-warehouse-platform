@@ -1,4 +1,5 @@
 ﻿using Pharmacy_Warehouse_Application.DTO.Patient.prescription;
+using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using pharmacy_warehouse_Domain.Enums.prescriptionenums;
 using pharmacy_warehouse_Domain.Models;
 using System;
@@ -44,6 +45,10 @@ namespace Pharmacy_Warehouse_Application.Interfaces.Persistence
         Task<IReadOnlyList<Pharmacy>> GetOperationalPharmaciesInGovernorateAsync(
             string governorate,
             CancellationToken cancellationToken = default);
+
+        Task<PharmacyRequestPageDto> GetIncomingRequestsAsync(Guid pharmacyId, int pageNumber, int pageSize, DateTime now, CancellationToken cancellationToken = default);
+
+        Task<PrescriptionRequestRecipient?> GetRecipientRequestAsync(Guid requestId, Guid pharmacyId, CancellationToken cancellationToken = default);
     }
 
 }

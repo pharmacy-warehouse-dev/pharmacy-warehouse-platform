@@ -120,6 +120,24 @@ namespace Pharmacy_Warehouse_Application.Services
             return Task.CompletedTask;
         }
 
+        public Task<StoredFileDto?> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(storageKey))
+                return Task.FromResult<StoredFileDto?>(null);
+
+            var absolutePath = GetSafeAbsolutePath(storageKey);
+            if (!File.Exists(absolutePath))
+                return Task.FromResult<StoredFileDto?>(null);
+
+            var extension = Path.GetExtension(absolutePath);
+            if (!AllowedTypes.TryGetValue(extension, out var contentType))
+                return Task.FromResult<StoredFileDto?>(null);
+
+            Stream content = new FileStream(absolutePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+            return Task.FromResult<StoredFileDto?>(new StoredFileDto(content, contentType, Path.GetFileName(absolutePath)));
+        }
+
         private static void ValidateFileMetadata(
             IFormFile file)
         {

@@ -36,3 +36,6 @@ appsettings.*.json
 Thumbs.db
 
 /pharmacy-warehouse-platform/appsettings.json
+
+## Locally stored patient prescription files
+/pharmacy-warehouse-platform/Storage/prescriptions/
