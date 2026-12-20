@@ -4,30 +4,30 @@ using Pharmacy_Warehouse_Application.InterfacesRepo;
 using Pharmacy_Warehouse_Application.Services.Interfaces;
 using pharmacy_warehouse_Domain.Models;
 
-namespace Pharmacy_Warehouse_Application.Services.Implementation;
+namespace Pharmacy_Warehouse_Application.Services;
 public sealed class AgentHeartbeatMonitorService
     : IAgentHeartbeatMonitorService
 {
     private static readonly TimeSpan HeartbeatTimeout =
         TimeSpan.FromSeconds(150);
 
-    private readonly IAgentHearthbeatMointerRepo
+    private readonly IAgentHeartbeatMonitorRepository
         _monitorRepository;
 
-    private readonly IRepository<ConnectionEvent>
+    private readonly ICancellableRepository<ConnectionEvent>
         _eventRepository;
 
-    private readonly IRepository<Notification>
+    private readonly ICancellableRepository<Notification>
         _notificationRepository;
 
-    private readonly IUnitOfWork
+    private readonly ICancellableUnitOfWork
         _unitOfWork;
 
     public AgentHeartbeatMonitorService(
-        IAgentHearthbeatMointerRepo monitorRepository,
-        IRepository<ConnectionEvent> eventRepository,
-        IRepository<Notification> notificationRepository,
-        IUnitOfWork unitOfWork)
+        IAgentHeartbeatMonitorRepository monitorRepository,
+        ICancellableRepository<ConnectionEvent> eventRepository,
+        ICancellableRepository<Notification> notificationRepository,
+        ICancellableUnitOfWork unitOfWork)
     {
         _monitorRepository = monitorRepository;
         _eventRepository = eventRepository;

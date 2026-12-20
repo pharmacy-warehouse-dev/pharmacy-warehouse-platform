@@ -9,7 +9,7 @@ namespace Pharmacy_Warehouse_Application.DTO.Warehouse
 {
     public class CreateWarehouseUserDto
     {
-        [Required,EmailAddress, StringLength(256)]
+        [Required, EmailAddress, StringLength(256)]
         public string? Email { get; init; }
 
         [Required, Phone, StringLength(32)]

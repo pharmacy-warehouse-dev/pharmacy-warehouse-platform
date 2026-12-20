@@ -4,11 +4,13 @@ using Pharmacy_Warehouse_Application.Interfaces;
 
 namespace pharmacy_warehouse_Infrastructure.Persistence;
 
-public sealed class UnitOfWork : IUnitOfWork
+public sealed class UnitOfWork : ICancellableUnitOfWork
 {
     private readonly ApplicationDbContext _context;
 
-    public UnitOfWork(ApplicationDbContext context, IRefreshTokenRepository refreshTokens)
+    public UnitOfWork(
+        ApplicationDbContext context,
+        IRefreshTokenRepository refreshTokens)
     {
         _context = context;
         RefreshTokens = refreshTokens;
@@ -16,7 +18,11 @@ public sealed class UnitOfWork : IUnitOfWork
 
     public IRefreshTokenRepository RefreshTokens { get; }
 
-    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public Task<int> SaveChangesAsync() =>
+        SaveChangesAsync(CancellationToken.None);
+
+    public async Task<int> SaveChangesAsync(
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -27,6 +33,7 @@ public sealed class UnitOfWork : IUnitOfWork
             throw new ConcurrencyConflictException(exception);
         }
     }
+
     public void Dispose()
     {
         _context.Dispose();

@@ -6,11 +6,11 @@ using pharmacy_warehouse_Domain.Models;
 namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories;
 
 
-public sealed class AgentHearthbeatMointerRepo : IAgentHearthbeatMointerRepo
+public sealed class AgentHeartbeatMonitorRepository : IAgentHeartbeatMonitorRepository
 {
     private readonly ApplicationDbContext _context;
 
-    public AgentHearthbeatMointerRepo(ApplicationDbContext context) => _context = context;
+    public AgentHeartbeatMonitorRepository(ApplicationDbContext context) => _context = context;
 
     public async Task<IReadOnlyList<WarehouseConnection>> GetStaleConnectionsAsync(
         DateTimeOffset cutoff,

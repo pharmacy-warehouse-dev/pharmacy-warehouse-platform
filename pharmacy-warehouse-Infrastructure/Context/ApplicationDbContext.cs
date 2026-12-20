@@ -3,14 +3,14 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using pharmacy_warehouse_Domain.Enums.UserEnums;
 using pharmacy_warehouse_Domain.Models;
-using pharmacy_warehouse_Domain.Models.pharmacy_warehouse_Domain.Models;
 
 namespace pharmacy_warehouse_Infrastructure.Persistence;
 
 public sealed class ApplicationDbContext
     : IdentityDbContext<User, IdentityRole<Guid>, Guid>
 {
-    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+    public ApplicationDbContext(
+        DbContextOptions<ApplicationDbContext> options)
         : base(options)
     {
     }
@@ -19,22 +19,34 @@ public sealed class ApplicationDbContext
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<Pharmacy> Pharmacies => Set<Pharmacy>();
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
-    public DbSet<WarehouseServiceArea> WarehouseServiceAreas => Set<WarehouseServiceArea>();
+    public DbSet<WarehouseServiceArea> WarehouseServiceAreas =>
+        Set<WarehouseServiceArea>();
+
     public DbSet<WarehouseConnection> WarehouseConnections =>
-      Set<WarehouseConnection>();
+        Set<WarehouseConnection>();
 
     public DbSet<ConnectionEvent> ConnectionEvents =>
         Set<ConnectionEvent>();
 
     public DbSet<Notification> Notifications =>
         Set<Notification>();
-    public DbSet<RefreshToken> RefreshTokens {get; set;}
+
+    public DbSet<RefreshToken> RefreshTokens { get; set; }
+
+    public DbSet<PrescriptionRequest> PrescriptionRequests =>
+        Set<PrescriptionRequest>();
+
+    public DbSet<PrescriptionResponse> PrescriptionResponses =>
+        Set<PrescriptionResponse>();
+
+    public DbSet<PrescriptionResponseItem> PrescriptionResponseItems =>
+        Set<PrescriptionResponseItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasPostgresExtension("postgis");
-        //
+
         ConfigureUser(modelBuilder);
         ConfigureAdmin(modelBuilder);
         ConfigurePatient(modelBuilder);
@@ -44,59 +56,64 @@ public sealed class ApplicationDbContext
         ConfigureWarehouseConnection(modelBuilder);
         ConfigureConnectionEvent(modelBuilder);
         ConfigureNotification(modelBuilder);
+        ConfigurePrescriptionRequests(modelBuilder);
     }
 
     private static void ConfigureUser(ModelBuilder modelBuilder)
     {
         var entity = modelBuilder.Entity<User>();
 
-        // User and all derived entities use TPH because they inherit from IdentityUser<Guid>.
         entity.ToTable("AspNetUsers", table =>
-            {
-            table.HasCheckConstraint("CK_AspNetUsers_AccountType", "\"AccountType\" IN (1, 2, 3, 4)");
-            table.HasCheckConstraint("CK_AspNetUsers_AdminRole", "\"Role\" IN (1, 2, 3)");
-                table.HasCheckConstraint(
-          "CK_AspNetUsers_PatientRequiredFields",
-          "\"UserType\" <> 'Patient' OR (" +
-          "\"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 " +
-          "AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 " +
-          "AND \"District\" IS NOT NULL AND length(trim(\"District\")) > 0 " +
-          "AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 " +
-          "AND \"Landmark\" IS NOT NULL AND length(trim(\"Landmark\")) > 0 " +
-          "AND \"GpsLocation\" IS NOT NULL " +
-          "AND ST_SRID(\"GpsLocation\") = 4326 " +
-          "AND ST_X(\"GpsLocation\") BETWEEN -180 AND 180 " +
-          "AND ST_Y(\"GpsLocation\") BETWEEN -90 AND 90)");
+        {
+            table.HasCheckConstraint(
+                "CK_AspNetUsers_AccountType",
+                "\"AccountType\" IN (1, 2, 3, 4)");
 
-                table.HasCheckConstraint(
-                    "CK_AspNetUsers_PharmacyRequiredFields",
-                    "\"UserType\" <> 'Pharmacy' OR (" +
-                    "\"Name\" IS NOT NULL AND length(trim(\"Name\")) > 0 " +
-                    "AND \"OwnerPhone\" IS NOT NULL AND length(trim(\"OwnerPhone\")) > 0 " +
-                    "AND \"PurchasingManagerPhone\" IS NOT NULL AND length(trim(\"PurchasingManagerPhone\")) > 0 " +
-                    "AND \"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 " +
-                    "AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 " +
-                    "AND \"DistrictOrMarkaz\" IS NOT NULL AND length(trim(\"DistrictOrMarkaz\")) > 0 " +
-                    "AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 " +
-                    "AND \"LicensePhoto\" IS NOT NULL AND length(trim(\"LicensePhoto\")) > 0 " +
-                    "AND \"LocationPin\" IS NOT NULL " +
-                    "AND ST_SRID(\"LocationPin\") = 4326 " +
-                    "AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 " +
-                    "AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90 " +
-                    "AND \"ApprovalStatus\" IN (1, 2, 3) " +
-                    "AND ((\"IsOwner\" = TRUE AND \"ParentPharmacyId\" IS NULL) OR " +
-                    "(\"IsOwner\" = FALSE AND \"ParentPharmacyId\" IS NOT NULL)))");
+            table.HasCheckConstraint(
+                "CK_AspNetUsers_AdminRole",
+                "\"Role\" IN (1, 2, 3)");
 
-                table.HasCheckConstraint(
-                    "CK_AspNetUsers_WarehouseCommissionPercentage",
-                    "\"CommissionPercentage\" BETWEEN 0 AND 100");
+            table.HasCheckConstraint(
+                "CK_AspNetUsers_PatientRequiredFields",
+                "\"UserType\" <> 'Patient' OR (" +
+                "\"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 " +
+                "AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 " +
+                "AND \"District\" IS NOT NULL AND length(trim(\"District\")) > 0 " +
+                "AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 " +
+                "AND \"Landmark\" IS NOT NULL AND length(trim(\"Landmark\")) > 0 " +
+                "AND \"GpsLocation\" IS NOT NULL " +
+                "AND ST_SRID(\"GpsLocation\") = 4326 " +
+                "AND ST_X(\"GpsLocation\") BETWEEN -180 AND 180 " +
+                "AND ST_Y(\"GpsLocation\") BETWEEN -90 AND 90)");
 
-                table.HasCheckConstraint(
-                    "CK_AspNetUsers_WarehouseMinOrderAmount",
-                    "\"MinOrderAmount\" >= 0");
-            }
+            table.HasCheckConstraint(
+                "CK_AspNetUsers_PharmacyRequiredFields",
+                "\"UserType\" <> 'Pharmacy' OR (" +
+                "\"Name\" IS NOT NULL AND length(trim(\"Name\")) > 0 " +
+                "AND \"OwnerPhone\" IS NOT NULL AND length(trim(\"OwnerPhone\")) > 0 " +
+                "AND \"PurchasingManagerPhone\" IS NOT NULL AND length(trim(\"PurchasingManagerPhone\")) > 0 " +
+                "AND \"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 " +
+                "AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 " +
+                "AND \"DistrictOrMarkaz\" IS NOT NULL AND length(trim(\"DistrictOrMarkaz\")) > 0 " +
+                "AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 " +
+                "AND \"LicensePhoto\" IS NOT NULL AND length(trim(\"LicensePhoto\")) > 0 " +
+                "AND \"LocationPin\" IS NOT NULL " +
+                "AND ST_SRID(\"LocationPin\") = 4326 " +
+                "AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 " +
+                "AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90 " +
+                "AND \"ApprovalStatus\" IN (1, 2, 3) " +
+                "AND ((\"IsOwner\" = TRUE AND \"ParentPharmacyId\" IS NULL) OR " +
+                "(\"IsOwner\" = FALSE AND \"ParentPharmacyId\" IS NOT NULL)))");
 
-            );
+            table.HasCheckConstraint(
+                "CK_AspNetUsers_WarehouseCommissionPercentage",
+                "\"CommissionPercentage\" BETWEEN 0 AND 100");
+
+            table.HasCheckConstraint(
+                "CK_AspNetUsers_WarehouseMinOrderAmount",
+                "\"MinOrderAmount\" >= 0");
+        });
+
         entity.HasDiscriminator<string>("UserType")
             .HasValue<User>("User")
             .HasValue<Patient>("Patient")
@@ -118,16 +135,16 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.LastName).HasMaxLength(100).IsRequired();
         entity.Property(x => x.AccountType).HasConversion<int>().IsRequired();
         entity.Property(x => x.IsActiveUser).IsRequired().HasDefaultValue(true);
-        entity.Property(x => x.CreatedAt).IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+        entity.Property(x => x.CreatedAt)
+            .IsRequired()
+            .HasDefaultValueSql("CURRENT_TIMESTAMP");
         entity.Property(x => x.UpdatedAt).IsRequired(false);
-       // entity.HasCheckConstraint("CK_AspNetUsers_AccountType", "\"AccountType\" IN (1, 2, 3, 4)");
     }
 
     private static void ConfigureAdmin(ModelBuilder modelBuilder)
     {
         var entity = modelBuilder.Entity<Admin>();
         entity.Property(x => x.Role).HasConversion<int>().IsRequired();
-       // entity.HasCheckConstraint("CK_AspNetUsers_AdminRole", "\"Role\" IN (1, 2, 3)");
     }
 
     private static void ConfigurePatient(ModelBuilder modelBuilder)
@@ -138,42 +155,58 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.District).HasMaxLength(150).IsRequired(false);
         entity.Property(x => x.Street).HasMaxLength(300).IsRequired(false);
         entity.Property(x => x.Landmark).HasMaxLength(200).IsRequired(false);
-        entity.Property(x => x.GpsLocation).HasColumnType("geometry(Point,4326)").IsRequired(false);
-       
+        entity.Property(x => x.GpsLocation)
+            .HasColumnType("geometry(Point,4326)")
+            .IsRequired(false);
     }
 
     private static void ConfigurePharmacy(ModelBuilder modelBuilder)
     {
         var entity = modelBuilder.Entity<Pharmacy>();
+
         entity.Property(x => x.Name).HasMaxLength(200).IsRequired(false);
         entity.Property(x => x.OwnerPhone).HasMaxLength(32).IsRequired(false);
-        entity.Property(x => x.PurchasingManagerPhone).HasMaxLength(32).IsRequired(false);
+        entity.Property(x => x.PurchasingManagerPhone)
+            .HasMaxLength(32)
+            .IsRequired(false);
         entity.Property(x => x.WhatsappPhone).HasMaxLength(32).IsRequired(false);
         entity.Property(x => x.Governorate).HasMaxLength(100).IsRequired(false);
-        entity.Property(x => x.DistrictOrMarkaz).HasMaxLength(150).IsRequired(false);
+        entity.Property(x => x.DistrictOrMarkaz)
+            .HasMaxLength(150)
+            .IsRequired(false);
         entity.Property(x => x.Street).HasMaxLength(300).IsRequired(false);
-        entity.Property(x => x.LocationPin).HasColumnType("geometry(Point,4326)").IsRequired(false);
-        entity.Property(x => x.LicensePhoto).HasMaxLength(2048).IsRequired(false);
-        entity.Property(x => x.ApprovalStatus).HasConversion<int>().IsRequired(false);
-        entity.Property(x => x.RejectionReason).HasMaxLength(1000).IsRequired(false);
+        entity.Property(x => x.LocationPin)
+            .HasColumnType("geometry(Point,4326)")
+            .IsRequired(false);
+        entity.Property(x => x.LicensePhoto)
+            .HasMaxLength(2048)
+            .IsRequired(false);
+        entity.Property(x => x.ApprovalStatus)
+            .HasConversion<int>()
+            .IsRequired(false);
+        entity.Property(x => x.RejectionReason)
+            .HasMaxLength(1000)
+            .IsRequired(false);
         entity.Property(x => x.IsActive).IsRequired(false).HasDefaultValue(false);
         entity.Property(x => x.IsOwner).IsRequired(false).HasDefaultValue(true);
 
         entity.HasIndex(x => x.ParentPharmacyId);
+
         entity.HasOne(x => x.ParentPharmacy)
             .WithMany(x => x.Branches)
             .HasForeignKey(x => x.ParentPharmacyId)
             .OnDelete(DeleteBehavior.Restrict);
+
         entity.HasOne(x => x.ReviewedByAdmin)
             .WithMany()
             .HasForeignKey(x => x.ReviewedByAdminId)
             .OnDelete(DeleteBehavior.SetNull);
- 
     }
 
     private static void ConfigureWarehouse(ModelBuilder modelBuilder)
     {
         var entity = modelBuilder.Entity<Warehouse>();
+
         entity.Property(x => x.Name).HasMaxLength(200).IsRequired();
         entity.Property(x => x.LicensePhoto).HasMaxLength(2048).IsRequired();
         entity.Property(x => x.Governorate).HasMaxLength(100).IsRequired();
@@ -183,28 +216,40 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.IsActive).IsRequired().HasDefaultValue(false);
         entity.Property(x => x.SearchVisible).IsRequired().HasDefaultValue(true);
         entity.Property(x => x.CanReceiveOrders).IsRequired().HasDefaultValue(true);
-        entity.Property(x => x.CreditPurchaseEnabled).IsRequired().HasDefaultValue(false);
-        entity.Property(x => x.CommissionPercentage).HasPrecision(5, 2).IsRequired();
-        entity.Property(x => x.MinOrderAmount).HasPrecision(18, 2).IsRequired();
-      
+        entity.Property(x => x.CreditPurchaseEnabled)
+            .IsRequired()
+            .HasDefaultValue(false);
+        entity.Property(x => x.CommissionPercentage)
+            .HasPrecision(5, 2)
+            .IsRequired();
+        entity.Property(x => x.MinOrderAmount)
+            .HasPrecision(18, 2)
+            .IsRequired();
     }
 
-    private static void ConfigureWarehouseServiceArea(ModelBuilder modelBuilder)
+    private static void ConfigureWarehouseServiceArea(
+        ModelBuilder modelBuilder)
     {
         var entity = modelBuilder.Entity<WarehouseServiceArea>();
+
         entity.ToTable("WarehouseServiceAreas", table =>
         {
             table.HasCheckConstraint(
-          "CK_WarehouseServiceAreas_Polygon",
-          "ST_SRID(\"Polygon\") = 4326 AND NOT ST_IsEmpty(\"Polygon\") AND ST_IsValid(\"Polygon\")");
+                "CK_WarehouseServiceAreas_Polygon",
+                "ST_SRID(\"Polygon\") = 4326 AND NOT ST_IsEmpty(\"Polygon\") AND ST_IsValid(\"Polygon\")");
         });
+
         entity.HasKey(x => x.Id);
         entity.Property(x => x.Id).ValueGeneratedNever();
         entity.Property(x => x.WarehouseId).IsRequired();
-        entity.Property(x => x.Polygon).HasColumnType("geometry(Polygon,4326)").IsRequired();
+        entity.Property(x => x.Polygon)
+            .HasColumnType("geometry(Polygon,4326)")
+            .IsRequired();
         entity.Property(x => x.ApprovedAt).IsRequired(false);
         entity.Property(x => x.IsActive).IsRequired().HasDefaultValue(false);
-        entity.Property(x => x.CreatedAt).IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+        entity.Property(x => x.CreatedAt)
+            .IsRequired()
+            .HasDefaultValueSql("CURRENT_TIMESTAMP");
         entity.Property(x => x.UpdatedAt).IsRequired(false);
         entity.HasIndex(x => x.WarehouseId);
 
@@ -212,26 +257,22 @@ public sealed class ApplicationDbContext
             .WithMany(x => x.ServiceAreas)
             .HasForeignKey(x => x.WarehouseId)
             .OnDelete(DeleteBehavior.Cascade);
+
         entity.HasOne(x => x.ApprovedByAdmin)
             .WithMany()
             .HasForeignKey(x => x.ApprovedByAdminId)
             .OnDelete(DeleteBehavior.SetNull);
-      
     }
-  private static void ConfigureWarehouseConnection(
+
+    private static void ConfigureWarehouseConnection(
         ModelBuilder modelBuilder)
     {
         var entity = modelBuilder.Entity<WarehouseConnection>();
 
         entity.ToTable("WarehouseConnections");
-
         entity.HasKey(x => x.Id);
-
-        entity.Property(x => x.Id)
-            .ValueGeneratedNever();
-
-        entity.Property(x => x.WarehouseId)
-            .IsRequired();
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.WarehouseId).IsRequired();
 
         entity.Property(x => x.Mode)
             .HasConversion<int>()
@@ -245,26 +286,18 @@ public sealed class ApplicationDbContext
             .HasMaxLength(255)
             .IsRequired();
 
-        entity.Property(x => x.LastHeartbeatAt)
-            .IsRequired(false);
+        entity.Property(x => x.LastHeartbeatAt).IsRequired(false);
+        entity.Property(x => x.LastSyncAt).IsRequired(false);
 
-        entity.Property(x => x.LastSyncAt)
-            .IsRequired(false);
+        entity.HasIndex(x => x.WarehouseId).IsUnique();
 
-        // Every warehouse has only one agent connection.
-        entity.HasIndex(x => x.WarehouseId)
-            .IsUnique();
-
-        // Used by the monitor to find online stale connections.
         entity.HasIndex(x => new
         {
             x.Status,
             x.LastHeartbeatAt
         });
 
-        // PostgreSQL optimistic concurrency token.
-        entity.Property<uint>("xmin")
-            .IsRowVersion();
+        entity.Property<uint>("xmin").IsRowVersion();
 
         entity.HasOne(x => x.Warehouse)
             .WithMany()
@@ -278,25 +311,16 @@ public sealed class ApplicationDbContext
         var entity = modelBuilder.Entity<ConnectionEvent>();
 
         entity.ToTable("ConnectionEvents");
-
         entity.HasKey(x => x.Id);
-
-        entity.Property(x => x.Id)
-            .ValueGeneratedNever();
-
-        entity.Property(x => x.WarehouseConnectionId)
-            .IsRequired();
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.WarehouseConnectionId).IsRequired();
 
         entity.Property(x => x.EventType)
             .HasConversion<int>()
             .IsRequired();
 
-        entity.Property(x => x.OccurredAt)
-            .IsRequired();
-
-        entity.Property(x => x.Details)
-            .HasMaxLength(2000)
-            .IsRequired();
+        entity.Property(x => x.OccurredAt).IsRequired();
+        entity.Property(x => x.Details).HasMaxLength(2000).IsRequired();
 
         entity.HasIndex(x => new
         {
@@ -310,52 +334,27 @@ public sealed class ApplicationDbContext
             .OnDelete(DeleteBehavior.Cascade);
     }
 
-    private static void ConfigureNotification(
-      ModelBuilder modelBuilder)
+    private static void ConfigureNotification(ModelBuilder modelBuilder)
     {
-        var entity =
-            modelBuilder.Entity<Notification>();
+        var entity = modelBuilder.Entity<Notification>();
 
         entity.ToTable("Notifications");
-
         entity.HasKey(x => x.Id);
-
-        entity.Property(x => x.Id)
-            .ValueGeneratedNever();
-
-        entity.Property(x => x.UserId)
-            .IsRequired();
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.UserId).IsRequired();
 
         entity.Property(x => x.Type)
             .HasConversion<int>()
             .IsRequired();
 
-        entity.Property(x => x.Message)
-            .HasMaxLength(4000)
-            .IsRequired();
-
-        entity.Property(x => x.CreatedAt)
-            .IsRequired();
-
-        entity.Property(x => x.SentAt)
-            .IsRequired(false);
-
-        entity.Property(x => x.AttemptCount)
-            .IsRequired()
-            .HasDefaultValue(0);
-
-        entity.Property(x => x.NextAttemptAt)
-            .IsRequired();
-
-        entity.Property(x => x.LastAttemptAt)
-            .IsRequired(false);
-
-        entity.Property(x => x.LastError)
-            .HasMaxLength(2000)
-            .IsRequired(false);
-
-        entity.Property(x => x.ProcessingUntil)
-            .IsRequired(false);
+        entity.Property(x => x.Message).HasMaxLength(4000).IsRequired();
+        entity.Property(x => x.CreatedAt).IsRequired();
+        entity.Property(x => x.SentAt).IsRequired(false);
+        entity.Property(x => x.AttemptCount).IsRequired().HasDefaultValue(0);
+        entity.Property(x => x.NextAttemptAt).IsRequired();
+        entity.Property(x => x.LastAttemptAt).IsRequired(false);
+        entity.Property(x => x.LastError).HasMaxLength(2000).IsRequired(false);
+        entity.Property(x => x.ProcessingUntil).IsRequired(false);
 
         entity.HasIndex(x => new
         {
@@ -373,6 +372,90 @@ public sealed class ApplicationDbContext
         entity.HasOne(x => x.User)
             .WithMany()
             .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    private static void ConfigurePrescriptionRequests(
+        ModelBuilder modelBuilder)
+    {
+        var request = modelBuilder.Entity<PrescriptionRequest>();
+
+        request.ToTable("PrescriptionRequests");
+        request.HasKey(x => x.Id);
+
+        request.Property(x => x.Status)
+            .HasConversion<int>()
+            .IsRequired();
+
+        request.Property(x => x.PrescriptionImagePath)
+            .HasMaxLength(2048)
+            .IsRequired(false);
+
+        request.Property(x => x.WrittenNote)
+            .HasMaxLength(4000)
+            .IsRequired(false);
+
+        request.Property(x => x.CreatedAt).IsRequired();
+        request.Property(x => x.UpdatedAt).IsRequired(false);
+        request.Property(x => x.ExpiredAt).IsRequired(false);
+        request.Property(x => x.CompletedAt).IsRequired(false);
+        request.Property(x => x.CancelledAt).IsRequired(false);
+
+        request.HasIndex(x => new
+        {
+            x.PatientId,
+            x.Status,
+            x.CreatedAt
+        });
+
+        request.HasOne(x => x.Patient)
+            .WithMany()
+            .HasForeignKey(x => x.PatientId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        var response = modelBuilder.Entity<PrescriptionResponse>();
+
+        response.ToTable("PrescriptionResponses");
+        response.HasKey(x => x.Id);
+
+        response.Property(x => x.AvailabilityStatus)
+            .HasConversion<int>()
+            .IsRequired();
+
+        response.Property(x => x.Status)
+            .HasConversion<int>()
+            .IsRequired();
+
+        response.Property(x => x.Details)
+            .HasMaxLength(4000)
+            .IsRequired(false);
+
+        response.Property(x => x.CreatedAt).IsRequired();
+        response.Property(x => x.UpdatedAt).IsRequired(false);
+
+        response.HasOne(x => x.PrescriptionRequest)
+            .WithMany(x => x.Responses)
+            .HasForeignKey(x => x.PrescriptionRequestId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        response.HasOne(x => x.Pharmacy)
+            .WithMany()
+            .HasForeignKey(x => x.PharmacyId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        response.HasIndex(x => x.PrescriptionRequestId);
+
+        var item = modelBuilder.Entity<PrescriptionResponseItem>();
+
+        item.ToTable("PrescriptionResponseItems");
+        item.HasKey(x => x.Id);
+        item.Property(x => x.MedicineName).HasMaxLength(300).IsRequired();
+        item.Property(x => x.Quantity).IsRequired();
+        item.Property(x => x.UnitPrice).HasPrecision(18, 2).IsRequired();
+
+        item.HasOne(x => x.PrescriptionResponse)
+            .WithMany(x => x.Items)
+            .HasForeignKey(x => x.PrescriptionResponseId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

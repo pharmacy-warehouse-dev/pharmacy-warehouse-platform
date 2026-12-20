@@ -2,13 +2,13 @@
 
 namespace Pharmacy_Warehouse_Application.DTO.Agent;
 
-    public   class HeartbeatConnectionData
-    {
-        public WarehouseConnection Connection { get; init; }
-            = null!;
-        public Guid WarehouseId { get; init; }
-        public bool WarehouseIsActive { get; init; }
+public class HeartbeatConnectionData
+{
+    public WarehouseConnection Connection { get; init; } = null!;
 
-        public bool UserIsActive { get; init; }
-    }
+    public Guid WarehouseId { get; init; }
 
+    public bool WarehouseIsActive { get; init; }
+
+    public bool UserIsActive { get; init; }
+}

@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace Pharmacy_Warehouse_Application.DTO.Pharmacy
 {
 
-    public   class CreatePharamactDto
+    public class CreatePharamactDto
     {
         [Required]
         public UserRequestDto User { get; init; } = new();

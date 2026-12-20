@@ -4,12 +4,12 @@ using Microsoft.EntityFrameworkCore;
 using Pharmacy_Warehouse_Application.Common;
 using Pharmacy_Warehouse_Application.Common.Mappings;
 using Pharmacy_Warehouse_Application.DTO.notification;
+using Pharmacy_Warehouse_Application.DTO.shared;
 using Pharmacy_Warehouse_Application.Interfaces;
 using Pharmacy_Warehouse_Application.InterfacesRepo;
-using Pharmacy_Warehouse_Application.services.implementation;
-using Pharmacy_Warehouse_Application.services.interfaces;
-using Pharmacy_Warehouse_Application.Services.Implementation;
-using Pharmacy_Warehouse_Application.Services.Interfaces;
+ using Pharmacy_Warehouse_Application.services.interfaces;
+using Pharmacy_Warehouse_Application.Services;
+ using Pharmacy_Warehouse_Application.Services.Interfaces;
 using pharmacy_warehouse_Domain.Models;
 using pharmacy_warehouse_Infrastructure.backgroundservice;
 using pharmacy_warehouse_Infrastructure.Persistence;
@@ -24,9 +24,8 @@ namespace pharmacy_warehouse_platform
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // Add services to the container.
             var connectionString =
-       builder.Configuration.GetConnectionString("DefaultConnection");
+                builder.Configuration.GetConnectionString("DefaultConnection");
 
             if (string.IsNullOrWhiteSpace(connectionString))
             {
@@ -35,7 +34,6 @@ namespace pharmacy_warehouse_platform
                     "Please configure ConnectionStrings__DefaultConnection environment variable.");
             }
 
-            // AddDbContext registers ApplicationDbContext with a scoped lifetime by default.
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseNpgsql(
                     connectionString,
@@ -51,16 +49,20 @@ namespace pharmacy_warehouse_platform
                     options.Password.RequireLowercase = false;
                     options.Password.RequireUppercase = false;
                     options.Password.RequireNonAlphanumeric = false;
-                    options.User.RequireUniqueEmail = true;
 
                     options.Lockout.AllowedForNewUsers = true;
                     options.Lockout.MaxFailedAccessAttempts = 5;
-                    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                    options.Lockout.DefaultLockoutTimeSpan =
+                        TimeSpan.FromMinutes(15);
                 })
                 .AddEntityFrameworkStores<ApplicationDbContext>();
 
-            builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
-            builder.Services.AddAutoMapper(_ => { }, typeof(MappingProfile).Assembly);
+            builder.Services.Configure<JwtOptions>(
+                builder.Configuration.GetSection("Jwt"));
+
+            builder.Services.AddAutoMapper(
+                _ => { },
+                typeof(MappingProfile).Assembly);
 
             builder.Services.AddScoped<IAuthService, AuthService>();
 
@@ -68,16 +70,19 @@ namespace pharmacy_warehouse_platform
                 IRefreshTokenRepository,
                 RefreshTokenRepository>();
 
-            builder.Services.AddScoped<
-                IUnitOfWork,
-                UnitOfWork>();
+            builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
-            builder.Services.AddScoped<
-                ITokenService,
-                TokenService>();
+            builder.Services.AddScoped<ICancellableUnitOfWork>(sp =>
+                (ICancellableUnitOfWork)sp.GetRequiredService<IUnitOfWork>());
+
+            builder.Services.AddScoped<ITokenService, TokenService>();
 
             builder.Services.AddScoped(
                 typeof(IRepository<>),
+                typeof(Repository<>));
+
+            builder.Services.AddScoped(
+                typeof(ICancellableRepository<>),
                 typeof(Repository<>));
 
             builder.Services.AddScoped<
@@ -85,8 +90,8 @@ namespace pharmacy_warehouse_platform
                 WarehouseConnectionRepo>();
 
             builder.Services.AddScoped<
-                IAgentHearthbeatMointerRepo,
-                AgentHearthbeatMointerRepo>();
+                IAgentHeartbeatMonitorRepository,
+                AgentHeartbeatMonitorRepository>();
 
             builder.Services.AddScoped<
                 IAgentConnectionInitializationService,
@@ -103,61 +108,88 @@ namespace pharmacy_warehouse_platform
             builder.Services.Configure<WhatsAppOptions>(
                 builder.Configuration.GetSection("WhatsApp"));
 
-            builder.Services.AddHttpClient<
-                IWhatsAppClient,
-                WhatsAppClient>();
+            builder.Services.AddHttpClient<IWhatsAppClient, WhatsAppClient>();
+            builder.Services.AddHttpContextAccessor();
 
-            builder.Services.AddHostedService<
-                AgentHeartbeatMonitorWorker>();
+            builder.Services.Configure<FileStorageOptions>(
+                builder.Configuration.GetSection("FileStorage"));
 
-            builder.Services.AddHostedService<
-                WhatsAppNotificationWorker>();
+            builder.Services.AddScoped<
+                IPrescriptionRequestRepository,
+                PrescriptionRequestRepository>();
 
+            builder.Services.AddScoped<
+                IPrescriptionRequestService,
+                PrescriptionRequestService>();
 
-            var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>();
+            builder.Services.AddScoped<
+                ICurrentUserService,
+                CurrentUserService>();
 
-            if (jwtOptions is null || string.IsNullOrWhiteSpace(jwtOptions.SecretKey))
+            builder.Services.AddScoped<
+                IImageStorageService,
+                LocalImageStorageService>();
+
+            builder.Services.AddHostedService<AgentHeartbeatMonitorWorker>();
+            builder.Services.AddHostedService<WhatsAppNotificationWorker>();
+
+            var jwtOptions =
+                builder.Configuration.GetSection("Jwt").Get<JwtOptions>();
+
+            if (jwtOptions is null ||
+                string.IsNullOrWhiteSpace(jwtOptions.SecretKey))
             {
                 throw new InvalidOperationException(
-                    "Jwt configuration was not configured. Please configure Jwt__SecretKey, Jwt__Issuer and Jwt__Audience.");
+                    "Jwt configuration was not configured. " +
+                    "Please configure Jwt__SecretKey, Jwt__Issuer and Jwt__Audience.");
             }
 
             builder.Services.AddAuthentication(options =>
             {
-                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-            }).AddJwtBearer(options =>
+                options.DefaultAuthenticateScheme =
+                    JwtBearerDefaults.AuthenticationScheme;
+
+                options.DefaultChallengeScheme =
+                    JwtBearerDefaults.AuthenticationScheme;
+            })
+            .AddJwtBearer(options =>
             {
-                options.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
-                {
-                    ValidateIssuer = false,
-                    ValidateAudience = false,
-                    ValidateLifetime = true,
-                    ValidateIssuerSigningKey = true,
-                    ValidIssuer = jwtOptions.Issuer,
-                    ValidAudience = jwtOptions.Audience,
-                    IssuerSigningKey = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(
-                        System.Text.Encoding.UTF8.GetBytes(jwtOptions.SecretKey)),
-                    ClockSkew = TimeSpan.Zero
-                };
+                options.TokenValidationParameters =
+                    new Microsoft.IdentityModel.Tokens.TokenValidationParameters
+                    {
+                        ValidateIssuer = false,
+                        ValidateAudience = false,
+                        ValidateLifetime = true,
+                        ValidateIssuerSigningKey = true,
+                        ValidIssuer = jwtOptions.Issuer,
+                        ValidAudience = jwtOptions.Audience,
+                        IssuerSigningKey =
+                            new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(
+                                System.Text.Encoding.UTF8.GetBytes(
+                                    jwtOptions.SecretKey)),
+                        ClockSkew = TimeSpan.Zero
+                    };
             });
+
             builder.Services.AddAuthorization();
 
-            builder.Services.AddControllers().AddJsonOptions(options =>
-            {
-                options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
-            }).ConfigureApiBehaviorOptions(options =>
-            {
-                options.SuppressModelStateInvalidFilter = true;
-            });
+            builder.Services
+                .AddControllers()
+                .AddJsonOptions(options =>
+                {
+                    options.JsonSerializerOptions.Converters.Add(
+                        new System.Text.Json.Serialization.JsonStringEnumConverter());
+                })
+                .ConfigureApiBehaviorOptions(options =>
+                {
+                    options.SuppressModelStateInvalidFilter = true;
+                });
 
-            // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen();
 
             var app = builder.Build();
 
-            // Configure the HTTP request pipeline.
             if (app.Environment.IsDevelopment())
             {
                 app.UseSwagger();

@@ -1,10 +1,8 @@
-﻿
+﻿using pharmacy_warehouse_Domain.Models;
 
-using pharmacy_warehouse_Domain.Models;
- 
 namespace Pharmacy_Warehouse_Application.InterfacesRepo;
 
-public interface IAgentHearthbeatMointerRepo
+public interface IAgentHeartbeatMonitorRepository
 {
     Task<IReadOnlyList<WarehouseConnection>> GetStaleConnectionsAsync(
         DateTimeOffset cutoff,

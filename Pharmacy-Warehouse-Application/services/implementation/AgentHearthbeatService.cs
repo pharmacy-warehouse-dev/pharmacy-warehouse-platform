@@ -7,12 +7,11 @@ using Pharmacy_Warehouse_Application.Services.Interfaces;
  using pharmacy_warehouse_Domain.Enums.UserEnums;
 
 using pharmacy_warehouse_Domain.Models;
-using pharmacy_warehouse_Domain.Models.pharmacy_warehouse_Domain.Models;
-using System.Data;
+ using System.Data;
 using System.Security.Claims;
 using ConnectionState = pharmacy_warehouse_Domain.Enums.AgentEnum.ConnectionState;
 
-namespace Pharmacy_Warehouse_Application.Services.Implementation;
+namespace Pharmacy_Warehouse_Application.Services;
 
 public sealed class AgentHeartbeatService
     : IAgentHeartbeatService
@@ -26,18 +25,18 @@ public sealed class AgentHeartbeatService
     private readonly IAgentConnectionInitializationService
         _initializationService;
 
-    private readonly IRepository<ConnectionEvent>
+    private readonly ICancellableRepository<ConnectionEvent>
         _eventRepository;
 
-    private readonly IUnitOfWork
+    private readonly ICancellableUnitOfWork
         _unitOfWork;
 
     public AgentHeartbeatService(
         IRepository<Warehouse> warehouseRepository,
         IWarehouseConnectionRepo connectionRepository,
         IAgentConnectionInitializationService initializationService,
-        IRepository<ConnectionEvent> eventRepository,
-        IUnitOfWork unitOfWork)
+        ICancellableRepository<ConnectionEvent> eventRepository,
+        ICancellableUnitOfWork unitOfWork)
     {
         _warehouseRepository = warehouseRepository;
         _connectionRepository = connectionRepository;

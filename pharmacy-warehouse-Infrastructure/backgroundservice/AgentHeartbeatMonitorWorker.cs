@@ -1,7 +1,7 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Pharmacy_Warehouse_Application.Services.Implementation;
+using Pharmacy_Warehouse_Application.Services;
 using Pharmacy_Warehouse_Application.Services.Interfaces;
 using System;
 using System.Collections.Generic;

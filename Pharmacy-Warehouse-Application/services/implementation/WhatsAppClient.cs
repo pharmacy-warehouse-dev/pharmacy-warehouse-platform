@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Options;
 using Pharmacy_Warehouse_Application.DTO.notification;
 using Pharmacy_Warehouse_Application.services.interfaces;
+using Pharmacy_Warehouse_Application.Services.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,10 +10,10 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Pharmacy_Warehouse_Application.services.implementation
+namespace Pharmacy_Warehouse_Application.Services
 {
 
-    public   class WhatsAppClient
+    public class WhatsAppClient
         : IWhatsAppClient
     {
         private readonly HttpClient _httpClient;
@@ -121,7 +122,7 @@ namespace Pharmacy_Warehouse_Application.services.implementation
         private static string NormalizePhoneNumber(
             string phoneNumber)
         {
-            
+
             return phoneNumber
                 .Trim()
                 .Replace("+", string.Empty)
