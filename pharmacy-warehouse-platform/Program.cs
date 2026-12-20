@@ -1,17 +1,25 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Pharmacy_Warehouse_Application.Interfaces.Authentication;
-using Pharmacy_Warehouse_Application.Interfaces.Persistence;
-using Pharmacy_Warehouse_Application.Interfaces.Security;
+using Microsoft.OpenApi.Models;
 using Pharmacy_Warehouse_Application.Common.Mappings;
+using Pharmacy_Warehouse_Application.DTO.notifications;
+using Pharmacy_Warehouse_Application.DTO.shared;
+using Pharmacy_Warehouse_Application.Interfaces.Agent;
+using Pharmacy_Warehouse_Application.Interfaces.Authentication;
+using Pharmacy_Warehouse_Application.Interfaces.currentuser;
+using Pharmacy_Warehouse_Application.Interfaces.imagestorage;
+using Pharmacy_Warehouse_Application.Interfaces.Persistence;
+using Pharmacy_Warehouse_Application.Interfaces.prescription;
+using Pharmacy_Warehouse_Application.Interfaces.Security;
+using Pharmacy_Warehouse_Application.Interfaces.whatsappclient;
 using Pharmacy_Warehouse_Application.Services;
 using pharmacy_warehouse_Domain.Models;
+using pharmacy_warehouse_Infrastructure.Background;
+using pharmacy_warehouse_Infrastructure.Options;
 using pharmacy_warehouse_Infrastructure.Persistence;
 using pharmacy_warehouse_Infrastructure.Persistence.Repositories;
 using pharmacy_warehouse_Infrastructure.Services;
-using pharmacy_warehouse_Infrastructure.Options;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.OpenApi.Models;
 using pharmacy_warehouse_platform.Swagger;
 
 namespace pharmacy_warehouse_platform
@@ -66,7 +74,55 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddScoped<IIdentityUserService, IdentityUserService>();
             builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+            builder.Services.AddScoped<ICancellableUnitOfWork, UnitOfWork>();
+
             builder.Services.AddScoped<ITokenService, TokenService>();
+            // Generic repositories
+            builder.Services.AddScoped(
+                typeof(ICancellableRepository<>),
+                typeof(Repository<>));
+
+            builder.Services.AddScoped(
+                typeof(IRepository<>),
+                typeof(Repository<>));
+
+            // Agent heartbeat
+            builder.Services.AddScoped<IAgentHeartbeatService, AgentHeartbeatService>();
+            builder.Services.AddScoped<
+                IAgentConnectionInitializationService,
+                AgentConnectionInitializationService>();
+            builder.Services.AddScoped<
+                IAgentHeartbeatMonitorService,
+                AgentHeartbeatMonitorService>();
+            builder.Services.AddScoped<
+                IAgentHeartbeatMonitorRepository,
+                AgentHearthbeatMointerRepo>();
+
+            // Prescription requests
+            builder.Services.AddScoped<
+                IPrescriptionRequestService,
+                PrescriptionRequestService>();
+            builder.Services.AddScoped<
+                IPrescriptionRequestRepository,
+                PrescriptionRequestRepository>();
+            builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+            builder.Services.AddHttpContextAccessor();
+            builder.Services.AddScoped<IImageStorageService, LocalImageStorageService>();
+
+            // Options
+            builder.Services.Configure<FileStorageOptions>(
+                builder.Configuration.GetSection("FileStorage"));
+            builder.Services.Configure<WhatsAppOptions>(
+                builder.Configuration.GetSection("WhatsApp"));
+
+            // WhatsApp client
+            builder.Services.AddHttpClient<IWhatsAppClient, WhatsAppClient>();
+
+            builder.Services.AddScoped<IWarehouseConnectionRepo, WarehouseConnectionRepo>();
+            builder.Services.AddHostedService<AgentHeartbeatMonitorWorker>();
+            builder.Services.AddHostedService<WhatsAppNotificationWorker>();
+
+
 
             var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>();
 

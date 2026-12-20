@@ -1,0 +1,198 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Pharmacy_Warehouse_Application.DTO.Patient.prescription;
+using Pharmacy_Warehouse_Application.Interfaces.Persistence;
+using pharmacy_warehouse_Domain.Enums.prescriptionenums;
+using pharmacy_warehouse_Domain.Models;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
+{
+    public sealed class PrescriptionRequestRepository
+        : IPrescriptionRequestRepository
+    {
+        private readonly ApplicationDbContext _context;
+
+        public PrescriptionRequestRepository(
+            ApplicationDbContext context)
+        {
+            _context = context;
+        }
+
+        public async Task AddAsync(
+            PrescriptionRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            await _context.PrescriptionRequests.AddAsync(
+                request,
+                cancellationToken);
+        }
+
+
+        public async Task<PrescriptionRequestPageDto>
+         GetByPatientIdAsync(
+             Guid patientId,
+             PrescriptionRequestStatus? status,
+             int pageNumber,
+             int pageSize,
+             CancellationToken cancellationToken = default)
+        {
+            var query = _context.PrescriptionRequests
+                .AsNoTracking()
+                .Where(x => x.PatientId == patientId);
+
+            if (status.HasValue)
+            {
+                query = query.Where(x => x.Status == status.Value);
+            }
+
+            var totalCount =
+                await query.CountAsync(cancellationToken);
+
+            var items = await query
+                .OrderByDescending(x => x.CreatedAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .Select(x => new PrescriptionRequestListItemDto
+                {
+                    Id = x.Id,
+                    Status = x.Status,
+                    CreatedAt = x.CreatedAt,
+                    ExpiresAt = x.CreatedAt.AddMinutes(
+                        PrescriptionRequest.ExpirationMinutes),
+                    OffersCount = x.Responses.Count
+                })
+                .ToListAsync(cancellationToken);
+
+            return new PrescriptionRequestPageDto
+            {
+                Items = items,
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
+        }
+
+
+        public async Task<IReadOnlyList<PrescriptionRequestDetailsRowDto>>
+            GetDetailsRowsAsync(
+                Guid requestId,
+                Guid patientId,
+                CancellationToken cancellationToken = default)
+        {
+            var rows = await
+            (
+                from request in _context.PrescriptionRequests
+                    .AsNoTracking()
+
+                join response in _context.PrescriptionResponses
+                    on request.Id equals response.PrescriptionRequestId
+                    into responses
+
+                from response in responses.DefaultIfEmpty()
+
+                join pharmacy in _context.Pharmacies
+                    on response.PharmacyId equals pharmacy.Id
+                    into pharmacies
+
+                from pharmacy in pharmacies.DefaultIfEmpty()
+
+                join item in _context.PrescriptionResponseItems
+                    on response.Id equals item.PrescriptionResponseId
+                    into responseItems
+
+                from item in responseItems.DefaultIfEmpty()
+
+                where request.Id == requestId &&
+                      request.PatientId == patientId
+
+                select new PrescriptionRequestDetailsRowDto
+                {
+                    RequestId = request.Id,
+                    RequestStatus = request.Status,
+                    RequestCreatedAt = request.CreatedAt,
+                    RequestExpiredAt = request.ExpiredAt,
+                    PrescriptionImagePath =
+                        request.PrescriptionImagePath,
+                    WrittenNote = request.WrittenNote,
+
+                    OfferId =
+                        response == null
+                            ? null
+                            : response.Id,
+
+                    PharmacyId =
+                        response == null
+                            ? null
+                            : response.PharmacyId,
+
+                    PharmacyName =
+                        pharmacy == null
+                            ? null
+                            : pharmacy.Name,
+
+                    Availability =
+                        response == null
+                            ? null
+                            : response.AvailabilityStatus,
+
+                    IsSelected =
+                        response == null
+                            ? null
+                            : response.IsSelected,
+
+                    OfferCreatedAt =
+                        response == null
+                            ? null
+                            : response.CreatedAt,
+
+                    OfferDetails =
+                        response == null
+                            ? null
+                            : response.Details,
+
+                    ItemTotal =
+                        item == null
+                            ? 0
+                            : item.Quantity * item.UnitPrice
+                }
+            )
+            .ToListAsync(cancellationToken);
+
+            return rows;
+        }
+        public Task<PrescriptionRequestPageDto> GetHistoryAsync(
+    Guid patientId,
+    int pageNumber,
+    int pageSize,
+    CancellationToken cancellationToken = default)
+        {
+            return GetByPatientIdAsync(
+                patientId,
+                PrescriptionRequestStatus.Completed,
+                pageNumber,
+                pageSize,
+                cancellationToken);
+        }
+
+        public async Task<PrescriptionRequest?> GetForCancellationAsync(
+      Guid requestId,
+      Guid patientId,
+      CancellationToken cancellationToken = default)
+        {
+            return await _context.PrescriptionRequests
+                .Include(x => x.Responses)
+                    .ThenInclude(x => x.Pharmacy)
+                .SingleOrDefaultAsync(
+                    x => x.Id == requestId && x.PatientId == patientId,
+                    cancellationToken);
+        }
+    }
+
+}
+

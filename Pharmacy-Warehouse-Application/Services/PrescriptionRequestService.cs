@@ -1,0 +1,537 @@
+﻿using Microsoft.AspNetCore.Http;
+using Pharmacy_Warehouse_Application.Common;
+using Pharmacy_Warehouse_Application.DTO.Patient.prescription;
+using Pharmacy_Warehouse_Application.Interfaces.currentuser;
+using Pharmacy_Warehouse_Application.Interfaces.imagestorage;
+using Pharmacy_Warehouse_Application.Interfaces.Persistence;
+using Pharmacy_Warehouse_Application.Interfaces.prescription;
+using pharmacy_warehouse_Domain.Enums.prescriptionenums;
+using pharmacy_warehouse_Domain.Models;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Pharmacy_Warehouse_Application.Services
+{
+    
+
+        public class PrescriptionRequestService
+            : IPrescriptionRequestService
+        {
+            private const int MaxWrittenNoteLength = 4000;
+
+            private readonly ICurrentUserService _currentUser;
+            private readonly IImageStorageService _imageStorage;
+            private readonly IPrescriptionRequestRepository _repository;
+            private readonly ICancellableRepository<Patient> _patientRepository;
+            private readonly ICancellableRepository<Notification> _notificationRepository;
+            private readonly ICancellableUnitOfWork _unitOfWork;
+
+            public PrescriptionRequestService(
+                ICurrentUserService currentUser,
+                IImageStorageService imageStorage,
+                IPrescriptionRequestRepository repository,
+                ICancellableRepository<Notification> notificationRepository,
+                ICancellableRepository<Patient> patientRepository,
+                ICancellableUnitOfWork unitOfWork)
+            {
+                _currentUser = currentUser;
+                _imageStorage = imageStorage;
+                _notificationRepository = notificationRepository;
+                _repository = repository;
+                _patientRepository = patientRepository;
+                _unitOfWork = unitOfWork;
+            }
+
+            public async Task<ServiceResult<PrescriptionRequestCreatedDto>>
+                CreateAsync(
+                    CreatePrescriptionRequestDto request,
+                    CancellationToken cancellationToken = default)
+            {
+                ArgumentNullException.ThrowIfNull(request);
+
+                if (!_currentUser.IsAuthenticated ||
+                    !_currentUser.UserId.HasValue)
+                {
+                    return ServiceResult<PrescriptionRequestCreatedDto>.Failure(
+                        "Authentication is required.",
+                        StatusCodes.Status401Unauthorized);
+                }
+
+                var patientId = _currentUser.UserId.Value;
+
+                var patient =
+                    await _patientRepository.FirstOrDefaultAsync(
+                        x => x.Id == patientId);
+
+                if (patient is null)
+                {
+                    return ServiceResult<PrescriptionRequestCreatedDto>.Failure(
+                        "Patient was not found.",
+                        StatusCodes.Status404NotFound);
+                }
+
+                var writtenNote =
+                    string.IsNullOrWhiteSpace(request.WrittenNote)
+                        ? null
+                        : request.WrittenNote.Trim();
+
+                if (request.PrescriptionImage is null &&
+                    writtenNote is null)
+                {
+                    return ServiceResult<PrescriptionRequestCreatedDto>.Failure(
+                        "Prescription image or written note is required.",
+                        StatusCodes.Status400BadRequest);
+                }
+
+                if (writtenNote is not null &&
+                    writtenNote.Length > MaxWrittenNoteLength)
+                {
+                    return ServiceResult<PrescriptionRequestCreatedDto>.Failure(
+                        "Written note cannot exceed 4000 characters.",
+                        StatusCodes.Status400BadRequest);
+                }
+
+                string? storageKey = null;
+
+                try
+                {
+                    if (request.PrescriptionImage is not null)
+                    {
+                        storageKey =
+                            await _imageStorage.UploadPrescriptionAsync(
+                                request.PrescriptionImage,
+                                cancellationToken);
+                    }
+
+                    var createdAt = DateTime.UtcNow;
+
+                    var prescriptionRequest =
+                        PrescriptionRequest.Create(
+                            patientId,
+                            storageKey,
+                            writtenNote,
+                            createdAt);
+
+                    await _repository.AddAsync(
+                        prescriptionRequest,
+                        cancellationToken);
+
+                    await _unitOfWork.SaveChangesAsync(
+                        cancellationToken);
+
+                    var response =
+                        new PrescriptionRequestCreatedDto
+                        {
+                            Id = prescriptionRequest.Id,
+                            Status = prescriptionRequest.Status,
+                            CreatedAt = prescriptionRequest.CreatedAt,
+                            ExpiredAt = prescriptionRequest.ExpiredAt,
+                            ExpiresAt = prescriptionRequest.GetExpirationTime()
+                        };
+
+                    return ServiceResult<PrescriptionRequestCreatedDto>.Success(
+                        response,
+                        "Prescription request created successfully.",
+                        StatusCodes.Status201Created);
+                }
+                catch (InvalidDataException exception)
+                {
+                    if (storageKey is not null)
+                    {
+                        await _imageStorage.DeleteAsync(
+                            storageKey,
+                            CancellationToken.None);
+                    }
+
+                    return ServiceResult<PrescriptionRequestCreatedDto>.Failure(
+                        exception.Message,
+                        StatusCodes.Status400BadRequest);
+                }
+                catch (ArgumentException exception)
+                {
+                    if (storageKey is not null)
+                    {
+                        await _imageStorage.DeleteAsync(
+                            storageKey,
+                            CancellationToken.None);
+                    }
+
+                    return ServiceResult<PrescriptionRequestCreatedDto>.Failure(
+                        exception.Message,
+                        StatusCodes.Status400BadRequest);
+                }
+                catch
+                {
+                    if (storageKey is not null)
+                    {
+                        await _imageStorage.DeleteAsync(
+                            storageKey,
+                            CancellationToken.None);
+                    }
+
+                    throw;
+                }
+            }
+
+            public async Task<ServiceResult<PrescriptionRequestPageDto>>
+             GetMineAsync(
+            PrescriptionRequestListQuery query,
+            CancellationToken cancellationToken = default)
+            {
+                ArgumentNullException.ThrowIfNull(query);
+
+                var patientResult =
+                    await GetCurrentPatientIdAsync(cancellationToken);
+
+                if (!patientResult.Succeeded)
+                {
+                    return ServiceResult<PrescriptionRequestPageDto>.Failure(
+                        patientResult.Message,
+                        patientResult.StatusCode,
+                        patientResult.Errors);
+                }
+
+
+
+                PrescriptionRequestStatus? status = null;
+
+                if (!string.IsNullOrWhiteSpace(query.Status))
+                {
+                    if (!Enum.TryParse<PrescriptionRequestStatus>(
+                            query.Status,
+                            true,
+                            out var parsedStatus) ||
+                        !Enum.IsDefined(parsedStatus))
+                    {
+                        return ServiceResult<PrescriptionRequestPageDto>.Failure(
+                            "Invalid prescription request status.",
+                            StatusCodes.Status400BadRequest);
+                    }
+
+                    status = parsedStatus;
+                }
+
+                var page =
+                    await _repository.GetByPatientIdAsync(
+                        patientResult.Data!.Value,
+                        status,
+                        query.PageNumber,
+                        query.PageSize,
+                        cancellationToken);
+
+                return ServiceResult<PrescriptionRequestPageDto>.Success(
+                    page,
+                    "Prescription requests retrieved successfully.",
+                    StatusCodes.Status200OK);
+            }
+            public async Task<ServiceResult<PrescriptionRequestDetailsDto>>
+                GetDetailsAsync(
+                    Guid requestId,
+                    CancellationToken cancellationToken = default)
+            {
+                if (requestId == Guid.Empty)
+                {
+                    return ServiceResult<PrescriptionRequestDetailsDto>.Failure(
+                        "Request id is required.",
+                        StatusCodes.Status400BadRequest);
+                }
+
+                var patientResult =
+                    await GetCurrentPatientIdAsync(cancellationToken);
+
+                if (!patientResult.Succeeded)
+                {
+                    return ServiceResult<PrescriptionRequestDetailsDto>.Failure(
+                        patientResult.Message,
+                        patientResult.StatusCode,
+                        patientResult.Errors);
+                }
+
+                var rows =
+                    await _repository.GetDetailsRowsAsync(
+                        requestId,
+                        patientResult.Data!.Value,
+                        cancellationToken);
+
+                if (rows.Count == 0)
+                {
+                    return ServiceResult<PrescriptionRequestDetailsDto>.Failure(
+                        "Prescription request was not found.",
+                        StatusCodes.Status404NotFound);
+                }
+
+                var details =
+                    MapDetails(rows);
+
+                return ServiceResult<PrescriptionRequestDetailsDto>.Success(
+                    details,
+                    "Prescription request details retrieved successfully.",
+                    StatusCodes.Status200OK);
+            }
+            public async Task<ServiceResult<PrescriptionRequestCreatedDto>> CancelAsync(
+               Guid requestId,
+               CancellationToken cancellationToken = default)
+            {
+                if (requestId == Guid.Empty)
+                {
+                    return ServiceResult<PrescriptionRequestCreatedDto>.Failure(
+                        "Request id is required.",
+                        StatusCodes.Status400BadRequest);
+                }
+
+                var patientResult =
+                    await GetCurrentPatientIdAsync(cancellationToken);
+
+                if (!patientResult.Succeeded)
+                {
+                    return ServiceResult<PrescriptionRequestCreatedDto>.Failure(
+                        patientResult.Message,
+                        patientResult.StatusCode,
+                        patientResult.Errors);
+                }
+
+                var request = await _repository.GetForCancellationAsync(
+                    requestId,
+                    patientResult.Data!.Value,
+                    cancellationToken);
+
+                if (request is null)
+                {
+                    return ServiceResult<PrescriptionRequestCreatedDto>.Failure(
+                        "Prescription request was not found.",
+                        StatusCodes.Status404NotFound);
+                }
+
+                try
+                {
+                    request.Cancel();
+
+                    var pharmacies = request.Responses
+                        .Where(x => x.PharmacyId != Guid.Empty)
+                        .GroupBy(x => x.PharmacyId)
+                        .Select(x => x.First())
+                        .ToList();
+
+                    foreach (var response in request.Responses)
+                    {
+                        response.Cancel();
+                    }
+
+                    var now = DateTimeOffset.UtcNow;
+
+                    foreach (var response in pharmacies)
+                    {
+                        var notification =
+                            Notification.CreateWhatsApp(
+                                response.PharmacyId,
+                                $"Prescription request {request.Id} was cancelled by the patient.",
+                                now);
+
+                        await _notificationRepository.AddAsync(
+                            notification,
+                            cancellationToken);
+                    }
+
+                    await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+                    var result = new PrescriptionRequestCreatedDto
+                    {
+                        Id = request.Id,
+                        Status = request.Status,
+                        CreatedAt = request.CreatedAt,
+                        ExpiredAt = request.ExpiredAt,
+                        ExpiresAt = request.GetExpirationTime()
+                    };
+
+                    return ServiceResult<PrescriptionRequestCreatedDto>.Success(
+                        result,
+                        "Prescription request cancelled successfully.",
+                        StatusCodes.Status200OK);
+                }
+                catch (ConcurrencyConflictException)
+                {
+                    return ServiceResult<PrescriptionRequestCreatedDto>.Failure(
+                        "The prescription request was changed by another operation.",
+                        StatusCodes.Status409Conflict);
+                }
+                catch (InvalidOperationException exception)
+                {
+                    return ServiceResult<PrescriptionRequestCreatedDto>.Failure(
+                        exception.Message,
+                        StatusCodes.Status409Conflict);
+                }
+            }
+
+            public async Task<ServiceResult<PrescriptionRequestPageDto>> GetHistoryAsync(
+                PrescriptionRequestListQuery query,
+                CancellationToken cancellationToken = default)
+            {
+                ArgumentNullException.ThrowIfNull(query);
+
+                var patientResult =
+                    await GetCurrentPatientIdAsync(cancellationToken);
+
+                if (!patientResult.Succeeded)
+                {
+                    return ServiceResult<PrescriptionRequestPageDto>.Failure(
+                        patientResult.Message,
+                        patientResult.StatusCode,
+                        patientResult.Errors);
+                }
+
+                if (query.PageNumber < 1 || query.PageSize is < 1 or > 100)
+                {
+                    return ServiceResult<PrescriptionRequestPageDto>.Failure(
+                        "PageNumber must be at least 1 and PageSize must be between 1 and 100.",
+                        StatusCodes.Status400BadRequest);
+                }
+
+                var history = await _repository.GetHistoryAsync(
+                    patientResult.Data!.Value,
+                    query.PageNumber,
+                    query.PageSize,
+                    cancellationToken);
+
+                return ServiceResult<PrescriptionRequestPageDto>.Success(
+                    history,
+                    "Prescription request history retrieved successfully.",
+                    StatusCodes.Status200OK);
+            }
+
+            //-----------------------------------------------------------------------
+            //private methods
+            //------------------------------------------------------------------------
+
+
+            private static PrescriptionRequestDetailsDto
+        MapDetails(
+            IReadOnlyList<PrescriptionRequestDetailsRowDto> rows)
+            {
+                var firstRow = rows[0];
+
+                var offers =
+                    MapOffers(rows);
+
+                var availabilitySummary =
+                    MapAvailabilitySummary(offers);
+
+                return new PrescriptionRequestDetailsDto
+                {
+                    Id = firstRow.RequestId,
+                    Status = firstRow.RequestStatus,
+                    CreatedAt = firstRow.RequestCreatedAt,
+                    ExpiredAt = firstRow.RequestExpiredAt,
+
+                    ExpiresAt =
+                        firstRow.RequestCreatedAt.AddMinutes(
+                            PrescriptionRequest.ExpirationMinutes),
+
+                    PrescriptionImagePath =
+                        firstRow.PrescriptionImagePath,
+
+                    WrittenNote =
+                        firstRow.WrittenNote,
+
+                    OffersCount =
+                        offers.Count,
+
+                    OffersByAvailability =
+                        availabilitySummary,
+
+                    Offers =
+                        offers
+                };
+            }
+            private static IReadOnlyList<PrescriptionOfferSummaryDto>
+        MapOffers(
+            IReadOnlyList<PrescriptionRequestDetailsRowDto> rows)
+            {
+                var offers = rows
+                    .Where(x => x.OfferId.HasValue)
+                    .GroupBy(x => new
+                    {
+                        OfferId = x.OfferId!.Value,
+                        PharmacyId = x.PharmacyId!.Value,
+                        x.PharmacyName,
+                        Availability = x.Availability!.Value,
+                        IsSelected = x.IsSelected!.Value,
+                        x.OfferCreatedAt,
+                        x.OfferDetails
+                    })
+                    .Select(group => new PrescriptionOfferSummaryDto
+                    {
+                        Id = group.Key.OfferId,
+
+                        PharmacyId =
+                            group.Key.PharmacyId,
+
+                        PharmacyName =
+                            group.Key.PharmacyName ?? string.Empty,
+
+                        Availability =
+                            group.Key.Availability,
+
+                        IsSelected =
+                            group.Key.IsSelected,
+
+                        CreatedAt =
+                            group.Key.OfferCreatedAt!.Value,
+
+                        Details =
+                            group.Key.OfferDetails,
+
+                        Price =
+                            group.Sum(x => x.ItemTotal)
+                    })
+                    .ToList();
+
+                return offers;
+            }
+            private static IReadOnlyList<
+        PrescriptionOfferAvailabilitySummaryDto>
+        MapAvailabilitySummary(
+            IReadOnlyList<PrescriptionOfferSummaryDto> offers)
+            {
+                return offers
+                    .GroupBy(x => x.Availability)
+                    .OrderBy(x => x.Key)
+                    .Select(group =>
+                        new PrescriptionOfferAvailabilitySummaryDto
+                        {
+                            Availability = group.Key,
+                            Count = group.Count()
+                        })
+                    .ToList();
+            }
+            private async Task<ServiceResult<Guid?>>
+        GetCurrentPatientIdAsync(
+            CancellationToken cancellationToken)
+            {
+                if (!_currentUser.IsAuthenticated ||
+                    !_currentUser.UserId.HasValue)
+                {
+                    return ServiceResult<Guid?>.Failure(
+                        "Authentication is required.",
+                        StatusCodes.Status401Unauthorized);
+                }
+
+                var patientId = _currentUser.UserId.Value;
+
+                var patient =
+                    await _patientRepository.FirstOrDefaultAsync(
+                        x => x.Id == patientId);
+
+                return patient is null
+                    ? ServiceResult<Guid?>.Failure(
+                        "Patient was not found.",
+                        StatusCodes.Status404NotFound)
+                    : ServiceResult<Guid?>.Success(
+                        patientId,
+                        "Patient found.",
+                        StatusCodes.Status200OK);
+            }
+        }
+    }
