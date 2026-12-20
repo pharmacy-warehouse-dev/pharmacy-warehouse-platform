@@ -33,6 +33,15 @@ public sealed class UnitOfWork : ICancellableUnitOfWork
         }
     }
 
+    public async Task ExecuteInTransactionAsync(
+        Func<CancellationToken, Task> operation,
+        CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        await operation(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
     public void Dispose()
     {
         _context.Dispose();

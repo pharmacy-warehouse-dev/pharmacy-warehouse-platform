@@ -16,16 +16,16 @@ namespace pharmacy_warehouse_Domain.Models
         }
 
         private PrescriptionRequest(
-            Guid patientId,
+            Patient patient,
             string? prescriptionImagePath,
             string? writtenNote,
             DateTime createdAt)
         {
-            if (patientId == Guid.Empty)
+            if (patient.Id == Guid.Empty)
             {
                 throw new ArgumentException(
                     "Patient id is required.",
-                    nameof(patientId));
+                    nameof(patient));
             }
 
             if (string.IsNullOrWhiteSpace(prescriptionImagePath) &&
@@ -41,7 +41,15 @@ namespace pharmacy_warehouse_Domain.Models
             }
 
             Id = Guid.NewGuid();
-            PatientId = patientId;
+            PatientId = patient.Id;
+            PatientName = $"{patient.FirstName} {patient.LastName}".Trim();
+            PatientPhoneNumber = patient.PhoneNumber!;
+            PatientGovernorate = patient.Governorate;
+            PatientDistrict = patient.District;
+            PatientStreet = patient.Street;
+            PatientLandmark = patient.Landmark;
+            PatientLatitude = patient.GpsLocation.Y;
+            PatientLongitude = patient.GpsLocation.X;
             PrescriptionImagePath =
                 string.IsNullOrWhiteSpace(prescriptionImagePath)
                     ? null
@@ -59,6 +67,21 @@ namespace pharmacy_warehouse_Domain.Models
         public Guid PatientId { get; private set; }
 
         public Patient Patient { get; private set; } = null!;
+        public string PatientName { get; private set; } = string.Empty;
+
+        public string PatientPhoneNumber { get; private set; } = string.Empty;
+
+        public string PatientGovernorate { get; private set; } = string.Empty;
+
+        public string PatientDistrict { get; private set; } = string.Empty;
+
+        public string PatientStreet { get; private set; } = string.Empty;
+
+        public string PatientLandmark { get; private set; } = string.Empty;
+
+        public double PatientLatitude { get; private set; }
+
+        public double PatientLongitude { get; private set; }
 
         public string? PrescriptionImagePath { get; private set; }
 
@@ -79,17 +102,28 @@ namespace pharmacy_warehouse_Domain.Models
         public ICollection<PrescriptionResponse> Responses { get; private set; }
             = new List<PrescriptionResponse>();
 
+        public ICollection<PrescriptionRequestRecipient> Recipients { get; private set; }
+            = new List<PrescriptionRequestRecipient>();
+
         public static PrescriptionRequest Create(
-            Guid patientId,
+            Patient patient,
             string? prescriptionImagePath,
             string? writtenNote,
             DateTime? createdAt = null)
         {
             return new PrescriptionRequest(
-                patientId,
+                patient,
                 prescriptionImagePath,
                 writtenNote,
                 createdAt ?? DateTime.UtcNow);
+        }
+
+        public void AddRecipient(Guid pharmacyId, DateTimeOffset deliveredAt)
+        {
+            if (Recipients.Any(recipient => recipient.PharmacyId == pharmacyId))
+                throw new InvalidOperationException("The pharmacy already received this request.");
+
+            Recipients.Add(PrescriptionRequestRecipient.Create(Id, pharmacyId, deliveredAt));
         }
 
         public DateTime GetExpirationTime()

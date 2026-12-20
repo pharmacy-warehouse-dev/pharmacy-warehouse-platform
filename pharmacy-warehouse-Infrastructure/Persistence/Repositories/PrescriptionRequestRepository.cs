@@ -2,6 +2,7 @@
 using Pharmacy_Warehouse_Application.DTO.Patient.prescription;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using pharmacy_warehouse_Domain.Enums.prescriptionenums;
+using pharmacy_warehouse_Domain.Enums.UserEnums;
 using pharmacy_warehouse_Domain.Models;
 using System;
 using System.Collections.Generic;
@@ -191,6 +192,21 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
                 .SingleOrDefaultAsync(
                     x => x.Id == requestId && x.PatientId == patientId,
                     cancellationToken);
+        }
+
+        public async Task<IReadOnlyList<Pharmacy>> GetOperationalPharmaciesInGovernorateAsync(
+            string governorate,
+            CancellationToken cancellationToken = default)
+        {
+            var normalizedGovernorate = governorate.Trim().ToLower();
+
+            return await _context.Pharmacies
+                .AsNoTracking()
+                .Where(pharmacy =>
+                    pharmacy.IsActive &&
+                    pharmacy.ApprovalStatus == ApprovalState.Approved &&
+                    pharmacy.Governorate.Trim().ToLower() == normalizedGovernorate)
+                .ToListAsync(cancellationToken);
         }
     }
 

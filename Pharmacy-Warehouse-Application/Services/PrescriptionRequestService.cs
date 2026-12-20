@@ -21,6 +21,7 @@ namespace Pharmacy_Warehouse_Application.Services
             : IPrescriptionRequestService
         {
             private const int MaxWrittenNoteLength = 4000;
+            private const double PharmacyRadiusKilometers = 10;
 
             private readonly ICurrentUserService _currentUser;
             private readonly IImageStorageService _imageStorage;
@@ -108,19 +109,23 @@ namespace Pharmacy_Warehouse_Application.Services
 
                     var createdAt = DateTime.UtcNow;
 
-                    var prescriptionRequest =
-                        PrescriptionRequest.Create(
-                            patientId,
-                            storageKey,
-                            writtenNote,
-                            createdAt);
+                    var prescriptionRequest = PrescriptionRequest.Create(patient, storageKey, writtenNote, createdAt);
 
-                    await _repository.AddAsync(
-                        prescriptionRequest,
-                        cancellationToken);
+                    await _unitOfWork.ExecuteInTransactionAsync(async transactionCancellationToken =>
+                    {
+                        var candidates = await _repository.GetOperationalPharmaciesInGovernorateAsync(patient.Governorate, transactionCancellationToken);
+                        var eligiblePharmacies = candidates
+                            .Where(pharmacy => pharmacy.CanOperate())
+                            .Where(pharmacy => GetDistanceKilometers(patient.GpsLocation.Y, patient.GpsLocation.X, pharmacy.LocationPin.Y, pharmacy.LocationPin.X) <= PharmacyRadiusKilometers)
+                            .ToList();
 
-                    await _unitOfWork.SaveChangesAsync(
-                        cancellationToken);
+                        var deliveredAt = new DateTimeOffset(createdAt, TimeSpan.Zero);
+                        foreach (var pharmacy in eligiblePharmacies)
+                            prescriptionRequest.AddRecipient(pharmacy.Id, deliveredAt);
+
+                        await _repository.AddAsync(prescriptionRequest, transactionCancellationToken);
+                        await _unitOfWork.SaveChangesAsync(transactionCancellationToken);
+                    }, cancellationToken);
 
                     var response =
                         new PrescriptionRequestCreatedDto
@@ -175,6 +180,20 @@ namespace Pharmacy_Warehouse_Application.Services
                     throw;
                 }
             }
+            private static double GetDistanceKilometers(double latitude1, double longitude1, double latitude2, double longitude2)
+            {
+                const double earthRadiusKilometers = 6371.0088;
+                var latitudeDelta = DegreesToRadians(latitude2 - latitude1);
+                var longitudeDelta = DegreesToRadians(longitude2 - longitude1);
+                var a = Math.Pow(Math.Sin(latitudeDelta / 2), 2) +
+                        Math.Cos(DegreesToRadians(latitude1)) *
+                        Math.Cos(DegreesToRadians(latitude2)) *
+                        Math.Pow(Math.Sin(longitudeDelta / 2), 2);
+
+                return earthRadiusKilometers * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
+            }
+
+            private static double DegreesToRadians(double degrees) => degrees * Math.PI / 180;
 
             public async Task<ServiceResult<PrescriptionRequestPageDto>>
              GetMineAsync(

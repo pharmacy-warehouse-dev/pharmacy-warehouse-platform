@@ -9,5 +9,6 @@ namespace Pharmacy_Warehouse_Application.Interfaces.Persistence
     public interface ICancellableUnitOfWork : IUnitOfWork
     {
         Task<int> SaveChangesAsync(CancellationToken cancellationToken);
+        Task ExecuteInTransactionAsync(Func<CancellationToken, Task> operation, CancellationToken cancellationToken = default);
     }
 }

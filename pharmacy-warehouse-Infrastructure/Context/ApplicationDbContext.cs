@@ -39,6 +39,9 @@ public sealed class ApplicationDbContext
     public DbSet<PrescriptionResponseItem> PrescriptionResponseItems =>
         Set<PrescriptionResponseItem>();
 
+    public DbSet<PrescriptionRequestRecipient> PrescriptionRequestRecipients =>
+        Set<PrescriptionRequestRecipient>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -367,6 +370,15 @@ public sealed class ApplicationDbContext
             .HasMaxLength(4000)
             .IsRequired(false);
 
+        request.Property(x => x.PatientName).HasMaxLength(201).IsRequired();
+        request.Property(x => x.PatientPhoneNumber).HasMaxLength(32).IsRequired();
+        request.Property(x => x.PatientGovernorate).HasMaxLength(100).IsRequired();
+        request.Property(x => x.PatientDistrict).HasMaxLength(150).IsRequired();
+        request.Property(x => x.PatientStreet).HasMaxLength(300).IsRequired();
+        request.Property(x => x.PatientLandmark).HasMaxLength(200).IsRequired();
+        request.Property(x => x.PatientLatitude).IsRequired();
+        request.Property(x => x.PatientLongitude).IsRequired();
+
         request.Property(x => x.CreatedAt).IsRequired();
         request.Property(x => x.UpdatedAt).IsRequired(false);
         request.Property(x => x.ExpiredAt).IsRequired(false);
@@ -384,6 +396,22 @@ public sealed class ApplicationDbContext
             .WithMany()
             .HasForeignKey(x => x.PatientId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        var recipient = modelBuilder.Entity<PrescriptionRequestRecipient>();
+        recipient.ToTable("PrescriptionRequestRecipients");
+        recipient.HasKey(x => x.Id);
+        recipient.Property(x => x.DeliveredAt).IsRequired();
+        recipient.Property(x => x.SeenAt).IsRequired(false);
+        recipient.HasIndex(x => new { x.PrescriptionRequestId, x.PharmacyId }).IsUnique();
+        recipient.HasIndex(x => new { x.PharmacyId, x.DeliveredAt });
+        recipient.HasOne(x => x.PrescriptionRequest)
+            .WithMany(x => x.Recipients)
+            .HasForeignKey(x => x.PrescriptionRequestId)
+            .OnDelete(DeleteBehavior.Cascade);
+        recipient.HasOne(x => x.Pharmacy)
+            .WithMany()
+            .HasForeignKey(x => x.PharmacyId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         var response = modelBuilder.Entity<PrescriptionResponse>();
 
