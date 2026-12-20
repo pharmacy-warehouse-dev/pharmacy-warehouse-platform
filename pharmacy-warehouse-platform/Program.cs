@@ -21,6 +21,7 @@ using pharmacy_warehouse_Infrastructure.Persistence;
 using pharmacy_warehouse_Infrastructure.Persistence.Repositories;
 using pharmacy_warehouse_Infrastructure.Services;
 using pharmacy_warehouse_platform.Swagger;
+using pharmacy_warehouse_platform.Services;
 
 namespace pharmacy_warehouse_platform
 {
@@ -70,6 +71,8 @@ namespace pharmacy_warehouse_platform
             builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
             builder.Services.AddAutoMapper(_ => { }, typeof(MappingProfile).Assembly);
 
+            builder.Services.AddHttpContextAccessor();
+            builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
             builder.Services.AddScoped<IAuthService, AuthService>();
             builder.Services.AddScoped<IIdentityUserService, IdentityUserService>();
             builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
@@ -105,8 +108,6 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddScoped<
                 IPrescriptionRequestRepository,
                 PrescriptionRequestRepository>();
-            builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
-            builder.Services.AddHttpContextAccessor();
             builder.Services.AddScoped<IImageStorageService, LocalImageStorageService>();
 
             // Options
