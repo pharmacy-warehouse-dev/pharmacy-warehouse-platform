@@ -18,7 +18,7 @@ namespace pharmacy_warehouse_platform
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
@@ -56,6 +56,7 @@ namespace pharmacy_warehouse_platform
                     options.Lockout.MaxFailedAccessAttempts = 5;
                     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
                 })
+                .AddRoles<IdentityRole<Guid>>()
                 .AddEntityFrameworkStores<ApplicationDbContext>();
 
             builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
@@ -123,6 +124,14 @@ namespace pharmacy_warehouse_platform
 
             var app = builder.Build();
 
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                await DatabaseSeeder.SeedAsync(
+                    scope.ServiceProvider,
+                    app.Environment.IsDevelopment(),
+                    builder.Configuration["SeedData:PharmacyPassword"]);
+            }
+
             // Configure the HTTP request pipeline.
             if (app.Environment.IsDevelopment())
             {
@@ -136,7 +145,7 @@ namespace pharmacy_warehouse_platform
 
             app.MapControllers();
 
-            app.Run();
+            await app.RunAsync();
         }
     }
 }

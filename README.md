@@ -45,6 +45,25 @@ dotnet run --project pharmacy-warehouse-platform
 
 The API listens on the address in `Properties/launchSettings.json` (`http://localhost:5068`). Swagger UI is at `/swagger` in Development.
 
+## Seed data
+
+On startup, the API creates any missing Identity roles from `AdminRole` and `MemberRole`, plus the `Patient` role. In Development, it also creates five approved, active demo pharmacies when `SeedData:PharmacyPassword` is configured. All five accounts use that password:
+
+- `pharma1@example.com`
+- `pharma2@example.com`
+- `pharma3@example.com`
+- `pharma4@example.com`
+- `pharma5@example.com`
+
+Set a development-only password in PowerShell before running the API:
+
+```powershell
+$env:SeedData__PharmacyPassword = "your-development-password"
+dotnet run --project pharmacy-warehouse-platform
+```
+
+The seeded pharmacies use sample contact details and license URLs. If no active approved admin exists, the seeder creates a passwordless support-admin account to record their approval.
+
 ## Current state
 
 The repo currently holds the starter Web API template: one project, with the template's `WeatherForecastController` and `WeatherForecast` and its sample endpoint. The domain model, the EF Core and PostgreSQL setup, the endpoints and the DTOs come next; those are tracked in the team's Notion tasks.

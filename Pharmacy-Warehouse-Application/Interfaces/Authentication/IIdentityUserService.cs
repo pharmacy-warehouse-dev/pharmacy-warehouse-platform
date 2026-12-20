@@ -12,4 +12,5 @@ public interface IIdentityUserService
     Task<bool> CheckPasswordAsync(User user, string password);
 
     Task<UserCreationResult> CreateAsync(User user, string password);
+    Task<UserProfileUpdateResult> UpdateAsync(User user);
 }
