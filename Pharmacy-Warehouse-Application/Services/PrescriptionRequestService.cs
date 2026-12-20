@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Pharmacy_Warehouse_Application.Common;
+using Microsoft.Extensions.Logging;
 using Pharmacy_Warehouse_Application.DTO.Patient.prescription;
 using Pharmacy_Warehouse_Application.Interfaces.currentuser;
 using Pharmacy_Warehouse_Application.Interfaces.imagestorage;
@@ -29,6 +30,7 @@ namespace Pharmacy_Warehouse_Application.Services
             private readonly ICancellableRepository<Patient> _patientRepository;
             private readonly ICancellableRepository<Notification> _notificationRepository;
             private readonly ICancellableUnitOfWork _unitOfWork;
+            private readonly ILogger<PrescriptionRequestService> _logger;
 
             public PrescriptionRequestService(
                 ICurrentUserService currentUser,
@@ -36,7 +38,8 @@ namespace Pharmacy_Warehouse_Application.Services
                 IPrescriptionRequestRepository repository,
                 ICancellableRepository<Notification> notificationRepository,
                 ICancellableRepository<Patient> patientRepository,
-                ICancellableUnitOfWork unitOfWork)
+                ICancellableUnitOfWork unitOfWork,
+                ILogger<PrescriptionRequestService> logger)
             {
                 _currentUser = currentUser;
                 _imageStorage = imageStorage;
@@ -44,6 +47,7 @@ namespace Pharmacy_Warehouse_Application.Services
                 _repository = repository;
                 _patientRepository = patientRepository;
                 _unitOfWork = unitOfWork;
+                _logger = logger;
             }
 
             public async Task<ServiceResult<PrescriptionRequestCreatedDto>>
@@ -180,6 +184,75 @@ namespace Pharmacy_Warehouse_Application.Services
                     throw;
                 }
             }
+            public async Task<ServiceResult<PrescriptionRequestUpdatedDto>> UpdateAsync(Guid requestId, UpdatePrescriptionRequestDto request, CancellationToken cancellationToken = default)
+            {
+                if (requestId == Guid.Empty)
+                    return ServiceResult<PrescriptionRequestUpdatedDto>.Failure("Request id is required.", StatusCodes.Status400BadRequest);
+
+                var patientResult = await GetCurrentPatientIdAsync(cancellationToken);
+                if (!patientResult.Succeeded)
+                    return ServiceResult<PrescriptionRequestUpdatedDto>.Failure(patientResult.Message, patientResult.StatusCode, patientResult.Errors);
+
+                var writtenNote = string.IsNullOrWhiteSpace(request.WrittenNote) ? null : request.WrittenNote.Trim();
+                if (writtenNote?.Length > MaxWrittenNoteLength)
+                    return ServiceResult<PrescriptionRequestUpdatedDto>.Failure("Written note cannot exceed 4000 characters.", StatusCodes.Status400BadRequest);
+
+                if (request.PrescriptionImage is null && writtenNote is null)
+                    return ServiceResult<PrescriptionRequestUpdatedDto>.Failure("Prescription image or written note is required.", StatusCodes.Status400BadRequest);
+
+                var prescriptionRequest = await _repository.GetForPatientEditAsync(requestId, patientResult.Data!.Value, cancellationToken);
+                if (prescriptionRequest is null)
+                    return ServiceResult<PrescriptionRequestUpdatedDto>.Failure("Prescription request was not found.", StatusCodes.Status404NotFound);
+
+                if (prescriptionRequest.Status != PrescriptionRequestStatus.Open || prescriptionRequest.IsExpired() || prescriptionRequest.Responses.Count != 0)
+                    return ServiceResult<PrescriptionRequestUpdatedDto>.Failure("Only open, unexpired requests without pharmacy offers can be edited.", StatusCodes.Status409Conflict);
+
+                string? newStorageKey = null;
+                try
+                {
+                    if (request.PrescriptionImage is not null)
+                        newStorageKey = await _imageStorage.UploadPrescriptionAsync(request.PrescriptionImage, cancellationToken);
+                }
+                catch (InvalidDataException exception)
+                {
+                    return ServiceResult<PrescriptionRequestUpdatedDto>.Failure(exception.Message, StatusCodes.Status400BadRequest);
+                }
+
+                var oldStorageKey = prescriptionRequest.PrescriptionImagePath;
+                try
+                {
+                    prescriptionRequest.UpdateContent(newStorageKey, writtenNote);
+                    await _unitOfWork.SaveChangesAsync(cancellationToken);
+                }
+                catch
+                {
+                    if (newStorageKey is not null)
+                        await _imageStorage.DeleteAsync(newStorageKey, CancellationToken.None);
+                    throw;
+                }
+
+                if (oldStorageKey is not null)
+                {
+                    try
+                    {
+                        await _imageStorage.DeleteAsync(oldStorageKey, CancellationToken.None);
+                    }
+                    catch (Exception exception)
+                    {
+                        _logger.LogWarning(exception, "Updated prescription request {RequestId} but could not remove its previous image.", requestId);
+                    }
+                }
+
+                return ServiceResult<PrescriptionRequestUpdatedDto>.Success(new PrescriptionRequestUpdatedDto
+                {
+                    Id = prescriptionRequest.Id,
+                    Status = prescriptionRequest.Status,
+                    CreatedAt = prescriptionRequest.CreatedAt,
+                    UpdatedAt = prescriptionRequest.UpdatedAt,
+                    ExpiresAt = prescriptionRequest.GetExpirationTime()
+                }, "Prescription request updated successfully.");
+            }
+
             private static double GetDistanceKilometers(double latitude1, double longitude1, double latitude2, double longitude2)
             {
                 const double earthRadiusKilometers = 6371.0088;

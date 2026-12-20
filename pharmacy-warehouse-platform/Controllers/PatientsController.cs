@@ -73,6 +73,22 @@ namespace pharmacy_warehouse_platform.Controllers
             return ToActionResult(result);
         }
 
+        [HttpPut("requests/{id:guid}")]
+        [Consumes("multipart/form-data")]
+        [ProducesResponseType(typeof(ApiResponse<PrescriptionRequestUpdatedDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> UpdatePrescriptionRequest(Guid id, [FromForm] UpdatePrescriptionRequestDto request, CancellationToken cancellationToken)
+        {
+            if (!ModelState.IsValid)
+                return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+            return ToActionResult(await _prescriptionRequestService.UpdateAsync(id, request, cancellationToken));
+        }
+
         [HttpGet("requests")]
         [ProducesResponseType(typeof(ApiResponse<PrescriptionRequestPageDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]

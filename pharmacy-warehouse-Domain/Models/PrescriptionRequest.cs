@@ -126,6 +126,23 @@ namespace pharmacy_warehouse_Domain.Models
             Recipients.Add(PrescriptionRequestRecipient.Create(Id, pharmacyId, deliveredAt));
         }
 
+        public void UpdateContent(string? prescriptionImagePath, string? writtenNote, DateTime? updatedAt = null)
+        {
+            var now = updatedAt ?? DateTime.UtcNow;
+            if (Status != PrescriptionRequestStatus.Open || IsExpired(now))
+                throw new InvalidOperationException("Only open, unexpired requests can be edited.");
+
+            if (Responses.Count != 0)
+                throw new InvalidOperationException("A request cannot be edited after a pharmacy has responded.");
+
+            if (string.IsNullOrWhiteSpace(prescriptionImagePath) && string.IsNullOrWhiteSpace(writtenNote))
+                throw new ArgumentException("Prescription image or written note is required.");
+
+            PrescriptionImagePath = string.IsNullOrWhiteSpace(prescriptionImagePath) ? null : prescriptionImagePath.Trim();
+            WrittenNote = string.IsNullOrWhiteSpace(writtenNote) ? null : writtenNote.Trim();
+            UpdatedAt = now;
+        }
+
         public DateTime GetExpirationTime()
         {
             return CreatedAt.AddMinutes(ExpirationMinutes);

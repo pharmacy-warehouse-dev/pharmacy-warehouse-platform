@@ -14,6 +14,7 @@ namespace Pharmacy_Warehouse_Application.Interfaces.prescription
        CreateAsync(
            CreatePrescriptionRequestDto request,
            CancellationToken cancellationToken = default);
+        Task<ServiceResult<PrescriptionRequestUpdatedDto>> UpdateAsync(Guid requestId, UpdatePrescriptionRequestDto request, CancellationToken cancellationToken = default);
         Task<ServiceResult<PrescriptionRequestPageDto>> GetMineAsync(
       PrescriptionRequestListQuery query,
       CancellationToken cancellationToken = default);

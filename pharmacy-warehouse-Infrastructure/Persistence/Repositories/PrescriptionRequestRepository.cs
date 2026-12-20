@@ -195,6 +195,11 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
                     cancellationToken);
         }
 
+        public Task<PrescriptionRequest?> GetForPatientEditAsync(Guid requestId, Guid patientId, CancellationToken cancellationToken = default) =>
+            _context.PrescriptionRequests
+                .Include(request => request.Responses)
+                .SingleOrDefaultAsync(request => request.Id == requestId && request.PatientId == patientId, cancellationToken);
+
         public async Task<IReadOnlyList<Pharmacy>> GetOperationalPharmaciesInGovernorateAsync(
             string governorate,
             CancellationToken cancellationToken = default)
