@@ -74,20 +74,49 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
             var totalCount =
                 await query.CountAsync(cancellationToken);
 
-            var items = await query
+            var requests = await query
                 .OrderByDescending(x => x.CreatedAt)
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
-                .Select(x => new PrescriptionRequestListItemDto
-                {
-                    Id = x.Id,
-                    Status = x.Status,
-                    CreatedAt = x.CreatedAt,
-                    ExpiresAt = x.CreatedAt.AddMinutes(
-                        PrescriptionRequest.ExpirationMinutes),
-                    OffersCount = x.Responses.Count
-                })
+                .Include(request => request.Responses.Where(response => response.Status == OfferStatus.Approved))
+                    .ThenInclude(response => response.Pharmacy)
+                .Include(request => request.Responses.Where(response => response.Status == OfferStatus.Approved))
+                    .ThenInclude(response => response.Items)
+                .AsSplitQuery()
                 .ToListAsync(cancellationToken);
+
+            var requestIds = requests.Select(request => request.Id).ToArray();
+            var offerCounts = await _context.PrescriptionResponses
+                .AsNoTracking()
+                .Where(response => requestIds.Contains(response.PrescriptionRequestId))
+                .GroupBy(response => response.PrescriptionRequestId)
+                .Select(group => new { RequestId = group.Key, Count = group.Count() })
+                .ToDictionaryAsync(item => item.RequestId, item => item.Count, cancellationToken);
+
+            var items = requests.Select(request =>
+            {
+                var approvedOffers = request.Responses
+                    .OrderByDescending(response => response.CreatedAt)
+                    .Select(response => new ApprovedOfferSummaryDto
+                    {
+                        OfferId = response.Id,
+                        PharmacyName = response.Pharmacy.Name,
+                        Availability = response.AvailabilityStatus,
+                        TotalPrice = response.Price
+                    })
+                    .ToList();
+
+                return new PrescriptionRequestListItemDto
+                {
+                    Id = request.Id,
+                    Status = request.Status,
+                    CreatedAt = request.CreatedAt,
+                    ExpiresAt = request.GetExpirationTime(),
+                    OffersCount = offerCounts.GetValueOrDefault(request.Id),
+                    ApprovedOffers = approvedOffers,
+                    TotalPrice = approvedOffers.Sum(offer => offer.TotalPrice ?? 0m)
+                };
+            }).ToList();
 
             return new PrescriptionRequestPageDto
             {

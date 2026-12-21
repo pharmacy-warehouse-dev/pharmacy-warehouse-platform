@@ -14,5 +14,7 @@ namespace Pharmacy_Warehouse_Application.DTO.Patient.prescription
         public DateTime CreatedAt { get; init; }
         public DateTime ExpiresAt { get; init; }
         public int OffersCount { get; init; }
+        public IReadOnlyList<ApprovedOfferSummaryDto> ApprovedOffers { get; init; } = Array.Empty<ApprovedOfferSummaryDto>();
+        public decimal TotalPrice { get; init; }
     }
 }
