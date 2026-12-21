@@ -1,4 +1,4 @@
-﻿using pharmacy_warehouse_Domain.Enums.prescriptionenums;
+using pharmacy_warehouse_Domain.Enums.prescriptionenums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -124,6 +124,40 @@ namespace pharmacy_warehouse_Domain.Models
                 throw new InvalidOperationException("The pharmacy already received this request.");
 
             Recipients.Add(PrescriptionRequestRecipient.Create(Id, pharmacyId, deliveredAt));
+        }
+
+        public void AddResponse(PrescriptionResponse response)
+        {
+            ArgumentNullException.ThrowIfNull(response);
+            EnsureCanReceiveResponses();
+
+            if (Status != PrescriptionRequestStatus.Open)
+                throw new InvalidOperationException("Offers can only be submitted to open requests.");
+
+            if (response.PrescriptionRequestId != Id)
+                throw new InvalidOperationException("The offer belongs to another request.");
+
+            if (Responses.Any(item => item.PharmacyId == response.PharmacyId))
+                throw new InvalidOperationException("This pharmacy has already submitted an offer.");
+
+            Responses.Add(response);
+        }
+
+        public void UpdateResponse(
+            PrescriptionResponse response,
+            OfferAvailability availabilityStatus,
+            string? details,
+            IEnumerable<(string MedicineName, int Quantity, decimal? UnitPrice, bool IsAvailable)> items)
+        {
+            EnsureCanReceiveResponses();
+
+            if (Status != PrescriptionRequestStatus.Open)
+                throw new InvalidOperationException("Offers can only be edited while the request is open.");
+
+            if (!Responses.Any(item => item.Id == response.Id))
+                throw new InvalidOperationException("The offer does not belong to this request.");
+
+            response.ReplaceOffer(availabilityStatus, details, items);
         }
 
         public void UpdateContent(string? prescriptionImagePath, string? writtenNote, DateTime? updatedAt = null)

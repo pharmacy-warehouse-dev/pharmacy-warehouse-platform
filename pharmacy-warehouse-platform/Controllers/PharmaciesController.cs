@@ -61,6 +61,37 @@ public sealed class PharmaciesController : ControllerBase
         return File(file.Content, file.ContentType, file.FileName, enableRangeProcessing: true);
     }
 
+    [HttpPost("requests/{id:guid}/offers")]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<OfferDto>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateOffer(Guid id, [FromBody] CreateOfferDto offer, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        return ToActionResult(await _prescriptionRequestService.CreateOfferAsync(id, offer, cancellationToken));
+    }
+
+    [HttpPut("offers/{id:guid}")]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<OfferDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateOffer(Guid id, [FromBody] CreateOfferDto offer, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        return ToActionResult(await _prescriptionRequestService.UpdateOfferAsync(id, offer, cancellationToken));
+    }
+
     private IActionResult ToActionResult<T>(ServiceResult<T> result)
     {
         if (!result.Succeeded)

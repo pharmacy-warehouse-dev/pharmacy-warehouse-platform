@@ -118,6 +118,200 @@ namespace Pharmacy_Warehouse_Application.Services
                 : ServiceResult<StoredFileDto>.Success(file, "Prescription image retrieved successfully.");
         }
 
+        public async Task<ServiceResult<OfferDto>> CreateOfferAsync(Guid requestId, CreateOfferDto offer, CancellationToken cancellationToken = default)
+        {
+            if (requestId == Guid.Empty)
+                return ServiceResult<OfferDto>.Failure("Request id is required.", StatusCodes.Status400BadRequest);
+
+            var validationMessage = ValidateOffer(offer);
+            if (validationMessage is not null)
+                return ServiceResult<OfferDto>.Failure(validationMessage, StatusCodes.Status400BadRequest);
+
+            var pharmacyResult = await GetCurrentPharmacyAsync(cancellationToken);
+            if (!pharmacyResult.Succeeded)
+                return ServiceResult<OfferDto>.Failure(pharmacyResult.Message, pharmacyResult.StatusCode, pharmacyResult.Errors);
+
+            var pharmacy = pharmacyResult.Data!;
+            if (!pharmacy.CanOperate())
+                return ServiceResult<OfferDto>.Failure("Your pharmacy must be active and approved to submit offers.", StatusCodes.Status403Forbidden);
+
+            var recipient = await _requestRepository.GetRecipientRequestForOfferAsync(requestId, pharmacy.Id, cancellationToken);
+            if (recipient is null)
+                return ServiceResult<OfferDto>.Failure("This request was not broadcast to your pharmacy.", StatusCodes.Status403Forbidden);
+
+            var request = recipient.PrescriptionRequest;
+            if (request.Status != PrescriptionRequestStatus.Open || request.IsExpired())
+                return ServiceResult<OfferDto>.Failure("Offers can only be submitted to open, unexpired requests.", StatusCodes.Status409Conflict);
+
+            if (request.Responses.Any(response => response.PharmacyId == pharmacy.Id))
+                return ServiceResult<OfferDto>.Failure("Your pharmacy has already submitted an offer for this request. Update the existing offer instead.", StatusCodes.Status409Conflict);
+
+            var response = PrescriptionResponse.Create(request.Id, pharmacy.Id, offer.Availability, offer.Note);
+            foreach (var item in offer.Items)
+                response.AddItem(item.Name, item.Quantity, item.Price, item.IsAvailable);
+
+            try
+            {
+                request.AddResponse(response);
+                await _requestRepository.AddResponseAsync(response, cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            catch (DuplicatePrescriptionOfferException)
+            {
+                return ServiceResult<OfferDto>.Failure("Your pharmacy has already submitted an offer for this request. Update the existing offer instead.", StatusCodes.Status409Conflict);
+            }
+            catch (ConcurrencyConflictException)
+            {
+                return ServiceResult<OfferDto>.Failure("The offer could not be saved because its data changed. Refresh and try again.", StatusCodes.Status409Conflict);
+            }
+            catch (InvalidOperationException exception)
+            {
+                return ServiceResult<OfferDto>.Failure(exception.Message, StatusCodes.Status409Conflict);
+            }
+
+            return ServiceResult<OfferDto>.Success(MapOffer(response, pharmacy), "Offer submitted successfully.", StatusCodes.Status201Created);
+        }
+
+        public async Task<ServiceResult<OfferDto>> UpdateOfferAsync(Guid offerId, CreateOfferDto offer, CancellationToken cancellationToken = default)
+        {
+            if (offerId == Guid.Empty)
+                return ServiceResult<OfferDto>.Failure("Offer id is required.", StatusCodes.Status400BadRequest);
+
+            var validationMessage = ValidateOffer(offer);
+            if (validationMessage is not null)
+                return ServiceResult<OfferDto>.Failure(validationMessage, StatusCodes.Status400BadRequest);
+
+            var pharmacyResult = await GetCurrentPharmacyAsync(cancellationToken);
+            if (!pharmacyResult.Succeeded)
+                return ServiceResult<OfferDto>.Failure(pharmacyResult.Message, pharmacyResult.StatusCode, pharmacyResult.Errors);
+
+            var pharmacy = pharmacyResult.Data!;
+            if (!pharmacy.CanOperate())
+                return ServiceResult<OfferDto>.Failure("Your pharmacy must be active and approved to update offers.", StatusCodes.Status403Forbidden);
+
+            var response = await _requestRepository.GetOfferForPharmacyAsync(offerId, pharmacy.Id, cancellationToken);
+            if (response is null)
+                return ServiceResult<OfferDto>.Failure("Offer was not found.", StatusCodes.Status404NotFound);
+
+            if (!response.PrescriptionRequest.Recipients.Any(recipient => recipient.PharmacyId == pharmacy.Id))
+                return ServiceResult<OfferDto>.Failure("This request was not broadcast to your pharmacy.", StatusCodes.Status403Forbidden);
+
+            var request = response.PrescriptionRequest;
+            if (request.Status != PrescriptionRequestStatus.Open || request.IsExpired())
+                return ServiceResult<OfferDto>.Failure("Offers can only be edited while the request is open and unexpired.", StatusCodes.Status409Conflict);
+
+            if (response.Status != OfferStatus.Pending)
+                return ServiceResult<OfferDto>.Failure("Only pending offers can be edited.", StatusCodes.Status409Conflict);
+
+            try
+            {
+                request.UpdateResponse(response, offer.Availability, offer.Note, ToDomainItems(offer.Items));
+                _requestRepository.AddResponseItems(response.Items);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            catch (ConcurrencyConflictException)
+            {
+                return ServiceResult<OfferDto>.Failure("The offer could not be saved because its data changed. Refresh and try again.", StatusCodes.Status409Conflict);
+            }
+            catch (InvalidOperationException exception)
+            {
+                return ServiceResult<OfferDto>.Failure(exception.Message, StatusCodes.Status409Conflict);
+            }
+
+            return ServiceResult<OfferDto>.Success(MapOffer(response, pharmacy), "Offer updated successfully.");
+        }
+
+        private static string? ValidateOffer(CreateOfferDto offer)
+        {
+            if (!Enum.IsDefined(offer.Availability))
+                return "Offer availability is invalid.";
+
+            if (offer.Items is null)
+                return "Offer items are required.";
+
+            if (offer.Note?.Length > 4000)
+                return "Offer note cannot exceed 4000 characters.";
+
+            var items = offer.Items;
+            if (offer.Availability == OfferAvailability.NotAvailable)
+                return items.Count == 0 && offer.TotalPrice is null ? null : "NotAvailable offers cannot include items or a total price.";
+
+            if (items.Count == 0)
+                return "Full and Partial offers must include items.";
+
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var hasAvailableItem = false;
+            var hasUnavailableItem = false;
+            decimal totalPrice = 0;
+
+            foreach (var item in items)
+            {
+                if (item is null || string.IsNullOrWhiteSpace(item.Name) || item.Name.Trim().Length > 300)
+                    return "Every offer item must have a name of at most 300 characters.";
+
+                if (item.Quantity <= 0)
+                    return "Offer item quantities must be greater than zero.";
+
+                if (!names.Add(item.Name.Trim()))
+                    return "Offer item names must be unique.";
+
+                if (offer.Availability == OfferAvailability.Full && !item.IsAvailable)
+                    return "Full offers can only contain available items.";
+
+                if (item.IsAvailable)
+                {
+                    hasAvailableItem = true;
+                    if (!item.Price.HasValue || item.Price < 0 || item.Price > 9999999999999999.99m || decimal.Round(item.Price.Value, 2) != item.Price.Value)
+                        return "Available offer items must have a nonnegative price with at most two decimal places.";
+
+                    try
+                    {
+                        totalPrice += item.Quantity * item.Price.Value;
+                    }
+                    catch (OverflowException)
+                    {
+                        return "The total price exceeds the supported range.";
+                    }
+                }
+                else
+                {
+                    hasUnavailableItem = true;
+                    if (item.Price.HasValue)
+                        return "Unavailable offer items cannot have a price.";
+                }
+            }
+
+            if (offer.Availability == OfferAvailability.Partial && (!hasAvailableItem || !hasUnavailableItem))
+                return "Partial offers must include both available and unavailable items.";
+
+            if (offer.TotalPrice.HasValue && offer.TotalPrice.Value != totalPrice)
+                return "TotalPrice must equal the sum of available item prices.";
+
+            return null;
+        }
+
+        private static IEnumerable<(string MedicineName, int Quantity, decimal? UnitPrice, bool IsAvailable)> ToDomainItems(IEnumerable<OfferItemDto> items) =>
+            items.Select(item => (item.Name.Trim(), item.Quantity, item.Price, item.IsAvailable));
+
+        private static OfferDto MapOffer(PrescriptionResponse response, Pharmacy pharmacy) =>
+            new()
+            {
+                Id = response.Id,
+                PharmacyId = response.PharmacyId,
+                PharmacyName = pharmacy.Name,
+                Availability = response.AvailabilityStatus,
+                Items = response.Items.Select(item => new OfferItemDto
+                {
+                    Name = item.MedicineName,
+                    Quantity = item.Quantity,
+                    Price = item.UnitPrice,
+                    IsAvailable = item.IsAvailable
+                }).ToList(),
+                TotalPrice = response.AvailabilityStatus == OfferAvailability.NotAvailable ? null : response.Price,
+                Status = response.Status,
+                CreatedAt = response.CreatedAt
+            };
+
         private async Task<ServiceResult<Pharmacy>> GetCurrentPharmacyAsync(CancellationToken cancellationToken)
         {
             if (!_currentUser.IsAuthenticated || _currentUser.UserId is not Guid pharmacyId || pharmacyId == Guid.Empty)

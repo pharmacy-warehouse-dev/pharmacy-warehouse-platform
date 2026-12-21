@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Pharmacy_Warehouse_Application.Common;
+using Pharmacy_Warehouse_Application.Enums;
 using Pharmacy_Warehouse_Application.Interfaces.Authentication;
 using pharmacy_warehouse_Domain.Models;
 
@@ -39,7 +40,7 @@ public sealed class IdentityUserService : IIdentityUserService
         if (existingEmail is not null && existingEmail.Id != user.Id)
         {
             return UserCreationResult.Failed(
-                UserCreationFailure.DuplicateEmail,
+                IdentityUserOperationFailure.DuplicateEmail,
                 new Dictionary<string, string[]>
                 {
                     ["email"] = ["Email is already in use."]
@@ -54,7 +55,7 @@ public sealed class IdentityUserService : IIdentityUserService
         if (phoneNumberExists)
         {
             return UserCreationResult.Failed(
-                UserCreationFailure.DuplicatePhone,
+                IdentityUserOperationFailure.DuplicatePhone,
                 new Dictionary<string, string[]>
                 {
                     ["phoneNumber"] = ["Phone number is already in use."]
@@ -89,8 +90,8 @@ public sealed class IdentityUserService : IIdentityUserService
                 : "Email is already in use.";
 
             var failure = duplicateField == "phoneNumber"
-                ? UserCreationFailure.DuplicatePhone
-                : UserCreationFailure.DuplicateEmail;
+                ? IdentityUserOperationFailure.DuplicatePhone
+                : IdentityUserOperationFailure.DuplicateEmail;
 
             return UserCreationResult.Failed(
                 failure,
@@ -112,7 +113,7 @@ public sealed class IdentityUserService : IIdentityUserService
                 error.Code is "DuplicateEmail" or "DuplicateUserName");
 
             return UserCreationResult.Failed(
-                hasDuplicate ? UserCreationFailure.DuplicateEmail : UserCreationFailure.Validation,
+                hasDuplicate ? IdentityUserOperationFailure.DuplicateEmail : IdentityUserOperationFailure.Validation,
                 errors);
         }
 
@@ -125,7 +126,7 @@ public sealed class IdentityUserService : IIdentityUserService
         if (existingEmail is not null && existingEmail.Id != user.Id)
         {
             return UserProfileUpdateResult.Failed(
-                UserProfileUpdateFailure.DuplicateEmail,
+                IdentityUserOperationFailure.DuplicateEmail,
                 new Dictionary<string, string[]>
                 {
                     ["email"] = ["Email is already in use."]
@@ -142,7 +143,7 @@ public sealed class IdentityUserService : IIdentityUserService
         if (phoneNumberExists)
         {
             return UserProfileUpdateResult.Failed(
-                UserProfileUpdateFailure.DuplicatePhone,
+                IdentityUserOperationFailure.DuplicatePhone,
                 new Dictionary<string, string[]>
                 {
                     ["phoneNumber"] = ["Phone number is already in use."]
@@ -175,8 +176,8 @@ public sealed class IdentityUserService : IIdentityUserService
             var isPhoneNumber = duplicateField == "phoneNumber";
             return UserProfileUpdateResult.Failed(
                 isPhoneNumber
-                    ? UserProfileUpdateFailure.DuplicatePhone
-                    : UserProfileUpdateFailure.DuplicateEmail,
+                    ? IdentityUserOperationFailure.DuplicatePhone
+                    : IdentityUserOperationFailure.DuplicateEmail,
                 new Dictionary<string, string[]>
                 {
                     [duplicateField] =
@@ -199,8 +200,8 @@ public sealed class IdentityUserService : IIdentityUserService
 
             return UserProfileUpdateResult.Failed(
                 hasDuplicateEmail
-                    ? UserProfileUpdateFailure.DuplicateEmail
-                    : UserProfileUpdateFailure.Validation,
+                    ? IdentityUserOperationFailure.DuplicateEmail
+                    : IdentityUserOperationFailure.Validation,
                 errors);
         }
 

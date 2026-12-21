@@ -17,7 +17,11 @@ namespace Pharmacy_Warehouse_Application.Interfaces.Persistence
             PrescriptionRequest request,
             CancellationToken cancellationToken = default);
 
+        Task AddResponseAsync(
+            PrescriptionResponse response,
+            CancellationToken cancellationToken = default);
 
+        void AddResponseItems(IEnumerable<PrescriptionResponseItem> items);
 
         Task<PrescriptionRequestPageDto> GetByPatientIdAsync(
             Guid patientId,
@@ -51,6 +55,10 @@ namespace Pharmacy_Warehouse_Application.Interfaces.Persistence
         Task<PharmacyRequestPageDto> GetIncomingRequestsAsync(Guid pharmacyId, int pageNumber, int pageSize, DateTime now, CancellationToken cancellationToken = default);
 
         Task<PrescriptionRequestRecipient?> GetRecipientRequestAsync(Guid requestId, Guid pharmacyId, CancellationToken cancellationToken = default);
+
+        Task<PrescriptionRequestRecipient?> GetRecipientRequestForOfferAsync(Guid requestId, Guid pharmacyId, CancellationToken cancellationToken = default);
+
+        Task<PrescriptionResponse?> GetOfferForPharmacyAsync(Guid offerId, Guid pharmacyId, CancellationToken cancellationToken = default);
     }
 
 }

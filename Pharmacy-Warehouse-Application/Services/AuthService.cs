@@ -6,6 +6,7 @@ using Pharmacy_Warehouse_Application.DTO.Patient;
 using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using Pharmacy_Warehouse_Application.DTO.Warehouse;
 using Pharmacy_Warehouse_Application.DTO.shared;
+using Pharmacy_Warehouse_Application.Enums;
 using Pharmacy_Warehouse_Application.Interfaces.Authentication;
 using Pharmacy_Warehouse_Application.Interfaces.currentuser;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
@@ -373,8 +374,8 @@ public sealed class AuthService : IAuthService
         {
             var (message, statusCode) = updateResult.Failure switch
             {
-                UserProfileUpdateFailure.DuplicateEmail => ("Email is already in use.", 409),
-                UserProfileUpdateFailure.DuplicatePhone => ("Phone number is already in use.", 409),
+                IdentityUserOperationFailure.DuplicateEmail => ("Email is already in use.", 409),
+                IdentityUserOperationFailure.DuplicatePhone => ("Phone number is already in use.", 409),
                 _ => ("Patient profile update failed.", 400)
             };
 
@@ -396,8 +397,8 @@ public sealed class AuthService : IAuthService
         {
             var (message, statusCode) = creationResult.Failure switch
             {
-                UserCreationFailure.DuplicateEmail => ("Email is already in use.", 409),
-                UserCreationFailure.DuplicatePhone => ("Phone number is already in use.", 409),
+                IdentityUserOperationFailure.DuplicateEmail => ("Email is already in use.", 409),
+                IdentityUserOperationFailure.DuplicatePhone => ("Phone number is already in use.", 409),
                 _ => ("Account creation failed.", 400)
             };
 

@@ -370,7 +370,8 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                     b.HasIndex("PharmacyId");
 
-                    b.HasIndex("PrescriptionRequestId");
+                    b.HasIndex("PrescriptionRequestId", "PharmacyId")
+                        .IsUnique();
 
                     b.ToTable("PrescriptionResponses", (string)null);
                 });
@@ -380,6 +381,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("IsAvailable")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("MedicineName")
                         .IsRequired()
@@ -392,7 +396,7 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<int>("Quantity")
                         .HasColumnType("integer");
 
-                    b.Property<decimal>("UnitPrice")
+                    b.Property<decimal?>("UnitPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 

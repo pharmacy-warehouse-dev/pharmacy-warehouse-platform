@@ -35,6 +35,24 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
                 cancellationToken);
         }
 
+        public async Task AddResponseAsync(
+            PrescriptionResponse response,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(response);
+
+            await _context.PrescriptionResponses.AddAsync(
+                response,
+                cancellationToken);
+        }
+
+        public void AddResponseItems(IEnumerable<PrescriptionResponseItem> items)
+        {
+            ArgumentNullException.ThrowIfNull(items);
+
+            _context.PrescriptionResponseItems.AddRange(items);
+        }
+
 
         public async Task<PrescriptionRequestPageDto>
          GetByPatientIdAsync(
@@ -159,9 +177,9 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
                             : response.Details,
 
                     ItemTotal =
-                        item == null
+                        item == null || !item.IsAvailable || !item.UnitPrice.HasValue
                             ? 0
-                            : item.Quantity * item.UnitPrice
+                            : item.Quantity * item.UnitPrice.Value
                 }
             )
             .ToListAsync(cancellationToken);
@@ -252,6 +270,24 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
                     recipient => recipient.PrescriptionRequestId == requestId && recipient.PharmacyId == pharmacyId,
                     cancellationToken);
         }
+
+        public Task<PrescriptionRequestRecipient?> GetRecipientRequestForOfferAsync(Guid requestId, Guid pharmacyId, CancellationToken cancellationToken = default) =>
+            _context.PrescriptionRequestRecipients
+                .Include(recipient => recipient.PrescriptionRequest)
+                    .ThenInclude(request => request.Responses)
+                        .ThenInclude(response => response.Items)
+                .SingleOrDefaultAsync(
+                    recipient => recipient.PrescriptionRequestId == requestId && recipient.PharmacyId == pharmacyId,
+                    cancellationToken);
+
+        public Task<PrescriptionResponse?> GetOfferForPharmacyAsync(Guid offerId, Guid pharmacyId, CancellationToken cancellationToken = default) =>
+            _context.PrescriptionResponses
+                .Include(response => response.Items)
+                .Include(response => response.PrescriptionRequest)
+                    .ThenInclude(request => request.Recipients)
+                .SingleOrDefaultAsync(
+                    response => response.Id == offerId && response.PharmacyId == pharmacyId,
+                    cancellationToken);
     }
 
 }

@@ -384,7 +384,6 @@ public sealed class ApplicationDbContext
         request.Property(x => x.ExpiredAt).IsRequired(false);
         request.Property(x => x.CompletedAt).IsRequired(false);
         request.Property(x => x.CancelledAt).IsRequired(false);
-
         request.HasIndex(x => new
         {
             x.PatientId,
@@ -443,7 +442,7 @@ public sealed class ApplicationDbContext
             .HasForeignKey(x => x.PharmacyId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        response.HasIndex(x => x.PrescriptionRequestId);
+        response.HasIndex(x => new { x.PrescriptionRequestId, x.PharmacyId }).IsUnique();
 
         var item = modelBuilder.Entity<PrescriptionResponseItem>();
 
@@ -451,7 +450,8 @@ public sealed class ApplicationDbContext
         item.HasKey(x => x.Id);
         item.Property(x => x.MedicineName).HasMaxLength(300).IsRequired();
         item.Property(x => x.Quantity).IsRequired();
-        item.Property(x => x.UnitPrice).HasPrecision(18, 2).IsRequired();
+        item.Property(x => x.UnitPrice).HasPrecision(18, 2).IsRequired(false);
+        item.Property(x => x.IsAvailable).IsRequired();
 
         item.HasOne(x => x.PrescriptionResponse)
             .WithMany(x => x.Items)

@@ -16,7 +16,8 @@ namespace pharmacy_warehouse_Domain.Models
             Guid prescriptionResponseId,
             string medicineName,
             int quantity,
-            decimal unitPrice)
+            decimal? unitPrice,
+            bool isAvailable)
         {
             if (prescriptionResponseId == Guid.Empty)
             {
@@ -46,6 +47,12 @@ namespace pharmacy_warehouse_Domain.Models
                     "Unit price cannot be negative.");
             }
 
+            if (isAvailable && !unitPrice.HasValue)
+                throw new ArgumentException("Available items must have a price.", nameof(unitPrice));
+
+            if (!isAvailable && unitPrice.HasValue)
+                throw new ArgumentException("Unavailable items cannot have a price.", nameof(unitPrice));
+
             Id = Guid.NewGuid();
 
             PrescriptionResponseId =
@@ -57,6 +64,7 @@ namespace pharmacy_warehouse_Domain.Models
             Quantity = quantity;
 
             UnitPrice = unitPrice;
+            IsAvailable = isAvailable;
         }
 
         public Guid Id
@@ -89,59 +97,31 @@ namespace pharmacy_warehouse_Domain.Models
             private set;
         }
 
-        public decimal UnitPrice
+        public decimal? UnitPrice
         {
             get;
             private set;
         }
 
-        public decimal TotalPrice =>
-            Quantity * UnitPrice;
+        public bool IsAvailable { get; private set; }
+
+        public decimal TotalPrice => IsAvailable && UnitPrice.HasValue ? Quantity * UnitPrice.Value : 0;
 
         internal static PrescriptionResponseItem Create(
             Guid prescriptionResponseId,
             string medicineName,
             int quantity,
-            decimal unitPrice)
+            decimal? unitPrice,
+            bool isAvailable)
         {
             return new PrescriptionResponseItem(
                 prescriptionResponseId,
                 medicineName,
                 quantity,
-                unitPrice);
+                unitPrice,
+                isAvailable);
         }
 
-        internal void Update(
-            string medicineName,
-            int quantity,
-            decimal unitPrice)
-        {
-            if (string.IsNullOrWhiteSpace(medicineName))
-            {
-                throw new ArgumentException(
-                    "Medicine name is required.",
-                    nameof(medicineName));
-            }
-
-            if (quantity <= 0)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(quantity));
-            }
-
-            if (unitPrice < 0)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(unitPrice));
-            }
-
-            MedicineName =
-                medicineName.Trim();
-
-            Quantity = quantity;
-
-            UnitPrice = unitPrice;
-        }
     }
 
 }

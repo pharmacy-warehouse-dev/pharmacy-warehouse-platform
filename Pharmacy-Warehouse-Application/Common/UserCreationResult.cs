@@ -1,36 +1,30 @@
-namespace Pharmacy_Warehouse_Application.Common;
+using Pharmacy_Warehouse_Application.Enums;
 
-public enum UserCreationFailure
-{
-    None,
-    DuplicateEmail,
-    DuplicatePhone,
-    Validation
-}
+namespace Pharmacy_Warehouse_Application.Common;
 
 public sealed class UserCreationResult
 {
     private UserCreationResult(
-        UserCreationFailure failure,
+        IdentityUserOperationFailure failure,
         Dictionary<string, string[]>? errors = null)
     {
         Failure = failure;
         Errors = errors ?? new Dictionary<string, string[]>();
     }
 
-    public bool Succeeded => Failure == UserCreationFailure.None;
+    public bool Succeeded => Failure == IdentityUserOperationFailure.None;
 
-    public UserCreationFailure Failure { get; }
+    public IdentityUserOperationFailure Failure { get; }
 
     public Dictionary<string, string[]> Errors { get; }
 
-    public static UserCreationResult Success() => new(UserCreationFailure.None);
+    public static UserCreationResult Success() => new(IdentityUserOperationFailure.None);
 
     public static UserCreationResult Failed(
-        UserCreationFailure failure,
+        IdentityUserOperationFailure failure,
         Dictionary<string, string[]>? errors = null)
     {
-        if (failure == UserCreationFailure.None)
+        if (failure == IdentityUserOperationFailure.None)
             throw new ArgumentException("A failure reason is required.", nameof(failure));
 
         return new UserCreationResult(failure, errors);

@@ -1,4 +1,4 @@
-﻿using pharmacy_warehouse_Domain.Enums.prescriptionenums;
+using pharmacy_warehouse_Domain.Enums.prescriptionenums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,7 +17,7 @@ namespace pharmacy_warehouse_Domain.Models
         private PrescriptionResponse(
             Guid prescriptionRequestId,
             Guid pharmacyId,
-            ResponseAvailability availabilityStatus,
+            OfferAvailability availabilityStatus,
             string? details)
         {
             if (prescriptionRequestId == Guid.Empty)
@@ -52,7 +52,7 @@ namespace pharmacy_warehouse_Domain.Models
 
             CreatedAt = DateTime.UtcNow;
 
-            Status = PrescriptionResponseStatus.Submitted;
+            Status = OfferStatus.Pending;
         }
 
         public Guid Id
@@ -85,7 +85,7 @@ namespace pharmacy_warehouse_Domain.Models
             private set;
         } = null!;
 
-        public ResponseAvailability AvailabilityStatus
+        public OfferAvailability AvailabilityStatus
         {
             get;
             private set;
@@ -106,7 +106,7 @@ namespace pharmacy_warehouse_Domain.Models
             private set;
         }
 
-        public PrescriptionResponseStatus Status
+        public OfferStatus Status
         {
             get;
             private set;
@@ -133,7 +133,7 @@ namespace pharmacy_warehouse_Domain.Models
         public static PrescriptionResponse Create(
             Guid prescriptionRequestId,
             Guid pharmacyId,
-            ResponseAvailability availabilityStatus,
+            OfferAvailability availabilityStatus,
             string? details = null)
         {
             return new PrescriptionResponse(
@@ -146,10 +146,10 @@ namespace pharmacy_warehouse_Domain.Models
         public void AddItem(
             string medicineName,
             int quantity,
-            decimal unitPrice)
+            decimal? unitPrice,
+            bool isAvailable)
         {
-            if (IsSelected ||
-                Status == PrescriptionResponseStatus.Withdrawn)
+            if (IsSelected || Status != OfferStatus.Pending)
             {
                 throw new InvalidOperationException(
                     "Selected responses cannot be modified.");
@@ -169,23 +169,42 @@ namespace pharmacy_warehouse_Domain.Models
                     Id,
                     medicineName,
                     quantity,
-                    unitPrice);
+                    unitPrice,
+                    isAvailable);
 
             Items.Add(item);
 
             UpdatedAt = DateTime.UtcNow;
         }
 
+        public void ReplaceOffer(
+            OfferAvailability availabilityStatus,
+            string? details,
+            IEnumerable<(string MedicineName, int Quantity, decimal? UnitPrice, bool IsAvailable)> items)
+        {
+            if (Status != OfferStatus.Pending || IsSelected)
+                throw new InvalidOperationException("Only pending offers can be edited.");
+
+            AvailabilityStatus = availabilityStatus;
+            Details = string.IsNullOrWhiteSpace(details) ? null : details.Trim();
+            Items.Clear();
+
+            foreach (var item in items)
+                AddItem(item.MedicineName, item.Quantity, item.UnitPrice, item.IsAvailable);
+
+            UpdatedAt = DateTime.UtcNow;
+        }
+
         public void Select()
         {
-            if (Status == PrescriptionResponseStatus.Withdrawn)
+            if (Status == OfferStatus.Cancelled)
             {
                 throw new InvalidOperationException(
                     "Cancelled responses cannot be selected.");
             }
 
             if (AvailabilityStatus ==
-                ResponseAvailability.Unavailable)
+                OfferAvailability.NotAvailable)
             {
                 throw new InvalidOperationException(
                     "Unavailable responses cannot be selected.");
@@ -198,6 +217,7 @@ namespace pharmacy_warehouse_Domain.Models
             }
 
             IsSelected = true;
+            Status = OfferStatus.Approved;
 
             UpdatedAt = DateTime.UtcNow;
         }
@@ -209,46 +229,29 @@ namespace pharmacy_warehouse_Domain.Models
                 return;
             }
 
+            if (Status == OfferStatus.Approved)
+                throw new InvalidOperationException("Approved offers cannot be unselected.");
+
             IsSelected = false;
-
-            UpdatedAt = DateTime.UtcNow;
-        }
-
-        public void UpdateDetails(
-            ResponseAvailability availabilityStatus,
-            string? details)
-        {
-            if (IsSelected ||
-                Status == PrescriptionResponseStatus.Withdrawn)
-            {
-                throw new InvalidOperationException(
-                    "Selected responses cannot be modified.");
-            }
-
-            AvailabilityStatus =
-                availabilityStatus;
-
-            Details = string.IsNullOrWhiteSpace(details)
-                ? null
-                : details.Trim();
+            Status = OfferStatus.Pending;
 
             UpdatedAt = DateTime.UtcNow;
         }
 
         public void Cancel()
         {
-            if (Status == PrescriptionResponseStatus.Withdrawn)
+            if (Status == OfferStatus.Cancelled)
             {
                 return;
             }
 
-            if (IsSelected)
+            if (IsSelected || Status == OfferStatus.Approved)
             {
                 throw new InvalidOperationException(
                     "Selected responses cannot be cancelled.");
             }
 
-            Status = PrescriptionResponseStatus.Withdrawn;
+            Status = OfferStatus.Cancelled;
             UpdatedAt = DateTime.UtcNow;
         }
     }
