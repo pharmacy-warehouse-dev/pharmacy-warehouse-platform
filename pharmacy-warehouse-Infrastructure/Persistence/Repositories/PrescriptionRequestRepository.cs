@@ -289,6 +289,11 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
                     response => response.Id == offerId && response.PharmacyId == pharmacyId,
                     cancellationToken);
 
+        public Task<PrescriptionRequest?> GetForImageAsync(Guid requestId, CancellationToken cancellationToken = default) =>
+            _context.PrescriptionRequests
+                .Include(request => request.Recipients)
+                .SingleOrDefaultAsync(request => request.Id == requestId, cancellationToken);
+
         public async Task<IReadOnlyList<Guid>> GetExpiredOpenRequestIdsAsync(DateTime cutoff, int batchSize, CancellationToken cancellationToken = default) =>
             await _context.PrescriptionRequests
                 .AsNoTracking()

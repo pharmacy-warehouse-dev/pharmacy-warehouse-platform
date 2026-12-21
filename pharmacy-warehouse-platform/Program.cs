@@ -112,6 +112,9 @@ namespace pharmacy_warehouse_platform
                 IPrescriptionRequestExpirationService,
                 PrescriptionRequestExpirationService>();
             builder.Services.AddScoped<
+                IPrescriptionRequestImageService,
+                PrescriptionRequestImageService>();
+            builder.Services.AddScoped<
                 IPrescriptionRequestRepository,
                 PrescriptionRequestRepository>();
             builder.Services.AddScoped<IImageStorageService, LocalImageStorageService>();

@@ -44,23 +44,6 @@ public sealed class PharmaciesController : ControllerBase
         return ToActionResult(await _prescriptionRequestService.GetDetailsAsync(id, cancellationToken));
     }
 
-    [HttpGet("requests/{id:guid}/image")]
-    [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> GetRequestImage(Guid id, CancellationToken cancellationToken)
-    {
-        var result = await _prescriptionRequestService.GetPrescriptionImageAsync(id, cancellationToken);
-        if (!result.Succeeded)
-            return StatusCode(result.StatusCode, ApiResponse.Failure(result.StatusCode, result.Message, result.Errors));
-
-        var file = result.Data!;
-        return File(file.Content, file.ContentType, file.FileName, enableRangeProcessing: true);
-    }
-
     [HttpPost("requests/{id:guid}/offers")]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(ApiResponse<OfferDto>), StatusCodes.Status201Created)]
