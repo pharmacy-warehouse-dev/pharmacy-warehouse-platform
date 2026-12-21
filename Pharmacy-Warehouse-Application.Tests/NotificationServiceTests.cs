@@ -121,7 +121,7 @@ public sealed class NotificationServiceTests
         Assert.True(result.Succeeded);
         Assert.Equal(DevicePlatform.IOS, token.Platform);
         Assert.True(token.IsActive);
-         Assert.Equal(DevicePlatform.IOS, result.Data!.Platform);
+        Assert.Equal(DevicePlatform.IOS, result.Data!.Platform);
         Assert.True(result.Data.IsActive);
         _repository.Verify(x => x.AddDeviceTokenAsync(It.IsAny<UserDeviceToken>(), It.IsAny<CancellationToken>()), Times.Never);
         _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
@@ -166,14 +166,36 @@ public sealed class NotificationServiceTests
         _repository.Verify(x => x.GetForUserAsync(_userId, query, It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Theory]
+    [InlineData("ReadAtFrom must be less than or equal to ReadAtTo.", "read")]
+    [InlineData("SentAtFrom must be less than or equal to SentAtTo.", "sent")]
+    [InlineData("CreatedAtFrom must be less than or equal to CreatedAtTo.", "created")]
+    public async Task GetNotificationsAsync_WhenDateRangeIsReversed_Returns400WithoutRepositoryCall(string expectedMessage, string range)
+    {
+        _currentUser.SetupGet(x => x.UserId).Returns(_userId);
+        var from = DateTimeOffset.UtcNow;
+        var to = from.AddMinutes(-1);
+        var query = range switch
+        {
+            "read" => new NotificationListQuery { ReadAtFrom = from, ReadAtTo = to },
+            "sent" => new NotificationListQuery { SentAtFrom = from, SentAtTo = to },
+            _ => new NotificationListQuery { CreatedAtFrom = from, CreatedAtTo = to }
+        };
+
+        var result = await _sut.GetNotificationsAsync(query);
+
+        AssertFailure(result, 400, expectedMessage);
+        _repository.VerifyNoOtherCalls();
+    }
+
     [Fact]
     public async Task MarkAsReadAsync_WhenUserIsUnauthenticated_Returns401()
     {
         _currentUser.SetupGet(x => x.UserId).Returns((Guid?)null);
 
-        var result = await _sut.MarkAsReadAsync(Guid.NewGuid(),CancellationToken.None);
+        var result = await _sut.MarkAsReadAsync(Guid.NewGuid(), CancellationToken.None);
 
-        Assert.False(result.Data);
+        AssertFailure(result, 401, "User is not authenticated.");
         _repository.VerifyNoOtherCalls();
     }
 
@@ -188,7 +210,8 @@ public sealed class NotificationServiceTests
 
         var result = await _sut.MarkAsReadAsync(notificationId);
 
-        Assert.False(result.Data); _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        AssertFailure(result, 404, "Notification not found.");
+        _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -209,6 +232,7 @@ public sealed class NotificationServiceTests
         Assert.True(result.Data == true);
         Assert.True(notification.IsRead);
         Assert.NotNull(notification.ReadAt);
+        Assert.Equal("Notification marked as read.", result.Message);
         _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -236,9 +260,9 @@ public sealed class NotificationServiceTests
     }
 
     private static void AssertFailure<T>(
-        ServiceResult<T> result,
-        int statusCode,
-        string message)
+      ServiceResult<T> result,
+      int statusCode,
+      string message)
     {
         Assert.False(result.Succeeded);
         Assert.Equal(statusCode, result.StatusCode);
