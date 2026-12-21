@@ -653,8 +653,9 @@ namespace Pharmacy_Warehouse_Application.Services
                         firstRow.RequestCreatedAt.AddMinutes(
                             PrescriptionRequest.ExpirationMinutes),
 
-                    PrescriptionImagePath =
-                        firstRow.PrescriptionImagePath,
+                    PrescriptionImageUrl = firstRow.PrescriptionImagePath is null
+                        ? null
+                        : $"/api/prescription-requests/{firstRow.RequestId}/image",
 
                     WrittenNote =
                         firstRow.WrittenNote,

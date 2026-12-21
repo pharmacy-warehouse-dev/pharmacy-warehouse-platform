@@ -15,7 +15,7 @@ namespace Pharmacy_Warehouse_Application.DTO.Patient.prescription
         public DateTime? ExpiredAt { get; init; }
         public DateTime ExpiresAt { get; init; }
 
-        public string? PrescriptionImagePath { get; init; }
+        public string? PrescriptionImageUrl { get; init; }
         public string? WrittenNote { get; init; }
 
         public int OffersCount { get; init; }
