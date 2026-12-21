@@ -18,8 +18,7 @@ namespace Pharmacy_Warehouse_Application.Services
     public sealed class AgentHeartbeatService
         : IAgentHeartbeatService
     {
-        private readonly IRepository<Warehouse>
-            _warehouseRepository;
+      
 
         private readonly IWarehouseConnectionRepo
             _connectionRepository;
@@ -34,14 +33,12 @@ namespace Pharmacy_Warehouse_Application.Services
             _unitOfWork;
 
         public AgentHeartbeatService(
-            IRepository<Warehouse> warehouseRepository,
-            IWarehouseConnectionRepo connectionRepository,
+             IWarehouseConnectionRepo connectionRepository,
             IAgentConnectionInitializationService initializationService,
             ICancellableRepository<ConnectionEvent> eventRepository,
             ICancellableUnitOfWork unitOfWork)
         {
-            _warehouseRepository = warehouseRepository;
-            _connectionRepository = connectionRepository;
+             _connectionRepository = connectionRepository;
             _initializationService = initializationService;
             _eventRepository = eventRepository;
             _unitOfWork = unitOfWork;
@@ -139,11 +136,11 @@ namespace Pharmacy_Warehouse_Application.Services
                  * نحتاج هنا فقط إلى التأكد أن Warehouse موجود
                  * ونشط قبل إنشاء أول Connection.
                  */
-                var warehouse =
-                    await _warehouseRepository
-                        .GetByIdAsync(warehouseId);
+                var warehouseresponse =
+                    await _connectionRepository
+                        .GetWarehouseById(warehouseId);
 
-                if (warehouse is null)
+                if (warehouseresponse is null)
                 {
                     return ServiceResult<AgentConnectionStatusDto>
                         .Failure(
@@ -151,8 +148,8 @@ namespace Pharmacy_Warehouse_Application.Services
                             404);
                 }
 
-                if (!warehouse.IsActiveUser ||
-                    !warehouse.IsActive)
+                if (!warehouseresponse.isuseractive ||
+                    !warehouseresponse.IsActive)
                 {
                     return ServiceResult<AgentConnectionStatusDto>
                         .Failure(

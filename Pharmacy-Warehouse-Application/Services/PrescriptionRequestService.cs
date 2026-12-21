@@ -5,6 +5,7 @@ using Pharmacy_Warehouse_Application.Interfaces.currentuser;
 using Pharmacy_Warehouse_Application.Interfaces.imagestorage;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.prescription;
+using pharmacy_warehouse_Domain.Enums.agentenum;
 using pharmacy_warehouse_Domain.Enums.prescriptionenums;
 using pharmacy_warehouse_Domain.Models;
 using System;
@@ -227,6 +228,7 @@ namespace Pharmacy_Warehouse_Application.Services
                     "Prescription requests retrieved successfully.",
                     StatusCodes.Status200OK);
             }
+
             public async Task<ServiceResult<PrescriptionRequestDetailsDto>>
                 GetDetailsAsync(
                     Guid requestId,
@@ -325,8 +327,8 @@ namespace Pharmacy_Warehouse_Application.Services
                     foreach (var response in pharmacies)
                     {
                         var notification =
-                            Notification.CreateWhatsApp(
-                                response.PharmacyId,
+                            Notification.CreateNotification(
+                                response.PharmacyId,NotificationType.InApp,
                                 $"Prescription request {request.Id} was cancelled by the patient.",
                                 now);
 
