@@ -298,6 +298,15 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
                 .Include(request => request.Responses)
                     .ThenInclude(response => response.Items)
                 .SingleOrDefaultAsync(cancellationToken);
+
+        public Task<PrescriptionRequest?> GetForOfferApprovalAsync(Guid requestId, Guid patientId, CancellationToken cancellationToken = default) =>
+            _context.PrescriptionRequests
+                .Where(request => request.Id == requestId && request.PatientId == patientId)
+                .Include(request => request.Responses)
+                    .ThenInclude(response => response.Pharmacy)
+                .Include(request => request.Responses)
+                    .ThenInclude(response => response.Items)
+                .SingleOrDefaultAsync(cancellationToken);
     }
 
 }

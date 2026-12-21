@@ -386,6 +386,80 @@ namespace Pharmacy_Warehouse_Application.Services
                 return ServiceResult<IReadOnlyList<OfferDto>>.Success(offers, "Prescription request offers retrieved successfully.");
             }
 
+            public async Task<ServiceResult<IReadOnlyList<ApprovedOfferSummaryDto>>> ApproveOffersAsync(Guid requestId, ApproveOffersDto dto, CancellationToken cancellationToken = default)
+            {
+                if (requestId == Guid.Empty)
+                    return ServiceResult<IReadOnlyList<ApprovedOfferSummaryDto>>.Failure("Request id is required.", StatusCodes.Status400BadRequest);
+
+                var patientResult = await GetCurrentPatientIdAsync(cancellationToken);
+                if (!patientResult.Succeeded)
+                    return ServiceResult<IReadOnlyList<ApprovedOfferSummaryDto>>.Failure(patientResult.Message, patientResult.StatusCode, patientResult.Errors);
+
+                ServiceResult<IReadOnlyList<ApprovedOfferSummaryDto>>? result = null;
+                try
+                {
+                    await _unitOfWork.ExecuteInTransactionAsync(async transactionCancellationToken =>
+                    {
+                        var request = await _repository.GetForOfferApprovalAsync(requestId, patientResult.Data!.Value, transactionCancellationToken);
+                        if (request is null)
+                        {
+                            result = ServiceResult<IReadOnlyList<ApprovedOfferSummaryDto>>.Failure("Prescription request was not found.", StatusCodes.Status404NotFound);
+                            return;
+                        }
+
+                        if (request.Status != PrescriptionRequestStatus.Open || request.IsExpired())
+                        {
+                            result = ServiceResult<IReadOnlyList<ApprovedOfferSummaryDto>>.Failure("Offers can only be approved while the request is open and unexpired.", StatusCodes.Status409Conflict);
+                            return;
+                        }
+
+                        var validationMessage = ValidateOfferApproval(request, dto);
+                        if (validationMessage is not null)
+                        {
+                            result = ServiceResult<IReadOnlyList<ApprovedOfferSummaryDto>>.Failure(validationMessage, StatusCodes.Status400BadRequest);
+                            return;
+                        }
+
+                        var selectedOfferIds = dto.OfferIds.ToHashSet();
+                        foreach (var offerId in dto.OfferIds)
+                            request.SelectResponse(offerId);
+
+                        foreach (var response in request.Responses.Where(response => !selectedOfferIds.Contains(response.Id) && response.Status == OfferStatus.Pending))
+                            response.Cancel();
+
+                        request.CompleteSelection();
+                        await _unitOfWork.SaveChangesAsync(transactionCancellationToken);
+
+                        var approvedOffers = request.Responses
+                            .Where(response => selectedOfferIds.Contains(response.Id))
+                            .Select(response => new ApprovedOfferSummaryDto
+                            {
+                                OfferId = response.Id,
+                                PharmacyName = response.Pharmacy.Name,
+                                Availability = response.AvailabilityStatus,
+                                TotalPrice = response.Price
+                            })
+                            .ToList();
+
+                        result = ServiceResult<IReadOnlyList<ApprovedOfferSummaryDto>>.Success(
+                            approvedOffers,
+                            "Prescription offers approved successfully.");
+                    }, cancellationToken);
+                }
+                catch (ConcurrencyConflictException)
+                {
+                    return ServiceResult<IReadOnlyList<ApprovedOfferSummaryDto>>.Failure("The prescription request changed while offers were being approved. Refresh and try again.", StatusCodes.Status409Conflict);
+                }
+                catch (InvalidOperationException exception)
+                {
+                    return ServiceResult<IReadOnlyList<ApprovedOfferSummaryDto>>.Failure(exception.Message, StatusCodes.Status409Conflict);
+                }
+
+                return result ?? ServiceResult<IReadOnlyList<ApprovedOfferSummaryDto>>.Failure(
+                    "Offers could not be approved.",
+                    StatusCodes.Status409Conflict);
+            }
+
             public async Task<ServiceResult<PrescriptionRequestCreatedDto>> CancelAsync(
                Guid requestId,
                CancellationToken cancellationToken = default)
@@ -520,6 +594,41 @@ namespace Pharmacy_Warehouse_Application.Services
             //private methods
             //------------------------------------------------------------------------
 
+            private static string? ValidateOfferApproval(PrescriptionRequest request, ApproveOffersDto dto)
+            {
+                if (dto?.OfferIds is null || dto.OfferIds.Count == 0)
+                    return "At least one offer must be selected.";
+
+                if (dto.OfferIds.Any(offerId => offerId == Guid.Empty))
+                    return "Offer ids cannot be empty.";
+
+                if (dto.OfferIds.Distinct().Count() != dto.OfferIds.Count)
+                    return "Offer ids must be unique.";
+
+                var requestedOfferIds = dto.OfferIds.ToHashSet();
+                var selectedOffers = request.Responses
+                    .Where(response => requestedOfferIds.Contains(response.Id))
+                    .ToList();
+
+                if (selectedOffers.Count != dto.OfferIds.Count)
+                    return "All selected offers must belong to this prescription request.";
+
+                if (selectedOffers.Any(response => response.Status != OfferStatus.Pending))
+                    return "All selected offers must still be pending.";
+
+                if (selectedOffers.Any(response => response.AvailabilityStatus == OfferAvailability.NotAvailable))
+                    return "NotAvailable offers cannot be approved.";
+
+                var fullOffersCount = selectedOffers.Count(response => response.AvailabilityStatus == OfferAvailability.Full);
+                if (fullOffersCount > 0)
+                    return fullOffersCount == 1 && selectedOffers.Count == 1
+                        ? null
+                        : "Select one Full offer or one or more Partial offers.";
+
+                return selectedOffers.All(response => response.AvailabilityStatus == OfferAvailability.Partial)
+                    ? null
+                    : "Select one Full offer or one or more Partial offers.";
+            }
 
             private static PrescriptionRequestDetailsDto
         MapDetails(

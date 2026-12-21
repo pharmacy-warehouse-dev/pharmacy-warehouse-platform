@@ -24,6 +24,7 @@ namespace Pharmacy_Warehouse_Application.Interfaces.prescription
             Guid requestId,
             CancellationToken cancellationToken = default);
         Task<ServiceResult<IReadOnlyList<OfferDto>>> GetOffersAsync(Guid requestId, CancellationToken cancellationToken = default);
+        Task<ServiceResult<IReadOnlyList<ApprovedOfferSummaryDto>>> ApproveOffersAsync(Guid requestId, ApproveOffersDto dto, CancellationToken cancellationToken = default);
         Task<ServiceResult<PrescriptionRequestCreatedDto>> CancelAsync(
        Guid requestId,
        CancellationToken cancellationToken = default);

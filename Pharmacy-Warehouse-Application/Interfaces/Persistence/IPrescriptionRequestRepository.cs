@@ -49,6 +49,8 @@ namespace Pharmacy_Warehouse_Application.Interfaces.Persistence
         Task<PrescriptionRequest?> GetForPatientEditAsync(Guid requestId, Guid patientId, CancellationToken cancellationToken = default);
         Task<PrescriptionRequest?> GetOffersForPatientAsync(Guid requestId, Guid patientId, CancellationToken cancellationToken = default);
 
+        Task<PrescriptionRequest?> GetForOfferApprovalAsync(Guid requestId, Guid patientId, CancellationToken cancellationToken = default);
+
         Task<IReadOnlyList<Pharmacy>> GetOperationalPharmaciesInGovernorateAsync(
             string governorate,
             CancellationToken cancellationToken = default);

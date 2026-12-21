@@ -189,7 +189,8 @@ namespace pharmacy_warehouse_platform
                 await DatabaseSeeder.SeedAsync(
                     scope.ServiceProvider,
                     app.Environment.IsDevelopment(),
-                    builder.Configuration["SeedData:PharmacyPassword"]);
+                    builder.Configuration["SeedData:PharmacyPassword"],
+                    builder.Configuration["SeedData:PatientPassword"]);
             }
 
             // Configure the HTTP request pipeline.

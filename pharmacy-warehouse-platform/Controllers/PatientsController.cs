@@ -125,6 +125,21 @@ namespace pharmacy_warehouse_platform.Controllers
             return ToActionResult(result);
         }
 
+        [HttpPost("requests/{id:guid}/approve")]
+        [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<ApprovedOfferSummaryDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> ApprovePrescriptionOffers(Guid id, [FromBody] ApproveOffersDto dto, CancellationToken cancellationToken)
+        {
+            if (!ModelState.IsValid)
+                return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+            var result = await _prescriptionRequestService.ApproveOffersAsync(id, dto, cancellationToken);
+            return ToActionResult(result);
+        }
+
         [HttpPost("requests/{id:guid}/cancel")]
         [ProducesResponseType(typeof(ApiResponse<PrescriptionRequestCreatedDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
