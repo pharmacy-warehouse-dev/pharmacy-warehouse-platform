@@ -118,7 +118,35 @@ namespace Pharmacy_Warehouse_Application.Services
                         "User is not authenticated.",
                         StatusCodes.Status401Unauthorized);
             }
+            if (query.ReadAtFrom.HasValue &&
+    query.ReadAtTo.HasValue &&
+    query.ReadAtFrom > query.ReadAtTo)
+            {
+                return ServiceResult<
+                    PagedResponse<NotificationResponseDto>>.Failure(
+                        "ReadAtFrom must be less than or equal to ReadAtTo.",
+                        StatusCodes.Status400BadRequest);
+            }
 
+            if (query.SentAtFrom.HasValue &&
+                query.SentAtTo.HasValue &&
+                query.SentAtFrom > query.SentAtTo)
+            {
+                return ServiceResult<
+                    PagedResponse<NotificationResponseDto>>.Failure(
+                        "SentAtFrom must be less than or equal to SentAtTo.",
+                        StatusCodes.Status400BadRequest);
+            }
+
+            if (query.CreatedAtFrom.HasValue &&
+                query.CreatedAtTo.HasValue &&
+                query.CreatedAtFrom > query.CreatedAtTo)
+            {
+                return ServiceResult<
+                    PagedResponse<NotificationResponseDto>>.Failure(
+                        "CreatedAtFrom must be less than or equal to CreatedAtTo.",
+                        StatusCodes.Status400BadRequest);
+            }
             var result =
                 await _repository.GetForUserAsync(
                     _currentUser.UserId.Value,

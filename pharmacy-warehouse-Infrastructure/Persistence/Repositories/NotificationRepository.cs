@@ -49,9 +49,9 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
                 CancellationToken cancellationToken = default)
         {
             IQueryable<Notification> notificationsQuery =
-                _context.Notifications
-                    .AsNoTracking()
-                    .Where(x => x.UserId == userId);
+          _context.Notifications
+              .AsNoTracking()
+              .Where(x => x.UserId == userId);
 
             if (query.IsRead.HasValue)
             {
@@ -60,6 +60,42 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
                         x => x.ReadAt != null)
                     : notificationsQuery.Where(
                         x => x.ReadAt == null);
+            }
+
+            if (query.ReadAtFrom.HasValue)
+            {
+                notificationsQuery = notificationsQuery.Where(
+                    x => x.ReadAt >= query.ReadAtFrom.Value);
+            }
+
+            if (query.ReadAtTo.HasValue)
+            {
+                notificationsQuery = notificationsQuery.Where(
+                    x => x.ReadAt <= query.ReadAtTo.Value);
+            }
+
+            if (query.SentAtFrom.HasValue)
+            {
+                notificationsQuery = notificationsQuery.Where(
+                    x => x.SentAt >= query.SentAtFrom.Value);
+            }
+
+            if (query.SentAtTo.HasValue)
+            {
+                notificationsQuery = notificationsQuery.Where(
+                    x => x.SentAt <= query.SentAtTo.Value);
+            }
+
+            if (query.CreatedAtFrom.HasValue)
+            {
+                notificationsQuery = notificationsQuery.Where(
+                    x => x.CreatedAt >= query.CreatedAtFrom.Value);
+            }
+
+            if (query.CreatedAtTo.HasValue)
+            {
+                notificationsQuery = notificationsQuery.Where(
+                    x => x.CreatedAt <= query.CreatedAtTo.Value);
             }
 
             var totalCount =
@@ -77,8 +113,9 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
                         Type = x.Type,
                         Message = x.Message,
                         CreatedAt = x.CreatedAt,
-                        IsRead = x.ReadAt != null,
-                        ReadAt = x.ReadAt
+                        SentAt = x.SentAt,
+                        ReadAt = x.ReadAt,
+                        IsRead = x.ReadAt != null
                     })
                     .ToListAsync(cancellationToken);
 

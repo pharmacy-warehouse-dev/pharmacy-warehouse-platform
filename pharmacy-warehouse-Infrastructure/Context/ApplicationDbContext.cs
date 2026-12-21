@@ -331,17 +331,11 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.LastError).HasMaxLength(2000).IsRequired(false);
         entity.Property(x => x.ProcessingUntil).IsRequired(false);
 
-        entity.HasIndex(x => new
-        {
-            x.Type,
-            x.SentAt,
-            x.NextAttemptAt
-        });
-
+       
         entity.HasIndex(x => new
         {
             x.UserId,
-            x.SentAt
+            x.CreatedAt,
         });
 
         entity.HasOne(x => x.User)

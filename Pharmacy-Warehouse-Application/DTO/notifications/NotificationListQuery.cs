@@ -11,5 +11,17 @@ namespace Pharmacy_Warehouse_Application.DTO.notifications
     public sealed class NotificationListQuery : pagination
     {
         public bool? IsRead { get; init; }
+
+        public DateTimeOffset? ReadAtFrom { get; init; }
+
+        public DateTimeOffset? ReadAtTo { get; init; }
+
+        public DateTimeOffset? SentAtFrom { get; init; }
+
+        public DateTimeOffset? SentAtTo { get; init; }
+
+        public DateTimeOffset? CreatedAtFrom { get; init; }
+
+        public DateTimeOffset? CreatedAtTo { get; init; }
     }
 }
