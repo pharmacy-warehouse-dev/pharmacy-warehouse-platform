@@ -109,6 +109,9 @@ namespace pharmacy_warehouse_platform
                 IPharmacyPrescriptionRequestService,
                 PharmacyPrescriptionRequestService>();
             builder.Services.AddScoped<
+                IPrescriptionRequestExpirationService,
+                PrescriptionRequestExpirationService>();
+            builder.Services.AddScoped<
                 IPrescriptionRequestRepository,
                 PrescriptionRequestRepository>();
             builder.Services.AddScoped<IImageStorageService, LocalImageStorageService>();
@@ -125,6 +128,7 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddScoped<IWarehouseConnectionRepo, WarehouseConnectionRepo>();
             builder.Services.AddHostedService<AgentHeartbeatMonitorWorker>();
             builder.Services.AddHostedService<WhatsAppNotificationWorker>();
+            builder.Services.AddHostedService<PrescriptionRequestExpirationWorker>();
 
 
 

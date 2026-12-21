@@ -42,6 +42,9 @@ public sealed class ApplicationDbContext
     public DbSet<PrescriptionRequestRecipient> PrescriptionRequestRecipients =>
         Set<PrescriptionRequestRecipient>();
 
+    public DbSet<PrescriptionImageCleanupJob> PrescriptionImageCleanupJobs =>
+        Set<PrescriptionImageCleanupJob>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -57,6 +60,7 @@ public sealed class ApplicationDbContext
         ConfigureConnectionEvent(modelBuilder);
         ConfigureNotification(modelBuilder);
         ConfigurePrescriptionRequests(modelBuilder);
+        ConfigurePrescriptionImageCleanupJobs(modelBuilder);
     }
 
     private static void ConfigureUser(ModelBuilder modelBuilder)
@@ -391,6 +395,7 @@ public sealed class ApplicationDbContext
             x.Status,
             x.CreatedAt
         });
+        request.HasIndex(x => new { x.Status, x.CreatedAt });
 
         request.HasOne(x => x.Patient)
             .WithMany()
@@ -458,6 +463,24 @@ public sealed class ApplicationDbContext
             .WithMany(x => x.Items)
             .HasForeignKey(x => x.PrescriptionResponseId)
             .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    private static void ConfigurePrescriptionImageCleanupJobs(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<PrescriptionImageCleanupJob>();
+
+        entity.ToTable("PrescriptionImageCleanupJobs");
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.StorageKey).HasMaxLength(2048).IsRequired();
+        entity.Property(x => x.CreatedAt).IsRequired();
+        entity.Property(x => x.CompletedAt).IsRequired(false);
+        entity.Property(x => x.AttemptCount).HasDefaultValue(0).IsRequired();
+        entity.Property(x => x.NextAttemptAt).IsRequired();
+        entity.Property(x => x.LastAttemptAt).IsRequired(false);
+        entity.Property(x => x.ProcessingUntil).IsRequired(false);
+        entity.Property(x => x.LastError).HasMaxLength(2000).IsRequired(false);
+        entity.HasIndex(x => new { x.CompletedAt, x.NextAttemptAt });
+        entity.Property<uint>("xmin").IsRowVersion();
     }
 
 }

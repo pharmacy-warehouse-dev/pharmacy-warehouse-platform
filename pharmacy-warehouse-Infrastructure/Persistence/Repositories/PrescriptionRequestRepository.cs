@@ -289,6 +289,38 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
                     response => response.Id == offerId && response.PharmacyId == pharmacyId,
                     cancellationToken);
 
+        public async Task<IReadOnlyList<Guid>> GetExpiredOpenRequestIdsAsync(DateTime cutoff, int batchSize, CancellationToken cancellationToken = default) =>
+            await _context.PrescriptionRequests
+                .AsNoTracking()
+                .Where(request => request.Status == PrescriptionRequestStatus.Open && request.CreatedAt <= cutoff)
+                .OrderBy(request => request.CreatedAt)
+                .Select(request => request.Id)
+                .Take(batchSize)
+                .ToListAsync(cancellationToken);
+
+        public Task<PrescriptionRequest?> GetForExpirationAsync(Guid requestId, CancellationToken cancellationToken = default) =>
+            _context.PrescriptionRequests
+                .Include(request => request.Responses)
+                .SingleOrDefaultAsync(request => request.Id == requestId, cancellationToken);
+
+        public void AddImageCleanupJob(PrescriptionImageCleanupJob job) =>
+            _context.PrescriptionImageCleanupJobs.Add(job);
+
+        public void Remove(PrescriptionRequest request) =>
+            _context.PrescriptionRequests.Remove(request);
+
+        public async Task<IReadOnlyList<Guid>> GetPendingImageCleanupJobIdsAsync(DateTimeOffset now, int batchSize, CancellationToken cancellationToken = default) =>
+            await _context.PrescriptionImageCleanupJobs
+                .AsNoTracking()
+                .Where(job => job.CompletedAt == null && job.NextAttemptAt <= now && (job.ProcessingUntil == null || job.ProcessingUntil <= now))
+                .OrderBy(job => job.CreatedAt)
+                .Select(job => job.Id)
+                .Take(batchSize)
+                .ToListAsync(cancellationToken);
+
+        public Task<PrescriptionImageCleanupJob?> GetImageCleanupJobAsync(Guid jobId, CancellationToken cancellationToken = default) =>
+            _context.PrescriptionImageCleanupJobs.SingleOrDefaultAsync(job => job.Id == jobId, cancellationToken);
+
         public Task<PrescriptionRequest?> GetOffersForPatientAsync(Guid requestId, Guid patientId, CancellationToken cancellationToken = default) =>
             _context.PrescriptionRequests
                 .AsNoTracking()
