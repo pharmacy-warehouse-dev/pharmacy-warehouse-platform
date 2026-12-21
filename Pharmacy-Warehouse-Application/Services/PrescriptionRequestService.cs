@@ -2,6 +2,7 @@
 using Pharmacy_Warehouse_Application.Common;
 using Microsoft.Extensions.Logging;
 using Pharmacy_Warehouse_Application.DTO.Patient.prescription;
+using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using Pharmacy_Warehouse_Application.Interfaces.currentuser;
 using Pharmacy_Warehouse_Application.Interfaces.imagestorage;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
@@ -363,6 +364,28 @@ namespace Pharmacy_Warehouse_Application.Services
                     "Prescription request details retrieved successfully.",
                     StatusCodes.Status200OK);
             }
+
+            public async Task<ServiceResult<IReadOnlyList<OfferDto>>> GetOffersAsync(Guid requestId, CancellationToken cancellationToken = default)
+            {
+                if (requestId == Guid.Empty)
+                    return ServiceResult<IReadOnlyList<OfferDto>>.Failure("Request id is required.", StatusCodes.Status400BadRequest);
+
+                var patientResult = await GetCurrentPatientIdAsync(cancellationToken);
+                if (!patientResult.Succeeded)
+                    return ServiceResult<IReadOnlyList<OfferDto>>.Failure(patientResult.Message, patientResult.StatusCode, patientResult.Errors);
+
+                var request = await _repository.GetOffersForPatientAsync(requestId, patientResult.Data!.Value, cancellationToken);
+                if (request is null)
+                    return ServiceResult<IReadOnlyList<OfferDto>>.Failure("Prescription request was not found.", StatusCodes.Status404NotFound);
+
+                var offers = request.Responses
+                    .OrderByDescending(response => response.CreatedAt)
+                    .Select(MapOffer)
+                    .ToList();
+
+                return ServiceResult<IReadOnlyList<OfferDto>>.Success(offers, "Prescription request offers retrieved successfully.");
+            }
+
             public async Task<ServiceResult<PrescriptionRequestCreatedDto>> CancelAsync(
                Guid requestId,
                CancellationToken cancellationToken = default)
@@ -537,6 +560,26 @@ namespace Pharmacy_Warehouse_Application.Services
                         offers
                 };
             }
+
+            private static OfferDto MapOffer(PrescriptionResponse response) =>
+                new()
+                {
+                    Id = response.Id,
+                    PharmacyId = response.PharmacyId,
+                    PharmacyName = response.Pharmacy.Name,
+                    Availability = response.AvailabilityStatus,
+                    Items = response.Items.Select(item => new OfferItemDto
+                    {
+                        Name = item.MedicineName,
+                        Quantity = item.Quantity,
+                        Price = item.UnitPrice,
+                        IsAvailable = item.IsAvailable
+                    }).ToList(),
+                    TotalPrice = response.AvailabilityStatus == OfferAvailability.NotAvailable ? null : response.Price,
+                    Status = response.Status,
+                    CreatedAt = response.CreatedAt
+                };
+
             private static IReadOnlyList<PrescriptionOfferSummaryDto>
         MapOffers(
             IReadOnlyList<PrescriptionRequestDetailsRowDto> rows)

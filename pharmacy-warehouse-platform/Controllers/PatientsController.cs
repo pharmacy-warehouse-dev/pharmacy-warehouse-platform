@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Pharmacy_Warehouse_Application.Common;
 using Pharmacy_Warehouse_Application.DTO.Patient;
 using Pharmacy_Warehouse_Application.DTO.Patient.prescription;
+using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using Pharmacy_Warehouse_Application.DTO.shared;
 using Pharmacy_Warehouse_Application.Interfaces.Authentication;
 using Pharmacy_Warehouse_Application.Interfaces.prescription;
@@ -110,6 +111,17 @@ namespace pharmacy_warehouse_platform.Controllers
         public async Task<IActionResult> GetPrescriptionRequestDetails(Guid id, CancellationToken cancellationToken)
         {
             var result = await _prescriptionRequestService.GetDetailsAsync(id, cancellationToken);
+            return ToActionResult(result);
+        }
+
+        [HttpGet("requests/{id:guid}/offers")]
+        [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<OfferDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetPrescriptionRequestOffers(Guid id, CancellationToken cancellationToken)
+        {
+            var result = await _prescriptionRequestService.GetOffersAsync(id, cancellationToken);
             return ToActionResult(result);
         }
 

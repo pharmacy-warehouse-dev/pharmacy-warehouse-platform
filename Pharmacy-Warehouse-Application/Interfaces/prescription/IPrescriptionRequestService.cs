@@ -1,5 +1,6 @@
 ﻿using Pharmacy_Warehouse_Application.Common;
 using Pharmacy_Warehouse_Application.DTO.Patient.prescription;
+using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -22,6 +23,7 @@ namespace Pharmacy_Warehouse_Application.Interfaces.prescription
         Task<ServiceResult<PrescriptionRequestDetailsDto>> GetDetailsAsync(
             Guid requestId,
             CancellationToken cancellationToken = default);
+        Task<ServiceResult<IReadOnlyList<OfferDto>>> GetOffersAsync(Guid requestId, CancellationToken cancellationToken = default);
         Task<ServiceResult<PrescriptionRequestCreatedDto>> CancelAsync(
        Guid requestId,
        CancellationToken cancellationToken = default);
