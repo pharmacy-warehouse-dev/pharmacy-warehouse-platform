@@ -384,6 +384,7 @@ public sealed class ApplicationDbContext
         request.Property(x => x.ExpiredAt).IsRequired(false);
         request.Property(x => x.CompletedAt).IsRequired(false);
         request.Property(x => x.CancelledAt).IsRequired(false);
+        request.Property<uint>("xmin").IsRowVersion();
         request.HasIndex(x => new
         {
             x.PatientId,

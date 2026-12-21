@@ -141,6 +141,7 @@ namespace pharmacy_warehouse_Domain.Models
                 throw new InvalidOperationException("This pharmacy has already submitted an offer.");
 
             Responses.Add(response);
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public void UpdateResponse(
@@ -158,6 +159,7 @@ namespace pharmacy_warehouse_Domain.Models
                 throw new InvalidOperationException("The offer does not belong to this request.");
 
             response.ReplaceOffer(availabilityStatus, details, items);
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public void UpdateContent(string? prescriptionImagePath, string? writtenNote, DateTime? updatedAt = null)
