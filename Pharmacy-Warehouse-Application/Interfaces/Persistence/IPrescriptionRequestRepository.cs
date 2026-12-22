@@ -62,6 +62,7 @@ namespace Pharmacy_Warehouse_Application.Interfaces.Persistence
         Task<PrescriptionRequestRecipient?> GetRecipientRequestForOfferAsync(Guid requestId, Guid pharmacyId, CancellationToken cancellationToken = default);
 
         Task<PrescriptionResponse?> GetOfferForPharmacyAsync(Guid offerId, Guid pharmacyId, CancellationToken cancellationToken = default);
+        Task CancelPendingOffersForPharmacyAsync(Guid pharmacyId, CancellationToken cancellationToken = default);
         Task<PrescriptionRequest?> GetForImageAsync(Guid requestId, CancellationToken cancellationToken = default);
 
         Task<IReadOnlyList<Guid>> GetExpiredOpenRequestIdsAsync(DateTime cutoff, int batchSize, CancellationToken cancellationToken = default);

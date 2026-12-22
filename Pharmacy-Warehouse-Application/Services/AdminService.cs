@@ -22,9 +22,10 @@ public sealed class AdminService : IAdminService
     private readonly IMapper _mapper;
     private readonly ICurrentUserService _currentUser;
     private readonly INotificationRepository _notifications;
+    private readonly IPrescriptionRequestRepository _prescriptionRequests;
     private readonly ICancellableUnitOfWork _unitOfWork;
 
-    public AdminService(ICancellableRepository<Pharmacy> pharmacies, ICancellableRepository<Warehouse> warehouses, ICancellableRepository<Admin> admins, IMapper mapper, ICurrentUserService currentUser, INotificationRepository notifications, ICancellableUnitOfWork unitOfWork)
+    public AdminService(ICancellableRepository<Pharmacy> pharmacies, ICancellableRepository<Warehouse> warehouses, ICancellableRepository<Admin> admins, IMapper mapper, ICurrentUserService currentUser, INotificationRepository notifications, IPrescriptionRequestRepository prescriptionRequests, ICancellableUnitOfWork unitOfWork)
     {
         _pharmacies = pharmacies;
         _warehouses = warehouses;
@@ -32,6 +33,7 @@ public sealed class AdminService : IAdminService
         _mapper = mapper;
         _currentUser = currentUser;
         _notifications = notifications;
+        _prescriptionRequests = prescriptionRequests;
         _unitOfWork = unitOfWork;
     }
 
@@ -139,6 +141,65 @@ public sealed class AdminService : IAdminService
         return await ReviewPharmacyAsync(id, reason, cancellationToken);
     }
 
+    public async Task<ServiceResult<AdminPharmacyStatusDto>> DeactivatePharmacyAsync(Guid id, DeactivateAccountDto request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var reason = request.Reason?.Trim();
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 1000)
+        {
+            var errors = new Dictionary<string, string[]> { ["reason"] = ["Reason is required and must not exceed 1000 characters."] };
+            return ServiceResult<AdminPharmacyStatusDto>.Failure("Validation failed.", StatusCodes.Status400BadRequest, errors);
+        }
+
+        return await SetPharmacyActiveStatusAsync(id, reason, true, cancellationToken);
+    }
+
+    public Task<ServiceResult<AdminPharmacyStatusDto>> ReactivatePharmacyAsync(Guid id, CancellationToken cancellationToken = default) => SetPharmacyActiveStatusAsync(id, null, false, cancellationToken);
+
+    private async Task<ServiceResult<AdminPharmacyStatusDto>> SetPharmacyActiveStatusAsync(Guid id, string? deactivationReason, bool deactivate, CancellationToken cancellationToken)
+    {
+        if (_currentUser.UserId is not Guid adminId || adminId == Guid.Empty)
+            return ServiceResult<AdminPharmacyStatusDto>.Failure("Authentication is required.", StatusCodes.Status401Unauthorized);
+
+        var pharmacy = await _pharmacies.GetByIdAsync(id, cancellationToken);
+        if (pharmacy is null)
+            return ServiceResult<AdminPharmacyStatusDto>.Failure("Pharmacy was not found.", StatusCodes.Status404NotFound);
+
+        if (pharmacy.ApprovalStatus != ApprovalState.Approved)
+            return ServiceResult<AdminPharmacyStatusDto>.Failure("Only approved pharmacies can be deactivated or reactivated.", StatusCodes.Status409Conflict);
+
+        try
+        {
+            string notificationMessage;
+            if (deactivate)
+            {
+                pharmacy.Deactivate(deactivationReason!);
+                await _prescriptionRequests.CancelPendingOffersForPharmacyAsync(pharmacy.Id, cancellationToken);
+                notificationMessage = $"Your pharmacy account '{pharmacy.Name}' has been deactivated. Reason: {deactivationReason}";
+            }
+            else
+            {
+                pharmacy.Reactivate();
+                notificationMessage = $"Your pharmacy account '{pharmacy.Name}' has been reactivated. You can now use pharmacy services.";
+            }
+
+            await _notifications.AddNotificationAsync(Notification.CreateWhatsApp(pharmacy.Id, notificationMessage, DateTimeOffset.UtcNow), cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return ServiceResult<AdminPharmacyStatusDto>.Failure(exception.Message, StatusCodes.Status409Conflict);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return ServiceResult<AdminPharmacyStatusDto>.Failure("The pharmacy status was changed by another admin. Refresh the details and try again.", StatusCodes.Status409Conflict);
+        }
+
+        var message = deactivate ? "Pharmacy deactivated successfully." : "Pharmacy reactivated successfully.";
+        return ServiceResult<AdminPharmacyStatusDto>.Success(MapPharmacyStatus(pharmacy), message);
+    }
+
     private async Task<ServiceResult<AdminPharmacyDetailDto>> ReviewPharmacyAsync(Guid id, string? rejectionReason, CancellationToken cancellationToken)
     {
         if (_currentUser.UserId is not Guid adminId || adminId == Guid.Empty)
@@ -209,8 +270,16 @@ public sealed class AdminService : IAdminService
             IsOwner = pharmacy.IsOwner,
             ParentPharmacyId = pharmacy.ParentPharmacyId,
             ReviewedByAdminId = pharmacy.ReviewedByAdminId,
-            ReviewedAt = pharmacy.ReviewedAt
+            ReviewedAt = pharmacy.ReviewedAt,
+            DeactivationReason = pharmacy.DeactivationReason
         }
+    };
+
+    private static AdminPharmacyStatusDto MapPharmacyStatus(Pharmacy pharmacy) => new()
+    {
+        Id = pharmacy.Id,
+        IsActive = pharmacy.IsActive,
+        DeactivationReason = pharmacy.DeactivationReason
     };
 
     private static Dictionary<string, string[]> ValidateAccountListQuery(AccountListQuery query)

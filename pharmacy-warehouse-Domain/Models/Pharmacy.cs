@@ -81,6 +81,8 @@ namespace pharmacy_warehouse_Domain.Models
 
         public string? RejectionReason { get; private set; }
 
+        public string? DeactivationReason { get; private set; }
+
         public bool IsActive { get; private set; }
 
         public bool IsOwner { get; private set; }
@@ -171,27 +173,51 @@ namespace pharmacy_warehouse_Domain.Models
                 throw new InvalidOperationException(
                     "Only approved pharmacies can be activated.");
 
-            if (IsActive)
+            if (IsActive && IsActiveUser)
                 throw new InvalidOperationException(
                     "Pharmacy is already active.");
 
+            if (!IsActiveUser)
+                base.Activate();
+
             IsActive = true;
+            ConcurrencyStamp = Guid.NewGuid().ToString();
             UpdatedAt = DateTime.UtcNow;
         }
 
-        public void Deactivate()
+        public void Deactivate(string reason)
         {
-            if (!IsActive)
+            if (ApprovalStatus != ApprovalState.Approved)
+                throw new InvalidOperationException(
+                    "Only approved pharmacies can be deactivated.");
+
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ArgumentException(
+                    "Deactivation reason is required.",
+                    nameof(reason));
+
+            if (reason.Trim().Length > 1000)
+                throw new ArgumentException(
+                    "Deactivation reason cannot exceed 1000 characters.",
+                    nameof(reason));
+
+            if (!IsActive && !IsActiveUser)
                 throw new InvalidOperationException(
                     "Pharmacy is already inactive.");
 
+            if (IsActiveUser)
+                base.Deactivate();
+
             IsActive = false;
+            DeactivationReason = reason.Trim();
+            ConcurrencyStamp = Guid.NewGuid().ToString();
             UpdatedAt = DateTime.UtcNow;
         }
 
         public bool CanOperate()
         {
-            return IsActive &&
+            return IsActiveUser &&
+                   IsActive &&
                    ApprovalStatus == ApprovalState.Approved;
         }
 

@@ -217,7 +217,9 @@ public sealed class AuthService : IAuthService
                     IsOwner = pharmacy.IsOwner,
                     ParentPharmacyId = pharmacy.ParentPharmacyId,
                     ReviewedByAdminId = pharmacy.ReviewedByAdminId,
-                    RejectionReason = pharmacy.RejectionReason
+                    ReviewedAt = pharmacy.ReviewedAt,
+                    RejectionReason = pharmacy.RejectionReason,
+                    DeactivationReason = pharmacy.DeactivationReason
                 };
                 break;
 

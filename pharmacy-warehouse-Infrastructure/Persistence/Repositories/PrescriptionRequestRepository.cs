@@ -257,10 +257,22 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
                 .AsNoTracking()
                 .Where(pharmacy =>
                     pharmacy.IsActive &&
+                    pharmacy.IsActiveUser &&
                     pharmacy.ApprovalStatus == ApprovalState.Approved &&
                     pharmacy.Governorate.Trim().ToLower() == normalizedGovernorate)
                 .ToListAsync(cancellationToken);
         }
+
+        public async Task CancelPendingOffersForPharmacyAsync(Guid pharmacyId, CancellationToken cancellationToken = default)
+        {
+            var pendingOffers = await _context.PrescriptionResponses
+                .Where(response => response.PharmacyId == pharmacyId && response.Status == OfferStatus.Pending)
+                .ToListAsync(cancellationToken);
+
+            foreach (var offer in pendingOffers)
+                offer.Cancel();
+        }
+
         public async Task<PharmacyRequestPageDto> GetIncomingRequestsAsync(Guid pharmacyId, int pageNumber, int pageSize, DateTime now, CancellationToken cancellationToken = default)
         {
             var query = _context.PrescriptionRequestRecipients

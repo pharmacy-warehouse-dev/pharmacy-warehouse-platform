@@ -184,6 +184,7 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.LocationPin).HasColumnType("geometry(Point,4326)").IsRequired(false);
         entity.Property(x => x.LicensePhoto).HasMaxLength(2048).IsRequired(false);
         entity.Property(x => x.RejectionReason).HasMaxLength(1000).IsRequired(false);
+        entity.Property(x => x.DeactivationReason).HasMaxLength(1000).IsRequired(false);
         entity.Property(x => x.IsActive).IsRequired().HasDefaultValue(false);
         entity.Property(x => x.IsOwner).IsRequired().HasDefaultValue(true);
 

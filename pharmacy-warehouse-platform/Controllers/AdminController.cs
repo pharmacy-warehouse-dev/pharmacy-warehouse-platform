@@ -87,6 +87,37 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [HttpPost("pharmacies/{id:guid}/deactivate")]
+    [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<AdminPharmacyStatusDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeactivatePharmacy(Guid id, [FromBody] DeactivateAccountDto request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        var result = await _adminService.DeactivatePharmacyAsync(id, request, cancellationToken);
+        return ToActionResult(result);
+    }
+
+    [HttpPost("pharmacies/{id:guid}/reactivate")]
+    [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
+    [ProducesResponseType(typeof(ApiResponse<AdminPharmacyStatusDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ReactivatePharmacy(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _adminService.ReactivatePharmacyAsync(id, cancellationToken);
+        return ToActionResult(result);
+    }
+
     private IActionResult ToActionResult<T>(ServiceResult<T> result)
     {
         if (!result.Succeeded)

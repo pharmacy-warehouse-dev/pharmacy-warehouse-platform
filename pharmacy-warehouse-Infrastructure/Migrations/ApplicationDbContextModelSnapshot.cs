@@ -850,6 +850,10 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                 {
                     b.HasBaseType("pharmacy_warehouse_Domain.Models.User");
 
+                    b.Property<string>("DeactivationReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
                     b.Property<string>("DistrictOrMarkaz")
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
