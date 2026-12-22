@@ -267,6 +267,6 @@ public sealed class NotificationServiceTests
         Assert.False(result.Succeeded);
         Assert.Equal(statusCode, result.StatusCode);
         Assert.Equal(message, result.Message);
-        Assert.Null(result.Data);
+        Assert.Equal(default, result.Data);
     }
 }
