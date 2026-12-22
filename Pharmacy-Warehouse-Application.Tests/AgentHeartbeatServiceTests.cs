@@ -1,6 +1,7 @@
 ﻿using Moq;
 using Pharmacy_Warehouse_Application.Common;
 using Pharmacy_Warehouse_Application.DTO.Agent;
+using Pharmacy_Warehouse_Application.DTO.Warehouse;
 using Pharmacy_Warehouse_Application.Interfaces.Agent;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Services;
@@ -18,7 +19,6 @@ namespace Pharmacy_Warehouse_Application.Tests
 
     public sealed class AgentHeartbeatServiceTests
     {
-        private readonly Mock<IRepository<Warehouse>> _warehouseRepository = new();
         private readonly Mock<IWarehouseConnectionRepo> _connectionRepository = new();
         private readonly Mock<IAgentConnectionInitializationService> _initializationService = new();
         private readonly Mock<ICancellableRepository<ConnectionEvent>> _eventRepository = new();
@@ -29,7 +29,6 @@ namespace Pharmacy_Warehouse_Application.Tests
         public AgentHeartbeatServiceTests()
         {
             _sut = new AgentHeartbeatService(
-                _warehouseRepository.Object,
                 _connectionRepository.Object,
                 _initializationService.Object,
                 _eventRepository.Object,
@@ -118,7 +117,7 @@ namespace Pharmacy_Warehouse_Application.Tests
                 Request(mode: null));
 
             AssertFailure(result, 400, "Mode is required for the first heartbeat.");
-            _warehouseRepository.VerifyNoOtherCalls();
+            _connectionRepository.Verify(x => x.GetWarehouseById(It.IsAny<Guid>()), Times.Never);
             _initializationService.VerifyNoOtherCalls();
             _eventRepository.VerifyNoOtherCalls();
             _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
@@ -128,9 +127,9 @@ namespace Pharmacy_Warehouse_Application.Tests
         public async Task ReceiveAsync_WhenFirstHeartbeatWarehouseDoesNotExist_Returns404()
         {
             SetupNoConnection();
-            _warehouseRepository
-                .Setup(x => x.GetByIdAsync(_warehouseId))
-                .ReturnsAsync((Warehouse?)null);
+            _connectionRepository
+                .Setup(x => x.GetWarehouseById(_warehouseId))
+                .ReturnsAsync((WarehouseResponseDataDto?)null);
 
             var result = await _sut.ReceiveAsync(
                 Principal(_warehouseId),
@@ -147,8 +146,8 @@ namespace Pharmacy_Warehouse_Application.Tests
         {
             SetupNoConnection();
             var warehouse = CreateWarehouse();
-            _warehouseRepository
-                .Setup(x => x.GetByIdAsync(_warehouseId))
+            _connectionRepository
+                .Setup(x => x.GetWarehouseById(_warehouseId))
                 .ReturnsAsync(warehouse);
 
             var result = await _sut.ReceiveAsync(
@@ -169,9 +168,9 @@ namespace Pharmacy_Warehouse_Application.Tests
             var connection = new WarehouseConnection(
                 _warehouseId,
                 ConnectionMode.ReadWrite,
-                "1.0.0");
-            _warehouseRepository
-                .Setup(x => x.GetByIdAsync(_warehouseId))
+                "2.0.0");
+            _connectionRepository
+                .Setup(x => x.GetWarehouseById(_warehouseId))
                 .ReturnsAsync(warehouse);
             _initializationService
                 .Setup(x => x.InitializeAsync(
@@ -221,8 +220,8 @@ namespace Pharmacy_Warehouse_Application.Tests
                 _warehouseId,
                 ConnectionMode.ReadOnly,
                 "1.0.0");
-            _warehouseRepository
-                .Setup(x => x.GetByIdAsync(_warehouseId))
+            _connectionRepository
+                .Setup(x => x.GetWarehouseById(_warehouseId))
                 .ReturnsAsync(warehouse);
             _initializationService
                 .Setup(x => x.InitializeAsync(
@@ -396,26 +395,20 @@ namespace Pharmacy_Warehouse_Application.Tests
                 });
         }
 
-        private Warehouse CreateWarehouse()
+        private WarehouseResponseDataDto CreateWarehouse()
         {
-            return new Warehouse(
-                "warehouse@test.com",
-                "01000000000",
-                "First",
-                "Last",
-                "Warehouse",
-                "license.jpg",
-                "Cairo",
-                "Address",
-                "01000000001",
-                "01000000002");
+            return new WarehouseResponseDataDto
+            {
+                Id = _warehouseId,
+                IsActive = false,
+                isuseractive = true
+            };
         }
 
-        private Warehouse CreateActiveWarehouse()
+        private WarehouseResponseDataDto CreateActiveWarehouse()
         {
             var warehouse = CreateWarehouse();
-            warehouse.ApproveRegistration();
-            warehouse.Activate();
+            warehouse.IsActive = true;
             return warehouse;
         }
 
