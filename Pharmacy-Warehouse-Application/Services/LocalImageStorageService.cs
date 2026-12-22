@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Pharmacy_Warehouse_Application.DTO.shared;
@@ -22,7 +22,7 @@ namespace Pharmacy_Warehouse_Application.Services
                 [".jpg"] = "image/jpeg",
                 [".jpeg"] = "image/jpeg",
                 [".png"] = "image/png",
-                [".pdf"] = "application/pdf"
+                [".webp"] = "image/webp"
             };
 
         private readonly string _rootPath;
@@ -120,6 +120,24 @@ namespace Pharmacy_Warehouse_Application.Services
             return Task.CompletedTask;
         }
 
+        public Task<StoredFileDto?> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(storageKey))
+                return Task.FromResult<StoredFileDto?>(null);
+
+            var absolutePath = GetSafeAbsolutePath(storageKey);
+            if (!File.Exists(absolutePath))
+                return Task.FromResult<StoredFileDto?>(null);
+
+            var extension = Path.GetExtension(absolutePath);
+            if (!AllowedTypes.TryGetValue(extension, out var contentType))
+                return Task.FromResult<StoredFileDto?>(null);
+
+            Stream content = new FileStream(absolutePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+            return Task.FromResult<StoredFileDto?>(new StoredFileDto(content, contentType, Path.GetFileName(absolutePath)));
+        }
+
         private static void ValidateFileMetadata(
             IFormFile file)
         {
@@ -143,7 +161,7 @@ namespace Pharmacy_Warehouse_Application.Services
                 out var expectedContentType))
             {
                 throw new InvalidDataException(
-                    "Only JPG, PNG and PDF files are allowed.");
+                    "Only JPG, PNG and WebP files are allowed.");
             }
 
             if (!string.Equals(
@@ -162,10 +180,19 @@ namespace Pharmacy_Warehouse_Application.Services
             CancellationToken cancellationToken)
         {
             await using var stream = file.OpenReadStream();
-            var header = new byte[8];
-            var read = await stream.ReadAsync(
-                header,
-                cancellationToken);
+            var header = new byte[12];
+            var read = 0;
+            while (read < header.Length)
+            {
+                var bytesRead = await stream.ReadAsync(
+                    header.AsMemory(read),
+                    cancellationToken);
+
+                if (bytesRead == 0)
+                    break;
+
+                read += bytesRead;
+            }
 
             var valid = extension switch
             {
@@ -186,12 +213,16 @@ namespace Pharmacy_Warehouse_Application.Services
                     header[6] == 0x1A &&
                     header[7] == 0x0A,
 
-                ".pdf" =>
-                    read >= 4 &&
-                    header[0] == 0x25 &&
-                    header[1] == 0x50 &&
-                    header[2] == 0x44 &&
-                    header[3] == 0x46,
+                ".webp" =>
+                    read >= 12 &&
+                    header[0] == (byte)'R' &&
+                    header[1] == (byte)'I' &&
+                    header[2] == (byte)'F' &&
+                    header[3] == (byte)'F' &&
+                    header[8] == (byte)'W' &&
+                    header[9] == (byte)'E' &&
+                    header[10] == (byte)'B' &&
+                    header[11] == (byte)'P',
 
                 _ => false
             };

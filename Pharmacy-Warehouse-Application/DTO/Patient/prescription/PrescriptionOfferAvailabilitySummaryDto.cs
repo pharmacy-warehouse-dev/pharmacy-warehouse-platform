@@ -1,4 +1,4 @@
-﻿using pharmacy_warehouse_Domain.Enums.prescriptionenums;
+using pharmacy_warehouse_Domain.Enums.prescriptionenums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,7 +9,7 @@ namespace Pharmacy_Warehouse_Application.DTO.Patient.prescription
 {
     public sealed class PrescriptionOfferAvailabilitySummaryDto
     {
-        public ResponseAvailability Availability { get; init; }
+        public OfferAvailability Availability { get; init; }
         public int Count { get; init; }
     }
 }

@@ -6,7 +6,9 @@ using Pharmacy_Warehouse_Application.DTO.Patient;
 using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using Pharmacy_Warehouse_Application.DTO.Warehouse;
 using Pharmacy_Warehouse_Application.DTO.shared;
+using Pharmacy_Warehouse_Application.Enums;
 using Pharmacy_Warehouse_Application.Interfaces.Authentication;
+using Pharmacy_Warehouse_Application.Interfaces.currentuser;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.Security;
 using pharmacy_warehouse_Domain.Models;
@@ -16,17 +18,18 @@ namespace Pharmacy_Warehouse_Application.Services;
 public sealed class AuthService : IAuthService
 {
     private readonly IIdentityUserService _identityUsers;
+    private readonly ICurrentUserService _currentUser;
     private readonly IMapper _mapper;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ITokenService _tokenService;
 
-    public AuthService(
-        IIdentityUserService identityUsers,
+    public AuthService(IIdentityUserService identityUsers, ICurrentUserService currentUser,
         IMapper mapper,
         IUnitOfWork unitOfWork,
         ITokenService tokenService)
     {
         _identityUsers = identityUsers;
+        _currentUser = currentUser;
         _mapper = mapper;
         _unitOfWork = unitOfWork;
         _tokenService = tokenService;
@@ -50,8 +53,13 @@ public sealed class AuthService : IAuthService
                 dto.Location.Longitude!.Value));
     }
 
-    public async Task<ServiceResult<bool>> UpdatePatientProfile(Guid patientId, UpdatePatientProfileDto dto)
+    public async Task<ServiceResult<bool>> UpdatePatientProfile(UpdatePatientProfileDto dto)
     {
+        ArgumentNullException.ThrowIfNull(dto);
+
+        if (!TryGetCurrentUserId(out var patientId))
+            return ServiceResult<bool>.Failure("Authentication is required.", 401);
+
         var user = await _identityUsers.FindByIdAsync(patientId);
         if (user is null)
         {
@@ -75,8 +83,13 @@ public sealed class AuthService : IAuthService
         return await SavePatientChangesAsync(patient, "Patient profile updated successfully.");
     }
 
-    public async Task<ServiceResult<bool>> UpdatePatientLocation(Guid patientId, GeoPointDto location)
+    public async Task<ServiceResult<bool>> UpdatePatientLocation(GeoPointDto location)
     {
+        ArgumentNullException.ThrowIfNull(location);
+
+        if (!TryGetCurrentUserId(out var patientId))
+            return ServiceResult<bool>.Failure("Authentication is required.", 401);
+
         var user = await _identityUsers.FindByIdAsync(patientId);
         if (user is null)
             return ServiceResult<bool>.Failure("Patient account was not found.", 404);
@@ -348,6 +361,12 @@ public sealed class AuthService : IAuthService
 
         return ServiceResult<bool>.Success(true, "Logout successful.", 204);
     }
+    private bool TryGetCurrentUserId(out Guid userId)
+    {
+        userId = _currentUser.UserId ?? Guid.Empty;
+        return _currentUser.IsAuthenticated && userId != Guid.Empty;
+    }
+
     private async Task<ServiceResult<bool>> SavePatientChangesAsync(Patient patient, string successMessage)
     {
         var updateResult = await _identityUsers.UpdateAsync(patient);
@@ -355,8 +374,8 @@ public sealed class AuthService : IAuthService
         {
             var (message, statusCode) = updateResult.Failure switch
             {
-                UserProfileUpdateFailure.DuplicateEmail => ("Email is already in use.", 409),
-                UserProfileUpdateFailure.DuplicatePhone => ("Phone number is already in use.", 409),
+                IdentityUserOperationFailure.DuplicateEmail => ("Email is already in use.", 409),
+                IdentityUserOperationFailure.DuplicatePhone => ("Phone number is already in use.", 409),
                 _ => ("Patient profile update failed.", 400)
             };
 
@@ -378,8 +397,8 @@ public sealed class AuthService : IAuthService
         {
             var (message, statusCode) = creationResult.Failure switch
             {
-                UserCreationFailure.DuplicateEmail => ("Email is already in use.", 409),
-                UserCreationFailure.DuplicatePhone => ("Phone number is already in use.", 409),
+                IdentityUserOperationFailure.DuplicateEmail => ("Email is already in use.", 409),
+                IdentityUserOperationFailure.DuplicatePhone => ("Phone number is already in use.", 409),
                 _ => ("Account creation failed.", 400)
             };
 

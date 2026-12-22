@@ -1,4 +1,4 @@
-﻿using pharmacy_warehouse_Domain.Enums.prescriptionenums;
+using pharmacy_warehouse_Domain.Enums.prescriptionenums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,7 +12,7 @@ namespace Pharmacy_Warehouse_Application.DTO.Patient.prescription
         public Guid Id { get; init; }
         public Guid PharmacyId { get; init; }
         public string PharmacyName { get; init; } = string.Empty;
-        public ResponseAvailability Availability { get; init; }
+        public OfferAvailability Availability { get; init; }
         public decimal Price { get; init; }
         public bool IsSelected { get; init; }
         public DateTime CreatedAt { get; init; }

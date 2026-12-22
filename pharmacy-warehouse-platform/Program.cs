@@ -21,6 +21,7 @@ using pharmacy_warehouse_Infrastructure.Persistence;
 using pharmacy_warehouse_Infrastructure.Persistence.Repositories;
 using pharmacy_warehouse_Infrastructure.Services;
 using pharmacy_warehouse_platform.Swagger;
+using pharmacy_warehouse_platform.Services;
 
 namespace pharmacy_warehouse_platform
 {
@@ -70,6 +71,8 @@ namespace pharmacy_warehouse_platform
             builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
             builder.Services.AddAutoMapper(_ => { }, typeof(MappingProfile).Assembly);
 
+            builder.Services.AddHttpContextAccessor();
+            builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
             builder.Services.AddScoped<IAuthService, AuthService>();
             builder.Services.AddScoped<IIdentityUserService, IdentityUserService>();
             builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
@@ -103,10 +106,17 @@ namespace pharmacy_warehouse_platform
                 IPrescriptionRequestService,
                 PrescriptionRequestService>();
             builder.Services.AddScoped<
+                IPharmacyPrescriptionRequestService,
+                PharmacyPrescriptionRequestService>();
+            builder.Services.AddScoped<
+                IPrescriptionRequestExpirationService,
+                PrescriptionRequestExpirationService>();
+            builder.Services.AddScoped<
+                IPrescriptionRequestImageService,
+                PrescriptionRequestImageService>();
+            builder.Services.AddScoped<
                 IPrescriptionRequestRepository,
                 PrescriptionRequestRepository>();
-            builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
-            builder.Services.AddHttpContextAccessor();
             builder.Services.AddScoped<IImageStorageService, LocalImageStorageService>();
 
             // Options
@@ -121,6 +131,7 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddScoped<IWarehouseConnectionRepo, WarehouseConnectionRepo>();
             builder.Services.AddHostedService<AgentHeartbeatMonitorWorker>();
             builder.Services.AddHostedService<WhatsAppNotificationWorker>();
+            builder.Services.AddHostedService<PrescriptionRequestExpirationWorker>();
 
 
 
@@ -185,7 +196,8 @@ namespace pharmacy_warehouse_platform
                 await DatabaseSeeder.SeedAsync(
                     scope.ServiceProvider,
                     app.Environment.IsDevelopment(),
-                    builder.Configuration["SeedData:PharmacyPassword"]);
+                    builder.Configuration["SeedData:PharmacyPassword"],
+                    builder.Configuration["SeedData:PatientPassword"]);
             }
 
             // Configure the HTTP request pipeline.

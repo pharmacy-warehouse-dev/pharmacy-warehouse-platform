@@ -10,6 +10,7 @@ namespace pharmacy_warehouse_Infrastructure.Persistence;
 public static class DatabaseSeeder
 {
     private const string SeedReviewerEmail = "seed.reviewer@example.test";
+    private const string SeedPatientEmail = "patient.test@example.com";
 
     private static readonly SeedPharmacy[] DemoPharmacies =
     [
@@ -77,13 +78,40 @@ public static class DatabaseSeeder
             "Demo Street 5",
             "https://example.test/licenses/aswan.png",
             24.0889,
-            32.8998)
+            32.8998),
+        new(
+            "pharma6@example.com",
+            "+201000000006",
+            "Nasr",
+            "Nasr City Demo Pharmacy 2",
+            "+201000000016",
+            "+201000000026",
+            "Cairo",
+            "Nasr City",
+            "Demo Street 6",
+            "https://example.test/licenses/nasr-city-2.png",
+            30.0700,
+            31.3300),
+        new(
+            "pharma7@example.com",
+            "+201000000007",
+            "Nasr",
+            "Nasr City Demo Pharmacy 3",
+            "+201000000017",
+            "+201000000027",
+            "Cairo",
+            "Nasr City",
+            "Demo Street 7",
+            "https://example.test/licenses/nasr-city-3.png",
+            30.0550,
+            31.3500)
     ];
 
     public static async Task SeedAsync(
         IServiceProvider services,
         bool seedDemoPharmacies,
-        string? demoPharmacyPassword)
+        string? demoPharmacyPassword,
+        string? demoPatientPassword)
     {
         var roleManager = services.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
         var userManager = services.GetRequiredService<UserManager<User>>();
@@ -100,9 +128,30 @@ public static class DatabaseSeeder
                 .CreateLogger(nameof(DatabaseSeeder))
                 .LogWarning(
                     "Demo pharmacies were not seeded. Set SeedData:PharmacyPassword to a development-only password to enable them.");
-            return;
+        }
+        else
+        {
+            await SeedDemoPharmaciesAsync(userManager, dbContext, demoPharmacyPassword);
         }
 
+        if (string.IsNullOrWhiteSpace(demoPatientPassword))
+        {
+            services.GetRequiredService<ILoggerFactory>()
+                .CreateLogger(nameof(DatabaseSeeder))
+                .LogWarning(
+                    "Demo patient was not seeded. Set SeedData:PatientPassword to a development-only password to enable it.");
+        }
+        else
+        {
+            await SeedDemoPatientAsync(userManager, demoPatientPassword);
+        }
+    }
+
+    private static async Task SeedDemoPharmaciesAsync(
+        UserManager<User> userManager,
+        ApplicationDbContext dbContext,
+        string password)
+    {
         var pharmaciesToCreate = new List<SeedPharmacy>();
         foreach (var seed in DemoPharmacies)
         {
@@ -114,10 +163,7 @@ public static class DatabaseSeeder
             }
 
             if (existingUser is not Pharmacy)
-            {
-                throw new InvalidOperationException(
-                    $"Cannot seed pharmacy '{seed.Email}' because that email belongs to another account type.");
-            }
+                throw new InvalidOperationException($"Cannot seed pharmacy '{seed.Email}' because that email belongs to another account type.");
         }
 
         if (pharmaciesToCreate.Count == 0)
@@ -130,12 +176,7 @@ public static class DatabaseSeeder
 
         if (reviewer is null)
         {
-            reviewer = new Admin(
-                SeedReviewerEmail,
-                "+201000000099",
-                "Seed",
-                "Reviewer",
-                AdminRole.SupportAdmin);
+            reviewer = new Admin(SeedReviewerEmail, "+201000000099", "Seed", "Reviewer", AdminRole.SupportAdmin);
             reviewer.ApproveRegistration();
 
             var reviewerResult = await userManager.CreateAsync(reviewer);
@@ -162,9 +203,37 @@ public static class DatabaseSeeder
 
             pharmacy.Approve(reviewer.Id);
 
-            var result = await userManager.CreateAsync(pharmacy, demoPharmacyPassword);
+            var result = await userManager.CreateAsync(pharmacy, password);
             EnsureSucceeded(result, $"creating demo pharmacy '{seed.Email}'");
         }
+    }
+
+    private static async Task SeedDemoPatientAsync(UserManager<User> userManager, string password)
+    {
+        var existingUser = await userManager.FindByEmailAsync(SeedPatientEmail);
+        if (existingUser is not null)
+        {
+            if (existingUser is not Patient)
+                throw new InvalidOperationException($"Cannot seed patient '{SeedPatientEmail}' because that email belongs to another account type.");
+
+            return;
+        }
+
+        var patient = new Patient(
+            SeedPatientEmail,
+            "+201011112222",
+            "Test",
+            "Patient",
+            "Cairo",
+            "Nasr City",
+            "Demo Street",
+            "Near the pharmacy",
+            "+201011112222",
+            30.0626,
+            31.3407);
+
+        var result = await userManager.CreateAsync(patient, password);
+        EnsureSucceeded(result, $"creating demo patient '{SeedPatientEmail}'");
     }
 
     private static async Task SeedRolesAsync(

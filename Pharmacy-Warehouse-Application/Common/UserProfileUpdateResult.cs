@@ -1,37 +1,31 @@
-namespace Pharmacy_Warehouse_Application.Common;
+using Pharmacy_Warehouse_Application.Enums;
 
-public enum UserProfileUpdateFailure
-{
-    None,
-    DuplicateEmail,
-    DuplicatePhone,
-    Validation
-}
+namespace Pharmacy_Warehouse_Application.Common;
 
 public sealed class UserProfileUpdateResult
 {
     private UserProfileUpdateResult(
-        UserProfileUpdateFailure failure,
+        IdentityUserOperationFailure failure,
         Dictionary<string, string[]>? errors = null)
     {
         Failure = failure;
         Errors = errors ?? new Dictionary<string, string[]>();
     }
 
-    public bool Succeeded => Failure == UserProfileUpdateFailure.None;
+    public bool Succeeded => Failure == IdentityUserOperationFailure.None;
 
-    public UserProfileUpdateFailure Failure { get; }
+    public IdentityUserOperationFailure Failure { get; }
 
     public Dictionary<string, string[]> Errors { get; }
 
     public static UserProfileUpdateResult Success() =>
-        new(UserProfileUpdateFailure.None);
+        new(IdentityUserOperationFailure.None);
 
     public static UserProfileUpdateResult Failed(
-        UserProfileUpdateFailure failure,
+        IdentityUserOperationFailure failure,
         Dictionary<string, string[]>? errors = null)
     {
-        if (failure == UserProfileUpdateFailure.None)
+        if (failure == IdentityUserOperationFailure.None)
             throw new ArgumentException("A failure reason is required.", nameof(failure));
 
         return new UserProfileUpdateResult(failure, errors);

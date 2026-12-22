@@ -39,6 +39,12 @@ public sealed class ApplicationDbContext
     public DbSet<PrescriptionResponseItem> PrescriptionResponseItems =>
         Set<PrescriptionResponseItem>();
 
+    public DbSet<PrescriptionRequestRecipient> PrescriptionRequestRecipients =>
+        Set<PrescriptionRequestRecipient>();
+
+    public DbSet<PrescriptionImageCleanupJob> PrescriptionImageCleanupJobs =>
+        Set<PrescriptionImageCleanupJob>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -54,6 +60,7 @@ public sealed class ApplicationDbContext
         ConfigureConnectionEvent(modelBuilder);
         ConfigureNotification(modelBuilder);
         ConfigurePrescriptionRequests(modelBuilder);
+        ConfigurePrescriptionImageCleanupJobs(modelBuilder);
     }
 
     private static void ConfigureUser(ModelBuilder modelBuilder)
@@ -367,23 +374,49 @@ public sealed class ApplicationDbContext
             .HasMaxLength(4000)
             .IsRequired(false);
 
+        request.Property(x => x.PatientName).HasMaxLength(201).IsRequired();
+        request.Property(x => x.PatientPhoneNumber).HasMaxLength(32).IsRequired();
+        request.Property(x => x.PatientGovernorate).HasMaxLength(100).IsRequired();
+        request.Property(x => x.PatientDistrict).HasMaxLength(150).IsRequired();
+        request.Property(x => x.PatientStreet).HasMaxLength(300).IsRequired();
+        request.Property(x => x.PatientLandmark).HasMaxLength(200).IsRequired();
+        request.Property(x => x.PatientLatitude).IsRequired();
+        request.Property(x => x.PatientLongitude).IsRequired();
+
         request.Property(x => x.CreatedAt).IsRequired();
         request.Property(x => x.UpdatedAt).IsRequired(false);
         request.Property(x => x.ExpiredAt).IsRequired(false);
         request.Property(x => x.CompletedAt).IsRequired(false);
         request.Property(x => x.CancelledAt).IsRequired(false);
-
+        request.Property<uint>("xmin").IsRowVersion();
         request.HasIndex(x => new
         {
             x.PatientId,
             x.Status,
             x.CreatedAt
         });
+        request.HasIndex(x => new { x.Status, x.CreatedAt });
 
         request.HasOne(x => x.Patient)
             .WithMany()
             .HasForeignKey(x => x.PatientId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        var recipient = modelBuilder.Entity<PrescriptionRequestRecipient>();
+        recipient.ToTable("PrescriptionRequestRecipients");
+        recipient.HasKey(x => x.Id);
+        recipient.Property(x => x.DeliveredAt).IsRequired();
+        recipient.Property(x => x.SeenAt).IsRequired(false);
+        recipient.HasIndex(x => new { x.PrescriptionRequestId, x.PharmacyId }).IsUnique();
+        recipient.HasIndex(x => new { x.PharmacyId, x.DeliveredAt });
+        recipient.HasOne(x => x.PrescriptionRequest)
+            .WithMany(x => x.Recipients)
+            .HasForeignKey(x => x.PrescriptionRequestId)
+            .OnDelete(DeleteBehavior.Cascade);
+        recipient.HasOne(x => x.Pharmacy)
+            .WithMany()
+            .HasForeignKey(x => x.PharmacyId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         var response = modelBuilder.Entity<PrescriptionResponse>();
 
@@ -415,7 +448,7 @@ public sealed class ApplicationDbContext
             .HasForeignKey(x => x.PharmacyId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        response.HasIndex(x => x.PrescriptionRequestId);
+        response.HasIndex(x => new { x.PrescriptionRequestId, x.PharmacyId }).IsUnique();
 
         var item = modelBuilder.Entity<PrescriptionResponseItem>();
 
@@ -423,12 +456,31 @@ public sealed class ApplicationDbContext
         item.HasKey(x => x.Id);
         item.Property(x => x.MedicineName).HasMaxLength(300).IsRequired();
         item.Property(x => x.Quantity).IsRequired();
-        item.Property(x => x.UnitPrice).HasPrecision(18, 2).IsRequired();
+        item.Property(x => x.UnitPrice).HasPrecision(18, 2).IsRequired(false);
+        item.Property(x => x.IsAvailable).IsRequired();
 
         item.HasOne(x => x.PrescriptionResponse)
             .WithMany(x => x.Items)
             .HasForeignKey(x => x.PrescriptionResponseId)
             .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    private static void ConfigurePrescriptionImageCleanupJobs(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<PrescriptionImageCleanupJob>();
+
+        entity.ToTable("PrescriptionImageCleanupJobs");
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.StorageKey).HasMaxLength(2048).IsRequired();
+        entity.Property(x => x.CreatedAt).IsRequired();
+        entity.Property(x => x.CompletedAt).IsRequired(false);
+        entity.Property(x => x.AttemptCount).HasDefaultValue(0).IsRequired();
+        entity.Property(x => x.NextAttemptAt).IsRequired();
+        entity.Property(x => x.LastAttemptAt).IsRequired(false);
+        entity.Property(x => x.ProcessingUntil).IsRequired(false);
+        entity.Property(x => x.LastError).HasMaxLength(2000).IsRequired(false);
+        entity.HasIndex(x => new { x.CompletedAt, x.NextAttemptAt });
+        entity.Property<uint>("xmin").IsRowVersion();
     }
 
 }

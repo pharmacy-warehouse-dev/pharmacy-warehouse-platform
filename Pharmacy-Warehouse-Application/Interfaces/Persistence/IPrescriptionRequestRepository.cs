@@ -1,4 +1,5 @@
 ﻿using Pharmacy_Warehouse_Application.DTO.Patient.prescription;
+using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using pharmacy_warehouse_Domain.Enums.prescriptionenums;
 using pharmacy_warehouse_Domain.Models;
 using System;
@@ -16,7 +17,11 @@ namespace Pharmacy_Warehouse_Application.Interfaces.Persistence
             PrescriptionRequest request,
             CancellationToken cancellationToken = default);
 
+        Task AddResponseAsync(
+            PrescriptionResponse response,
+            CancellationToken cancellationToken = default);
 
+        void AddResponseItems(IEnumerable<PrescriptionResponseItem> items);
 
         Task<PrescriptionRequestPageDto> GetByPatientIdAsync(
             Guid patientId,
@@ -40,6 +45,31 @@ namespace Pharmacy_Warehouse_Application.Interfaces.Persistence
       Guid requestId,
       Guid patientId,
       CancellationToken cancellationToken = default);
+
+        Task<PrescriptionRequest?> GetForPatientEditAsync(Guid requestId, Guid patientId, CancellationToken cancellationToken = default);
+        Task<PrescriptionRequest?> GetOffersForPatientAsync(Guid requestId, Guid patientId, CancellationToken cancellationToken = default);
+
+        Task<PrescriptionRequest?> GetForOfferApprovalAsync(Guid requestId, Guid patientId, CancellationToken cancellationToken = default);
+
+        Task<IReadOnlyList<Pharmacy>> GetOperationalPharmaciesInGovernorateAsync(
+            string governorate,
+            CancellationToken cancellationToken = default);
+
+        Task<PharmacyRequestPageDto> GetIncomingRequestsAsync(Guid pharmacyId, int pageNumber, int pageSize, DateTime now, CancellationToken cancellationToken = default);
+
+        Task<PrescriptionRequestRecipient?> GetRecipientRequestAsync(Guid requestId, Guid pharmacyId, CancellationToken cancellationToken = default);
+
+        Task<PrescriptionRequestRecipient?> GetRecipientRequestForOfferAsync(Guid requestId, Guid pharmacyId, CancellationToken cancellationToken = default);
+
+        Task<PrescriptionResponse?> GetOfferForPharmacyAsync(Guid offerId, Guid pharmacyId, CancellationToken cancellationToken = default);
+        Task<PrescriptionRequest?> GetForImageAsync(Guid requestId, CancellationToken cancellationToken = default);
+
+        Task<IReadOnlyList<Guid>> GetExpiredOpenRequestIdsAsync(DateTime cutoff, int batchSize, CancellationToken cancellationToken = default);
+        Task<PrescriptionRequest?> GetForExpirationAsync(Guid requestId, CancellationToken cancellationToken = default);
+        void AddImageCleanupJob(PrescriptionImageCleanupJob job);
+        void Remove(PrescriptionRequest request);
+        Task<IReadOnlyList<Guid>> GetPendingImageCleanupJobIdsAsync(DateTimeOffset now, int batchSize, CancellationToken cancellationToken = default);
+        Task<PrescriptionImageCleanupJob?> GetImageCleanupJobAsync(Guid jobId, CancellationToken cancellationToken = default);
     }
 
 }
