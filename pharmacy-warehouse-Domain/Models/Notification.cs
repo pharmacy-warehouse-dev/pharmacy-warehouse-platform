@@ -53,6 +53,11 @@ namespace pharmacy_warehouse_Domain.Models
 
         public DateTimeOffset CreatedAt { get; private set; }
 
+        public DateTimeOffset? ReadAt { get; private set; }
+
+        public bool IsRead =>
+            ReadAt.HasValue;
+
         public DateTimeOffset? SentAt { get; private set; }
 
         public int AttemptCount { get; private set; }
@@ -72,6 +77,19 @@ namespace pharmacy_warehouse_Domain.Models
         public User User { get; private set; }
             = null!;
 
+        public static Notification CreateNotification(
+            Guid userId,
+            NotificationType type,
+            string message,
+            DateTimeOffset? createdAt = null)
+        {
+            return new Notification(
+                userId,
+                type,
+                message,
+                createdAt ?? DateTimeOffset.UtcNow);
+        }
+
         public static Notification CreateWhatsApp(
             Guid warehouseUserId,
             string message,
@@ -82,6 +100,12 @@ namespace pharmacy_warehouse_Domain.Models
                 NotificationType.WhatsApp,
                 message,
                 createdAt);
+        }
+
+        public void MarkAsRead(
+            DateTimeOffset readAt)
+        {
+            ReadAt ??= readAt;
         }
 
         public bool IsPending(

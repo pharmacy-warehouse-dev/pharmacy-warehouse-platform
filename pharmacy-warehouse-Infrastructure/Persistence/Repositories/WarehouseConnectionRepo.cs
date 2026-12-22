@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Pharmacy_Warehouse_Application.DTO.Agent;
+using Pharmacy_Warehouse_Application.DTO.Warehouse;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using pharmacy_warehouse_Domain.Models;
 using System;
@@ -34,5 +35,17 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
               })
               .SingleOrDefaultAsync(cancellationToken);
         }
+        public async Task<WarehouseResponseDataDto?> GetWarehouseById(Guid warehouseId)
+        {
+            return await _db.Warehouses
+                .Where(x => x.Id == warehouseId)
+                .Select(x => new WarehouseResponseDataDto
+                {
+                    Id = x.Id,
+                    isuseractive = x.IsActiveUser,
+                    IsActive = x.IsActive
+                })
+                .SingleOrDefaultAsync();
+        }
     }
-    }
+}

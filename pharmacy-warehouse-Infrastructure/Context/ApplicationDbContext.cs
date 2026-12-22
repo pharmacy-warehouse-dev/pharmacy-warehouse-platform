@@ -29,7 +29,8 @@ public sealed class ApplicationDbContext
 
     public DbSet<Notification> Notifications =>
         Set<Notification>();
-
+    public DbSet<UserDeviceToken> UserDeviceTokens =>
+    Set<UserDeviceToken>();
     public DbSet<PrescriptionRequest> PrescriptionRequests =>
      Set<PrescriptionRequest>();
 
@@ -59,6 +60,7 @@ public sealed class ApplicationDbContext
         ConfigureWarehouseConnection(modelBuilder);
         ConfigureConnectionEvent(modelBuilder);
         ConfigureNotification(modelBuilder);
+        ConfigureUserDeviceToken(modelBuilder);
         ConfigurePrescriptionRequests(modelBuilder);
         ConfigurePrescriptionImageCleanupJobs(modelBuilder);
     }
@@ -325,7 +327,8 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.Type)
             .HasConversion<int>()
             .IsRequired();
-
+        entity.Property(x => x.ReadAt)
+    .IsRequired(false);
         entity.Property(x => x.Message).HasMaxLength(4000).IsRequired();
         entity.Property(x => x.CreatedAt).IsRequired();
         entity.Property(x => x.SentAt).IsRequired(false);
@@ -335,17 +338,11 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.LastError).HasMaxLength(2000).IsRequired(false);
         entity.Property(x => x.ProcessingUntil).IsRequired(false);
 
-        entity.HasIndex(x => new
-        {
-            x.Type,
-            x.SentAt,
-            x.NextAttemptAt
-        });
-
+       
         entity.HasIndex(x => new
         {
             x.UserId,
-            x.SentAt
+            x.CreatedAt,
         });
 
         entity.HasOne(x => x.User)
@@ -353,7 +350,55 @@ public sealed class ApplicationDbContext
             .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
+    private static void ConfigureUserDeviceToken(
+    ModelBuilder modelBuilder)
+    {
+        var entity =
+            modelBuilder.Entity<UserDeviceToken>();
 
+        entity.ToTable("UserDeviceTokens");
+
+        entity.HasKey(x => x.Id);
+
+        entity.Property(x => x.Id)
+            .ValueGeneratedNever();
+
+        entity.Property(x => x.UserId)
+            .IsRequired();
+
+        entity.Property(x => x.Token)
+            .HasMaxLength(4096)
+            .IsRequired();
+
+        entity.Property(x => x.Platform)
+            .HasConversion<int>()
+            .IsRequired();
+
+        entity.Property(x => x.CreatedAt)
+            .IsRequired();
+
+        entity.Property(x => x.LastUsedAt)
+            .IsRequired();
+
+        entity.Property(x => x.IsActive)
+            .IsRequired()
+            .HasDefaultValue(true);
+
+        entity.HasIndex(x => x.Token)
+            .IsUnique();
+
+        entity.HasIndex(x => new
+        {
+            x.UserId,
+            x.IsActive,
+            x.Platform
+        });
+
+        entity.HasOne(x => x.User)
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
     private static void ConfigurePrescriptionRequests(
         ModelBuilder modelBuilder)
     {

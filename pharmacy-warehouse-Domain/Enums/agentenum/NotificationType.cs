@@ -9,6 +9,7 @@ namespace pharmacy_warehouse_Domain.Enums.agentenum
 {
     public enum NotificationType
     {
-        WhatsApp = 0
+        WhatsApp = 0,
+        InApp = 1
     }
 }

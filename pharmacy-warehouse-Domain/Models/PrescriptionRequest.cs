@@ -304,7 +304,6 @@ namespace pharmacy_warehouse_Domain.Models
         public void Cancel()
         {
             ExpireIfNeeded();
-
             if (Status != PrescriptionRequestStatus.Open)
             {
                 throw new InvalidOperationException(

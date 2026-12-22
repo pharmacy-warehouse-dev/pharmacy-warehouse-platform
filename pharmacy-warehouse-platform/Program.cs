@@ -9,6 +9,7 @@ using Pharmacy_Warehouse_Application.Interfaces.Agent;
 using Pharmacy_Warehouse_Application.Interfaces.Authentication;
 using Pharmacy_Warehouse_Application.Interfaces.currentuser;
 using Pharmacy_Warehouse_Application.Interfaces.imagestorage;
+using Pharmacy_Warehouse_Application.Interfaces.notification;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.prescription;
 using Pharmacy_Warehouse_Application.Interfaces.Security;
@@ -118,7 +119,13 @@ namespace pharmacy_warehouse_platform
                 IPrescriptionRequestRepository,
                 PrescriptionRequestRepository>();
             builder.Services.AddScoped<IImageStorageService, LocalImageStorageService>();
+            builder.Services.AddScoped<
+    INotificationRepository,
+    NotificationRepository>();
 
+            builder.Services.AddScoped<
+                INotificationService,
+                NotificationService>();
             // Options
             builder.Services.Configure<FileStorageOptions>(
                 builder.Configuration.GetSection("FileStorage"));
