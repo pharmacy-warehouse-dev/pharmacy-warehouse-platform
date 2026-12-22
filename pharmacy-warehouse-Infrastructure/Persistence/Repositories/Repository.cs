@@ -81,6 +81,10 @@ public class Repository<T> : ICancellableRepository<T>
             cancellationToken);
     }
 
+    public Task<int> CountAsync(IQueryable<T> query, CancellationToken cancellationToken) => query.CountAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<TResult>> ToListAsync<TResult>(IQueryable<TResult> query, CancellationToken cancellationToken) => await query.ToListAsync(cancellationToken);
+
     public IQueryable<T> Query()
     {
         return DbSet;

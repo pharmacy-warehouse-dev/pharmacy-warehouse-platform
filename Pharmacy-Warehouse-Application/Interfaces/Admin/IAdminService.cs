@@ -1,0 +1,14 @@
+using Pharmacy_Warehouse_Application.Common;
+using Pharmacy_Warehouse_Application.DTO.Admin;
+using Pharmacy_Warehouse_Application.DTO.shared;
+
+namespace Pharmacy_Warehouse_Application.Interfaces.Admin;
+
+public interface IAdminService
+{
+    Task<ServiceResult<AdminSummaryDto>> GetSummaryAsync(CancellationToken cancellationToken = default);
+
+    Task<ServiceResult<PagedResponse<AdminPharmacyListItemDto>>> GetPharmaciesAsync(AccountListQuery query, CancellationToken cancellationToken = default);
+
+    Task<ServiceResult<AdminPharmacyDetailDto>> GetPharmacyDetailsAsync(Guid id, CancellationToken cancellationToken = default);
+}

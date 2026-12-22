@@ -24,6 +24,10 @@ namespace Pharmacy_Warehouse_Application.Interfaces.Persistence
             Expression<Func<T, bool>> predicate,
             CancellationToken cancellationToken);
 
+        Task<int> CountAsync(IQueryable<T> query, CancellationToken cancellationToken);
+
+        Task<IReadOnlyList<TResult>> ToListAsync<TResult>(IQueryable<TResult> query, CancellationToken cancellationToken);
+
         Task AddAsync(
             T entity,
             CancellationToken cancellationToken);
