@@ -1,10 +1,12 @@
-﻿using System;
+﻿using Microsoft.AspNetCore.Http;
+using Pharmacy_Warehouse_Application.DTO.Auth;
+using Pharmacy_Warehouse_Application.DTO.WarehouseServiceArea;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Pharmacy_Warehouse_Application.DTO.Auth;
 
 namespace Pharmacy_Warehouse_Application.DTO.Warehouse
 {
@@ -16,8 +18,8 @@ namespace Pharmacy_Warehouse_Application.DTO.Warehouse
         [Required, StringLength(200, MinimumLength = 2)]
         public string? Name { get; init; }
 
-        [Required, StringLength(2048)]
-        public string LicensePhoto { get; init; } = string.Empty;
+        [Required]
+        public IFormFile? LicensePhoto { get; init; }
 
         [Required, StringLength(100)]
         public string Governorate { get; init; } = string.Empty;
@@ -30,10 +32,10 @@ namespace Pharmacy_Warehouse_Application.DTO.Warehouse
 
         [Required, Phone, StringLength(32)]
         public string? WhatsappPhone { get; init; }
+
+        [Required]
+        public CreateWarehouseServiceAreaDto ServiceArea { get; init; } = new();
     }
- 
 
 
-
-  
 }

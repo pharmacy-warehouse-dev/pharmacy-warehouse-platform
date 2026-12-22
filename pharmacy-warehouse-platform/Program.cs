@@ -23,6 +23,7 @@ using pharmacy_warehouse_Infrastructure.Persistence.Repositories;
 using pharmacy_warehouse_Infrastructure.Services;
 using pharmacy_warehouse_platform.Swagger;
 using pharmacy_warehouse_platform.Services;
+using Pharmacy_Warehouse_Application.Interfaces.admin_warehouse;
 
 namespace pharmacy_warehouse_platform
 {
@@ -134,7 +135,8 @@ namespace pharmacy_warehouse_platform
 
             // WhatsApp client
             builder.Services.AddHttpClient<IWhatsAppClient, WhatsAppClient>();
-
+            builder.Services.AddScoped<IAdminWarehouseService,AdminWarehouseService>();
+            builder.Services.AddScoped<IAdminWarehouseRepository, AdminWarehouseRepository>();
             builder.Services.AddScoped<IWarehouseConnectionRepo, WarehouseConnectionRepo>();
             builder.Services.AddHostedService<AgentHeartbeatMonitorWorker>();
             builder.Services.AddHostedService<WhatsAppNotificationWorker>();
