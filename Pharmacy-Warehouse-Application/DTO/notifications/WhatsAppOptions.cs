@@ -23,6 +23,9 @@ namespace Pharmacy_Warehouse_Application.DTO.notifications
         public string DisconnectTemplateName { get; set; }
             = "warehouse_agent_disconnected";
 
+        public string PharmacyAccountStatusTemplateName { get; set; }
+            = "pharmacy_account_status_update";
+
         public string LanguageCode { get; set; }
             = "ar";
     }

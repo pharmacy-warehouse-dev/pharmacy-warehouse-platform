@@ -11,4 +11,8 @@ public interface IAdminService
     Task<ServiceResult<PagedResponse<AdminPharmacyListItemDto>>> GetPharmaciesAsync(AccountListQuery query, CancellationToken cancellationToken = default);
 
     Task<ServiceResult<AdminPharmacyDetailDto>> GetPharmacyDetailsAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<ServiceResult<AdminPharmacyDetailDto>> ApprovePharmacyAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<ServiceResult<AdminPharmacyDetailDto>> RejectPharmacyAsync(Guid id, RejectAccountDto request, CancellationToken cancellationToken = default);
 }

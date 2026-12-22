@@ -91,12 +91,12 @@ namespace pharmacy_warehouse_Domain.Models
         }
 
         public static Notification CreateWhatsApp(
-            Guid warehouseUserId,
+            Guid userId,
             string message,
             DateTimeOffset createdAt)
         {
             return new Notification(
-                warehouseUserId,
+                userId,
                 NotificationType.WhatsApp,
                 message,
                 createdAt);

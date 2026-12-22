@@ -56,6 +56,37 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [HttpPost("pharmacies/{id:guid}/approve")]
+    [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
+    [ProducesResponseType(typeof(ApiResponse<AdminPharmacyDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ApprovePharmacy(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _adminService.ApprovePharmacyAsync(id, cancellationToken);
+        return ToActionResult(result);
+    }
+
+    [HttpPost("pharmacies/{id:guid}/reject")]
+    [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<AdminPharmacyDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RejectPharmacy(Guid id, [FromBody] RejectAccountDto request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        var result = await _adminService.RejectPharmacyAsync(id, request, cancellationToken);
+        return ToActionResult(result);
+    }
+
     private IActionResult ToActionResult<T>(ServiceResult<T> result)
     {
         if (!result.Succeeded)

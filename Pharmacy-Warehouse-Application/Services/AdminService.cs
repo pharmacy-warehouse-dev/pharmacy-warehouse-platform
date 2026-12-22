@@ -6,8 +6,10 @@ using Pharmacy_Warehouse_Application.DTO.Auth;
 using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using Pharmacy_Warehouse_Application.DTO.shared;
 using Pharmacy_Warehouse_Application.Interfaces.Admin;
+using Pharmacy_Warehouse_Application.Interfaces.currentuser;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using pharmacy_warehouse_Domain.Enums.UserEnums;
+using pharmacy_warehouse_Domain.Enums.agentenum;
 using pharmacy_warehouse_Domain.Models;
 
 namespace Pharmacy_Warehouse_Application.Services;
@@ -18,13 +20,19 @@ public sealed class AdminService : IAdminService
     private readonly ICancellableRepository<Warehouse> _warehouses;
     private readonly ICancellableRepository<Admin> _admins;
     private readonly IMapper _mapper;
+    private readonly ICurrentUserService _currentUser;
+    private readonly INotificationRepository _notifications;
+    private readonly ICancellableUnitOfWork _unitOfWork;
 
-    public AdminService(ICancellableRepository<Pharmacy> pharmacies, ICancellableRepository<Warehouse> warehouses, ICancellableRepository<Admin> admins, IMapper mapper)
+    public AdminService(ICancellableRepository<Pharmacy> pharmacies, ICancellableRepository<Warehouse> warehouses, ICancellableRepository<Admin> admins, IMapper mapper, ICurrentUserService currentUser, INotificationRepository notifications, ICancellableUnitOfWork unitOfWork)
     {
         _pharmacies = pharmacies;
         _warehouses = warehouses;
         _admins = admins;
         _mapper = mapper;
+        _currentUser = currentUser;
+        _notifications = notifications;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<ServiceResult<AdminSummaryDto>> GetSummaryAsync(CancellationToken cancellationToken = default)
@@ -112,30 +120,63 @@ public sealed class AdminService : IAdminService
         if (pharmacy is null)
             return ServiceResult<AdminPharmacyDetailDto>.Failure("Pharmacy was not found.", StatusCodes.Status404NotFound);
 
-        var details = new AdminPharmacyDetailDto
-        {
-            User = _mapper.Map<ResponseUserDto>((User)pharmacy),
-            Pharmacy = new PharmacyCurrentUserDetailsDto
-            {
-                Name = pharmacy.Name,
-                OwnerPhone = pharmacy.OwnerPhone,
-                PurchasingManagerPhone = pharmacy.PurchasingManagerPhone,
-                WhatsappPhone = pharmacy.WhatsappPhone,
-                Governorate = pharmacy.Governorate,
-                DistrictOrMarkaz = pharmacy.DistrictOrMarkaz,
-                Street = pharmacy.Street,
-                LicensePhoto = pharmacy.LicensePhoto,
-                Location = new GeoPointDto { Latitude = pharmacy.LocationPin.Y, Longitude = pharmacy.LocationPin.X },
-                RejectionReason = pharmacy.RejectionReason,
-                IsActive = pharmacy.IsActive,
-                IsOwner = pharmacy.IsOwner,
-                ParentPharmacyId = pharmacy.ParentPharmacyId,
-                ReviewedByAdminId = pharmacy.ReviewedByAdminId,
-                ReviewedAt = pharmacy.ReviewedAt
-            }
-        };
+        return ServiceResult<AdminPharmacyDetailDto>.Success(MapPharmacyDetails(pharmacy), "Pharmacy details retrieved successfully.");
+    }
 
-        return ServiceResult<AdminPharmacyDetailDto>.Success(details, "Pharmacy details retrieved successfully.");
+    public Task<ServiceResult<AdminPharmacyDetailDto>> ApprovePharmacyAsync(Guid id, CancellationToken cancellationToken = default) => ReviewPharmacyAsync(id, null, cancellationToken);
+
+    public async Task<ServiceResult<AdminPharmacyDetailDto>> RejectPharmacyAsync(Guid id, RejectAccountDto request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var reason = request.Reason?.Trim();
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 1000)
+        {
+            var errors = new Dictionary<string, string[]> { ["reason"] = ["Reason is required and must not exceed 1000 characters."] };
+            return ServiceResult<AdminPharmacyDetailDto>.Failure("Validation failed.", StatusCodes.Status400BadRequest, errors);
+        }
+
+        return await ReviewPharmacyAsync(id, reason, cancellationToken);
+    }
+
+    private async Task<ServiceResult<AdminPharmacyDetailDto>> ReviewPharmacyAsync(Guid id, string? rejectionReason, CancellationToken cancellationToken)
+    {
+        if (_currentUser.UserId is not Guid adminId || adminId == Guid.Empty)
+            return ServiceResult<AdminPharmacyDetailDto>.Failure("Authentication is required.", StatusCodes.Status401Unauthorized);
+
+        var pharmacy = await _pharmacies.GetByIdAsync(id, cancellationToken);
+        if (pharmacy is null)
+            return ServiceResult<AdminPharmacyDetailDto>.Failure("Pharmacy was not found.", StatusCodes.Status404NotFound);
+
+        if (pharmacy.ApprovalStatus != ApprovalState.Pending)
+            return ServiceResult<AdminPharmacyDetailDto>.Failure("Only pending pharmacies can be approved or rejected.", StatusCodes.Status409Conflict);
+
+        try
+        {
+            var notificationMessage = rejectionReason is null
+                ? $"Your pharmacy account '{pharmacy.Name}' has been approved. You can now use pharmacy services."
+                : $"Your pharmacy application '{pharmacy.Name}' was rejected. Reason: {rejectionReason}";
+
+            if (rejectionReason is null)
+                pharmacy.Approve(adminId);
+            else
+                pharmacy.Reject(adminId, rejectionReason);
+
+            var notification = Notification.CreateWhatsApp(pharmacy.Id, notificationMessage, DateTimeOffset.UtcNow);
+            await _notifications.AddNotificationAsync(notification, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return ServiceResult<AdminPharmacyDetailDto>.Failure(exception.Message, StatusCodes.Status409Conflict);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return ServiceResult<AdminPharmacyDetailDto>.Failure("The pharmacy was reviewed by another admin. Refresh the details and try again.", StatusCodes.Status409Conflict);
+        }
+
+        var message = rejectionReason is null ? "Pharmacy approved successfully." : "Pharmacy rejected successfully.";
+        return ServiceResult<AdminPharmacyDetailDto>.Success(MapPharmacyDetails(pharmacy), message);
     }
 
     private static async Task<Dictionary<ApprovalState, int>> GetApprovalCountsAsync<TAccount>(ICancellableRepository<TAccount> repository, CancellationToken cancellationToken) where TAccount : User
@@ -148,6 +189,29 @@ public sealed class AdminService : IAdminService
     }
 
     private static int GetCount(IReadOnlyDictionary<ApprovalState, int> counts, ApprovalState status) => counts.TryGetValue(status, out var count) ? count : 0;
+
+    private AdminPharmacyDetailDto MapPharmacyDetails(Pharmacy pharmacy) => new()
+    {
+        User = _mapper.Map<ResponseUserDto>((User)pharmacy),
+        Pharmacy = new PharmacyCurrentUserDetailsDto
+        {
+            Name = pharmacy.Name,
+            OwnerPhone = pharmacy.OwnerPhone,
+            PurchasingManagerPhone = pharmacy.PurchasingManagerPhone,
+            WhatsappPhone = pharmacy.WhatsappPhone,
+            Governorate = pharmacy.Governorate,
+            DistrictOrMarkaz = pharmacy.DistrictOrMarkaz,
+            Street = pharmacy.Street,
+            LicensePhoto = pharmacy.LicensePhoto,
+            Location = new GeoPointDto { Latitude = pharmacy.LocationPin.Y, Longitude = pharmacy.LocationPin.X },
+            RejectionReason = pharmacy.RejectionReason,
+            IsActive = pharmacy.IsActive,
+            IsOwner = pharmacy.IsOwner,
+            ParentPharmacyId = pharmacy.ParentPharmacyId,
+            ReviewedByAdminId = pharmacy.ReviewedByAdminId,
+            ReviewedAt = pharmacy.ReviewedAt
+        }
+    };
 
     private static Dictionary<string, string[]> ValidateAccountListQuery(AccountListQuery query)
     {

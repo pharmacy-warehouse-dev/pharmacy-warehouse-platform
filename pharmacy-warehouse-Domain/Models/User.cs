@@ -141,6 +141,7 @@ namespace pharmacy_warehouse_Domain.Models
 
             ApprovalStatus = ApprovalState.Approved;
             ReviewedAt = DateTime.UtcNow;
+            ConcurrencyStamp = Guid.NewGuid().ToString();
             UpdatedAt = DateTime.UtcNow;
         }
 
@@ -154,6 +155,7 @@ namespace pharmacy_warehouse_Domain.Models
 
             ApprovalStatus = ApprovalState.Rejected;
             ReviewedAt = DateTime.UtcNow;
+            ConcurrencyStamp = Guid.NewGuid().ToString();
             UpdatedAt = DateTime.UtcNow;
         }
 
