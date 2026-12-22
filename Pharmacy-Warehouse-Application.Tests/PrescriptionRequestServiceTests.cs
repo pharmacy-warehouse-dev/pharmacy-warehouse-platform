@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Http.Internal;
+using Microsoft.Extensions.Logging;
 using Moq;
 using Pharmacy_Warehouse_Application.Common;
 using Pharmacy_Warehouse_Application.DTO.Patient.prescription;
@@ -25,23 +26,34 @@ namespace Pharmacy_Warehouse_Application.Tests
         private readonly Mock<ICancellableRepository<Notification>> _notificationRepository = new();
         private readonly Mock<ICancellableRepository<Patient>> _patientRepository = new();
         private readonly Mock<ICancellableUnitOfWork> _unitOfWork = new();
+        private readonly Mock<ILogger<PrescriptionRequestService>> _logger = new();
         private readonly PrescriptionRequestService _sut;
+        private readonly Patient _patient = new Patient("patient@test.com", "01000000000", "Test", "Patient", "Cairo", "Nasr City", "Street", "Landmark", "01000000000", 30, 31);
         private readonly Guid _patientId = Guid.NewGuid();
 
         public PrescriptionRequestServiceTests()
         {
+            _patient.Id = _patientId;
+
             _sut = new PrescriptionRequestService(
                 _currentUser.Object,
                 _imageStorage.Object,
                 _repository.Object,
                 _notificationRepository.Object,
                 _patientRepository.Object,
-                _unitOfWork.Object);
+                _unitOfWork.Object,
+                _logger.Object);
 
             _unitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+            _unitOfWork
+                .Setup(x => x.ExecuteInTransactionAsync(It.IsAny<Func<CancellationToken, Task>>(), It.IsAny<CancellationToken>()))
+                .Returns<Func<CancellationToken, Task>, CancellationToken>((operation, token) => operation(token));
+            _repository
+                .Setup(x => x.GetOperationalPharmaciesInGovernorateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Array.Empty<Pharmacy>());
             _patientRepository
                 .Setup(x => x.FirstOrDefaultAsync(It.IsAny<System.Linq.Expressions.Expression<Func<Patient, bool>>>()))
-                .ReturnsAsync(new Patient("patient@test.com", "01000000000", "Test", "Patient", "Cairo", "Nasr City", "Street", "Landmark", "01000000000", 30, 31));
+                .ReturnsAsync(_patient);
         }
 
         [Fact]
@@ -196,8 +208,8 @@ namespace Pharmacy_Warehouse_Application.Tests
             var createdAt = new DateTime(2026, 12, 21, 10, 0, 0, DateTimeKind.Utc);
             var rows = new[]
             {
-            new PrescriptionRequestDetailsRowDto { RequestId = requestId, RequestStatus = PrescriptionRequestStatus.InReview, RequestCreatedAt = createdAt, WrittenNote = "note", OfferId = offerId, PharmacyId = pharmacyId, PharmacyName = "Pharmacy", Availability = ResponseAvailability.Full, IsSelected = true, OfferCreatedAt = createdAt.AddMinutes(1), OfferDetails = "fast", ItemTotal = 12.50m },
-            new PrescriptionRequestDetailsRowDto { RequestId = requestId, RequestStatus = PrescriptionRequestStatus.InReview, RequestCreatedAt = createdAt, WrittenNote = "note", OfferId = offerId, PharmacyId = pharmacyId, PharmacyName = "Pharmacy", Availability = ResponseAvailability.Full, IsSelected = true, OfferCreatedAt = createdAt.AddMinutes(1), OfferDetails = "fast", ItemTotal = 7.50m },
+            new PrescriptionRequestDetailsRowDto { RequestId = requestId, RequestStatus = PrescriptionRequestStatus.InReview, RequestCreatedAt = createdAt, WrittenNote = "note", OfferId = offerId, PharmacyId = pharmacyId, PharmacyName = "Pharmacy", Availability = OfferAvailability.Full, IsSelected = true, OfferCreatedAt = createdAt.AddMinutes(1), OfferDetails = "fast", ItemTotal = 12.50m },
+            new PrescriptionRequestDetailsRowDto { RequestId = requestId, RequestStatus = PrescriptionRequestStatus.InReview, RequestCreatedAt = createdAt, WrittenNote = "note", OfferId = offerId, PharmacyId = pharmacyId, PharmacyName = "Pharmacy", Availability = OfferAvailability.Full, IsSelected = true, OfferCreatedAt = createdAt.AddMinutes(1), OfferDetails = "fast", ItemTotal = 7.50m },
             new PrescriptionRequestDetailsRowDto { RequestId = requestId, RequestStatus = PrescriptionRequestStatus.InReview, RequestCreatedAt = createdAt, OfferId = null }
         };
             _repository.Setup(x => x.GetDetailsRowsAsync(requestId, _patientId, It.IsAny<CancellationToken>())).ReturnsAsync(rows);
@@ -213,7 +225,7 @@ namespace Pharmacy_Warehouse_Application.Tests
             Assert.Equal(20m, offer.Price);
             Assert.Equal("Pharmacy", offer.PharmacyName);
             var summary = Assert.Single(result.Data.OffersByAvailability);
-            Assert.Equal(ResponseAvailability.Full, summary.Availability);
+            Assert.Equal(OfferAvailability.Full, summary.Availability);
             Assert.Equal(1, summary.Count);
         }
 
@@ -232,12 +244,12 @@ namespace Pharmacy_Warehouse_Application.Tests
         public async Task CancelAsync_CancelsRequestResponsesNotifiesEachDistinctPharmacyAndReturnsDto()
         {
             SetupAuthenticated();
-            var request = PrescriptionRequest.Create(_patientId, null, "note", DateTime.UtcNow.AddMinutes(-1));
+            var request = PrescriptionRequest.Create(_patient, null, "note", DateTime.UtcNow.AddMinutes(-1));
             var pharmacyId = Guid.NewGuid();
-            request.Responses.Add(PrescriptionResponse.Create(request.Id, pharmacyId, ResponseAvailability.Full, "offer"));
-            request.Responses.Add(PrescriptionResponse.Create(request.Id, pharmacyId, ResponseAvailability.Partial, "another"));
+            request.Responses.Add(PrescriptionResponse.Create(request.Id, pharmacyId, OfferAvailability.Full, "offer"));
+            request.Responses.Add(PrescriptionResponse.Create(request.Id, pharmacyId, OfferAvailability.Partial, "another"));
             var secondPharmacyId = Guid.NewGuid();
-            request.Responses.Add(PrescriptionResponse.Create(request.Id, secondPharmacyId, ResponseAvailability.Full));
+            request.Responses.Add(PrescriptionResponse.Create(request.Id, secondPharmacyId, OfferAvailability.Full));
             _repository.Setup(x => x.GetForCancellationAsync(request.Id, _patientId, It.IsAny<CancellationToken>())).ReturnsAsync(request);
             var notifications = new List<Notification>();
             _notificationRepository.Setup(x => x.AddAsync(It.IsAny<Notification>(), It.IsAny<CancellationToken>()))
@@ -248,10 +260,10 @@ namespace Pharmacy_Warehouse_Application.Tests
             Assert.True(result.Succeeded);
             Assert.Equal(200, result.StatusCode);
             Assert.Equal(PrescriptionRequestStatus.Cancelled, result.Data!.Status);
-            Assert.All(request.Responses, response => Assert.Equal(PrescriptionResponseStatus.Withdrawn, response.Status));
+            Assert.All(request.Responses, response => Assert.Equal(OfferStatus.Cancelled, response.Status));
             Assert.Equal(2, notifications.Count);
-            Assert.Contains(notifications, x => x.UserId == pharmacyId && x.Type == NotificationType.WhatsApp);
-            Assert.Contains(notifications, x => x.UserId == secondPharmacyId && x.Type == NotificationType.WhatsApp);
+            Assert.Contains(notifications, x => x.UserId == pharmacyId && x.Type == NotificationType.InApp);
+            Assert.Contains(notifications, x => x.UserId == secondPharmacyId && x.Type == NotificationType.InApp);
             _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
@@ -259,7 +271,7 @@ namespace Pharmacy_Warehouse_Application.Tests
         public async Task CancelAsync_WhenRequestIsAlreadyCompleted_Returns409AndDoesNotSave()
         {
             SetupAuthenticated();
-            var request = PrescriptionRequest.Create(_patientId, null, "note");
+            var request = PrescriptionRequest.Create(_patient, null, "note");
             request.MarkInReview();
             _repository.Setup(x => x.GetForCancellationAsync(request.Id, _patientId, It.IsAny<CancellationToken>())).ReturnsAsync(request);
 
@@ -273,7 +285,7 @@ namespace Pharmacy_Warehouse_Application.Tests
         public async Task CancelAsync_WhenSaveHasConcurrencyConflict_Returns409()
         {
             SetupAuthenticated();
-            var request = PrescriptionRequest.Create(_patientId, null, "note");
+            var request = PrescriptionRequest.Create(_patient, null, "note");
             _repository.Setup(x => x.GetForCancellationAsync(request.Id, _patientId, It.IsAny<CancellationToken>())).ReturnsAsync(request);
             _unitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new ConcurrencyConflictException(new Exception("conflict")));
 
