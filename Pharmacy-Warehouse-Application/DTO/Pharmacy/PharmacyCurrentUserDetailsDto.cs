@@ -18,4 +18,5 @@ public sealed class PharmacyCurrentUserDetailsDto
     public bool IsOwner { get; init; }
     public Guid? ParentPharmacyId { get; init; }
     public Guid? ReviewedByAdminId { get; init; }
+    public DateTime? ReviewedAt { get; init; }
 }

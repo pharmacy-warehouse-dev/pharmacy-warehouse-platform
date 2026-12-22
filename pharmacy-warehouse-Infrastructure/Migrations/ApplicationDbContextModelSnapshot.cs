@@ -211,6 +211,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("ProcessingUntil")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset?>("SentAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -222,9 +225,7 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId", "SentAt");
-
-                    b.HasIndex("Type", "SentAt", "NextAttemptAt");
+                    b.HasIndex("UserId", "CreatedAt");
 
                     b.ToTable("Notifications", (string)null);
                 });
@@ -577,6 +578,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("PublicId"));
 
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");
 
@@ -633,6 +637,43 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.HasDiscriminator<string>("UserType").HasValue("User");
 
                     b.UseTphMappingStrategy();
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.UserDeviceToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTime>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Platform")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "IsActive", "Platform");
+
+                    b.ToTable("UserDeviceTokens", (string)null);
                 });
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehouseConnection", b =>
@@ -1122,6 +1163,17 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.RefreshToken", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.UserDeviceToken", b =>
                 {
                     b.HasOne("pharmacy_warehouse_Domain.Models.User", "User")
                         .WithMany()

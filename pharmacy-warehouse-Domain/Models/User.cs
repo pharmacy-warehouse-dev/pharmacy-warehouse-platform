@@ -56,6 +56,7 @@ namespace pharmacy_warehouse_Domain.Models
         public DateTime CreatedAt { get; private set; }
 
         public DateTime? UpdatedAt { get; protected set; }
+        public DateTime? ReviewedAt { get; private set; }
 
         public UserType AccountType { get; private set; }
 
@@ -139,6 +140,7 @@ namespace pharmacy_warehouse_Domain.Models
                     "Only pending registrations can be approved.");
 
             ApprovalStatus = ApprovalState.Approved;
+            ReviewedAt = DateTime.UtcNow;
             UpdatedAt = DateTime.UtcNow;
         }
 
@@ -151,6 +153,7 @@ namespace pharmacy_warehouse_Domain.Models
                     "Only pending registrations can be rejected.");
 
             ApprovalStatus = ApprovalState.Rejected;
+            ReviewedAt = DateTime.UtcNow;
             UpdatedAt = DateTime.UtcNow;
         }
 

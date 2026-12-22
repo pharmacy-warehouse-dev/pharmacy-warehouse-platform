@@ -148,6 +148,7 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.IsActiveUser).IsRequired().HasDefaultValue(true);
         entity.Property(x => x.CreatedAt).IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
         entity.Property(x => x.UpdatedAt).IsRequired(false);
+        entity.Property(x => x.ReviewedAt).IsRequired(false);
        // entity.HasCheckConstraint("CK_AspNetUsers_AccountType", "\"AccountType\" IN (1, 2, 3, 4)");
     }
 
