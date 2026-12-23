@@ -109,7 +109,7 @@ namespace pharmacy_warehouse_Domain.Models
 
             if (IsActiveUser)
                 throw new InvalidOperationException("Admin account is already active.");
-
+            DeactivationReason=null;
             base.Activate();
             ConcurrencyStamp = Guid.NewGuid().ToString();
         }

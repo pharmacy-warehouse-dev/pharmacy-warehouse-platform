@@ -58,7 +58,38 @@ namespace Pharmacy_Warehouse_Application.Services
             if (query is null)
                 return ServiceResult<PagedResponse<AdminWarehouseListItemDto>>.Failure(
                     "Query parameters are required.", 400);
+             if (query.PageNumber < 1)
+             {
+                return ServiceResult<PagedResponse<AdminWarehouseListItemDto>>.Failure(
+                    "Validation failed.",
+                    400,
+                    new Dictionary<string, string[]>
+                    {
+                        ["pageNumber"] = ["Page number must be at least 1."]
+                    });
+             }
 
+            if (query.PageSize < 1 || query.PageSize > 100)
+            {
+                return ServiceResult<PagedResponse<AdminWarehouseListItemDto>>.Failure(
+                    "Validation failed.",
+                    400,
+                    new Dictionary<string, string[]>
+                    {
+                        ["pageSize"] = ["Page size must be between 1 and 100."]
+                    });
+            }
+
+            if (query.Governorate?.Length > 100 ||
+                query.Name?.Length > 200 ||
+                query.Search?.Length > 200)
+            {
+                return ServiceResult<PagedResponse<AdminWarehouseListItemDto>>.Failure(
+                    "Validation failed.",
+                    400);
+            }
+
+             query.Status ??= ApprovalState.Pending;
             var result = await _repository.GetAllAsync(query, cancellationToken);
             return ServiceResult<PagedResponse<AdminWarehouseListItemDto>>.Success(
                 result, "Warehouses retrieved successfully.");
@@ -439,5 +470,6 @@ namespace Pharmacy_Warehouse_Application.Services
                 // Cleanup must not hide the original validation or persistence failure.
             }
         }
+  
     }
 }

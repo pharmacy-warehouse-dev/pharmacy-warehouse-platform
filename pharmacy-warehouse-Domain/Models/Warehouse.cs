@@ -210,6 +210,7 @@ namespace pharmacy_warehouse_Domain.Models
 
             base.Deactivate();
             IsActive = false;
+
             DeactivationReason = reason.Trim();
             UpdatedAt = DateTime.UtcNow;
         }
@@ -230,6 +231,7 @@ namespace pharmacy_warehouse_Domain.Models
 
             base.Activate();
             IsActive = true;
+            DeactivationReason=null;
             UpdatedAt = DateTime.UtcNow;
         }
 

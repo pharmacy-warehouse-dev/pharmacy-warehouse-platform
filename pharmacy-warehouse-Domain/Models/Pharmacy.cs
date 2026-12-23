@@ -212,6 +212,7 @@ namespace pharmacy_warehouse_Domain.Models
                 base.Activate();
 
             IsActive = true;
+            DeactivationReason=null;
             ConcurrencyStamp = Guid.NewGuid().ToString();
             UpdatedAt = DateTime.UtcNow;
         }

@@ -14,7 +14,7 @@ namespace Pharmacy_Warehouse_Application.DTO.Warehouse
     public sealed class AdminWarehouseListQuery
     {
         [EnumDataType(typeof(ApprovalState))]
-        public ApprovalState? Status { get; init; } = ApprovalState.Pending;
+        public ApprovalState? Status { get; set; } = ApprovalState.Pending;
 
         [StringLength(100)]
         public string? Governorate { get; init; }
