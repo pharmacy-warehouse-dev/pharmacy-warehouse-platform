@@ -49,7 +49,7 @@ namespace pharmacy_warehouse_Domain.Models
 
         public Guid? ReviewedByAdminId { get; private set; }
 
-        public DateTimeOffset? RewiewedAt { get; private set; }
+        public DateTimeOffset? ReviewedAt { get; private set; }
 
         public bool IsActive { get; private set; }
 
@@ -71,7 +71,7 @@ namespace pharmacy_warehouse_Domain.Models
             EnsureValidPolygon();
 
             ReviewedByAdminId = reviewedByAdminId;
-            RewiewedAt = DateTimeOffset.UtcNow;
+            ReviewedAt = DateTimeOffset.UtcNow;
 
             RejectionReason = null;
             IsActive = true;
@@ -100,7 +100,7 @@ namespace pharmacy_warehouse_Domain.Models
                     nameof(reason));
 
             ReviewedByAdminId = reviewedByAdminId;
-            RewiewedAt = DateTimeOffset.UtcNow;
+            ReviewedAt = DateTimeOffset.UtcNow;
 
             RejectionReason = normalizedReason;
             IsActive = false;
@@ -114,7 +114,7 @@ namespace pharmacy_warehouse_Domain.Models
         {
             EnsureWarehouse(warehouse);
 
-            if (!RewiewedAt.HasValue ||
+            if (!ReviewedAt.HasValue ||
                 string.IsNullOrWhiteSpace(RejectionReason))
             {
                 throw new InvalidOperationException(
@@ -124,7 +124,7 @@ namespace pharmacy_warehouse_Domain.Models
             EnsureValidPolygon();
 
             ReviewedByAdminId = null;
-            RewiewedAt = null;
+            ReviewedAt = null;
             RejectionReason = null;
             IsActive = false;
 
@@ -168,7 +168,7 @@ namespace pharmacy_warehouse_Domain.Models
 
             // Any geometry change invalidates previous review.
             ReviewedByAdminId = null;
-            RewiewedAt = null;
+            ReviewedAt = null;
             RejectionReason = null;
 
             IsActive = false;
@@ -178,7 +178,7 @@ namespace pharmacy_warehouse_Domain.Models
 
         public bool IsApproved()
         {
-            return RewiewedAt.HasValue &&
+            return ReviewedAt.HasValue &&
                    ReviewedByAdminId.HasValue &&
                    ReviewedByAdminId.Value != Guid.Empty &&
                    string.IsNullOrWhiteSpace(RejectionReason) &&
@@ -248,7 +248,7 @@ namespace pharmacy_warehouse_Domain.Models
 
         private void EnsureNotReviewed()
         {
-            if (RewiewedAt.HasValue)
+            if (ReviewedAt.HasValue)
                 throw new InvalidOperationException(
                     "This service area has already been reviewed.");
         }

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using pharmacy_warehouse_Domain.Enums.UserEnums;
@@ -231,7 +231,7 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.Id).ValueGeneratedNever();
         entity.Property(x => x.WarehouseId).IsRequired();
         entity.Property(x => x.Polygon).HasColumnType("geometry(Polygon,4326)").IsRequired();
-        entity.Property(x => x.RewiewedAt).IsRequired(false);
+        entity.Property(x => x.ReviewedAt).IsRequired(false);
         entity.Property(x => x.IsActive).IsRequired().HasDefaultValue(false);
         entity.Property(x => x.CreatedAt).IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
         entity.Property(x => x.UpdatedAt).IsRequired(false);
