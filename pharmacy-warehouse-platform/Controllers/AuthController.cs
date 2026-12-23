@@ -9,6 +9,7 @@ using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using Pharmacy_Warehouse_Application.DTO.Warehouse;
 using Pharmacy_Warehouse_Application.Interfaces.Authentication;
 using pharmacy_warehouse_Domain.Enums.UserEnums;
+using pharmacy_warehouse_platform.Authorization;
 
 namespace pharmacy_warehouse_platform.Controllers
 {
@@ -25,6 +26,7 @@ namespace pharmacy_warehouse_platform.Controllers
         }
 
         [Authorize]
+        [AllowPendingAccount]
         [HttpGet("me")]
         [ProducesResponseType(typeof(ApiResponse<CurrentUserResponseDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -128,6 +130,7 @@ namespace pharmacy_warehouse_platform.Controllers
         [ProducesResponseType(typeof(ApiResponse<LoginResponseDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> Login([FromBody] LoginRequestDto dto)
         {
             if (!ModelState.IsValid)
@@ -153,6 +156,7 @@ namespace pharmacy_warehouse_platform.Controllers
         [ProducesResponseType(typeof(ApiResponse<RefreshTokenResponseDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> Refresh([FromBody] RefreshTokenRequestDto dto)
         {
             if (!ModelState.IsValid)

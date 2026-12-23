@@ -8,6 +8,7 @@ using Pharmacy_Warehouse_Application.DTO.shared;
 using Pharmacy_Warehouse_Application.Interfaces.Authentication;
 using Pharmacy_Warehouse_Application.Interfaces.prescription;
 using pharmacy_warehouse_Domain.Enums.UserEnums;
+using pharmacy_warehouse_platform.Authorization;
 
 namespace pharmacy_warehouse_platform.Controllers
 {
@@ -27,6 +28,7 @@ namespace pharmacy_warehouse_platform.Controllers
         }
 
         [HttpPut("me")]
+        [AllowPendingAccount]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -43,6 +45,7 @@ namespace pharmacy_warehouse_platform.Controllers
         }
 
         [HttpPut("me/location")]
+        [AllowPendingAccount]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]

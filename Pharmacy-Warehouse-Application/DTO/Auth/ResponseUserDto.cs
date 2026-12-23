@@ -17,4 +17,5 @@ public  class ResponseUserDto
     public bool IsActiveUser { get; init; }
     public DateTime CreatedAt { get; init; }
     public DateTime? UpdatedAt { get; init; }
+    public DateTime? ReviewedAt { get; init; }
 }

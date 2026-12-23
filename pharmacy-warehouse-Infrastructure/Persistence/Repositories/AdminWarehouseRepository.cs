@@ -122,7 +122,8 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
                             ApprovalStatus = warehouse.ApprovalStatus,
                             IsActiveUser = warehouse.IsActiveUser,
                             CreatedAt = warehouse.CreatedAt,
-                            UpdatedAt = warehouse.UpdatedAt
+                            UpdatedAt = warehouse.UpdatedAt,
+                            ReviewedAt = warehouse.ReviewedAt
                         },
                         Warehouse = new WarehouseCurrentUserDetailsDto
                         {
@@ -139,7 +140,7 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
                             CommissionPercentage = warehouse.CommissionPercentage,
                             MinOrderAmount = warehouse.MinOrderAmount
                         },
-                        ReviewedAt = null
+                        ReviewedAt = warehouse.ReviewedAt
                     })
                     .FirstOrDefaultAsync(cancellationToken);
             }

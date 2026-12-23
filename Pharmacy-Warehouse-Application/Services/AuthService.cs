@@ -12,6 +12,7 @@ using Pharmacy_Warehouse_Application.Interfaces.currentuser;
 using Pharmacy_Warehouse_Application.Interfaces.imagestorage;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.Security;
+using pharmacy_warehouse_Domain.Enums.UserEnums;
 using pharmacy_warehouse_Domain.Models;
 
 namespace Pharmacy_Warehouse_Application.Services;
@@ -287,14 +288,15 @@ public sealed class AuthService : IAuthService
                 });
         }
 
-        if (!user.IsAccountActive())
+        var accountAccessFailure = GetAccountAccessFailure(user);
+        if (accountAccessFailure is not null)
         {
             return ServiceResult<LoginResponseDto>.Failure(
-                "The account is pending approval or inactive.",
+                accountAccessFailure,
                 403,
                 new Dictionary<string, string[]>
                 {
-                    ["account"] = ["The account is pending approval or inactive."]
+                    ["account"] = [accountAccessFailure]
                 });
         }
 
@@ -332,14 +334,26 @@ public sealed class AuthService : IAuthService
         }
 
         var user = await _identityUsers.FindByIdAsync(refreshToken.UserId);
-        if (user is null || !user.IsAccountActive())
+        if (user is null)
         {
             return ServiceResult<RefreshTokenResponseDto>.Failure(
-                "The account associated with this refresh token is unavailable.",
+                "The account associated with this refresh token was not found.",
                 401,
                 new Dictionary<string, string[]>
                 {
-                    ["refreshToken"] = ["The account associated with this refresh token is unavailable."]
+                    ["refreshToken"] = ["The account associated with this refresh token was not found."]
+                });
+        }
+
+        var accountAccessFailure = GetAccountAccessFailure(user);
+        if (accountAccessFailure is not null)
+        {
+            return ServiceResult<RefreshTokenResponseDto>.Failure(
+                accountAccessFailure,
+                403,
+                new Dictionary<string, string[]>
+                {
+                    ["account"] = [accountAccessFailure]
                 });
         }
 
@@ -381,6 +395,26 @@ public sealed class AuthService : IAuthService
     {
         userId = _currentUser.UserId ?? Guid.Empty;
         return _currentUser.IsAuthenticated && userId != Guid.Empty;
+    }
+
+    private static string? GetAccountAccessFailure(User user)
+    {
+        if (user.ApprovalStatus == ApprovalState.Rejected)
+            return "This account was rejected and cannot sign in. Contact support for assistance.";
+
+        if (user.ApprovalStatus == ApprovalState.Pending)
+            return null;
+
+        if (user.ApprovalStatus != ApprovalState.Approved)
+            return "This account cannot sign in because its approval status is unavailable.";
+
+        var accountIsInactive = !user.IsAccountActive()
+            || user is Pharmacy pharmacy && !pharmacy.IsActive
+            || user is Warehouse warehouse && !warehouse.IsActive;
+
+        return accountIsInactive
+            ? "This account is inactive and cannot sign in. Contact an administrator to reactivate it."
+            : null;
     }
 
     private async Task<ServiceResult<bool>> SavePatientChangesAsync(Patient patient, string successMessage)

@@ -24,6 +24,7 @@ using pharmacy_warehouse_Infrastructure.Persistence.Repositories;
 using pharmacy_warehouse_Infrastructure.Services;
 using pharmacy_warehouse_platform.Swagger;
 using pharmacy_warehouse_platform.Services;
+using pharmacy_warehouse_platform.Middleware;
 using Pharmacy_Warehouse_Application.Interfaces.admin_warehouse;
 
 namespace pharmacy_warehouse_platform
@@ -221,6 +222,7 @@ namespace pharmacy_warehouse_platform
 
             app.UseHttpsRedirection();
             app.UseAuthentication();
+            app.UseMiddleware<AccountApprovalMiddleware>();
             app.UseAuthorization();
 
             app.MapControllers();
