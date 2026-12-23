@@ -30,6 +30,8 @@ namespace Pharmacy_Warehouse_Application.Services
 
         public Task SendPharmacyAccountStatusAsync(string phoneNumber, string message, CancellationToken cancellationToken = default) => SendTemplateMessageAsync(phoneNumber, message, _options.PharmacyAccountStatusTemplateName, cancellationToken);
 
+        public Task SendWarehouseAccountStatusAsync(string phoneNumber, string message, CancellationToken cancellationToken = default) => SendTemplateMessageAsync(phoneNumber, message, _options.WarehouseAccountStatusTemplateName, cancellationToken);
+
         private async Task SendTemplateMessageAsync(string phoneNumber, string message, string templateName, CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(phoneNumber))

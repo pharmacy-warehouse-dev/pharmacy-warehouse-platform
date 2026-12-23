@@ -124,7 +124,7 @@ namespace pharmacy_warehouse_Infrastructure.Background
                 {
                     if (notification.User is Warehouse warehouse)
                     {
-                        await whatsappClient.SendWarehouseDisconnectedAsync(warehouse.WhatsappPhone, notification.Message, cancellationToken);
+                        await whatsappClient.SendWarehouseAccountStatusAsync(warehouse.WhatsappPhone, notification.Message, cancellationToken);
                     }
                     else if (notification.User is Pharmacy pharmacy)
                     {

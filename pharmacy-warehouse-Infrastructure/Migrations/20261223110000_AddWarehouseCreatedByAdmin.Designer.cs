@@ -1111,9 +1111,6 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_AspNetUsers_WarehouseMinOrderAmount", "\"MinOrderAmount\" >= 0");
 
-                            t.Property("CreatedByAdminId")
-                                .HasColumnName("Warehouse_CreatedByAdminId");
-
                             t.Property("DeactivationReason")
                                 .HasColumnName("Warehouse_DeactivationReason");
 

@@ -11,20 +11,20 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AddColumn<Guid>(
-                name: "Warehouse_CreatedByAdminId",
+                name: "CreatedByAdminId",
                 table: "AspNetUsers",
                 type: "uuid",
                 nullable: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_AspNetUsers_Warehouse_CreatedByAdminId",
+                name: "IX_AspNetUsers_CreatedByAdminId",
                 table: "AspNetUsers",
-                column: "Warehouse_CreatedByAdminId");
+                column: "CreatedByAdminId");
 
             migrationBuilder.AddForeignKey(
-                name: "FK_AspNetUsers_AspNetUsers_Warehouse_CreatedByAdminId",
+                name: "FK_AspNetUsers_AspNetUsers_CreatedByAdminId",
                 table: "AspNetUsers",
-                column: "Warehouse_CreatedByAdminId",
+                column: "CreatedByAdminId",
                 principalTable: "AspNetUsers",
                 principalColumn: "Id",
                 onDelete: ReferentialAction.SetNull);
@@ -34,15 +34,15 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropForeignKey(
-                name: "FK_AspNetUsers_AspNetUsers_Warehouse_CreatedByAdminId",
+                name: "FK_AspNetUsers_AspNetUsers_CreatedByAdminId",
                 table: "AspNetUsers");
 
             migrationBuilder.DropIndex(
-                name: "IX_AspNetUsers_Warehouse_CreatedByAdminId",
+                name: "IX_AspNetUsers_CreatedByAdminId",
                 table: "AspNetUsers");
 
             migrationBuilder.DropColumn(
-                name: "Warehouse_CreatedByAdminId",
+                name: "CreatedByAdminId",
                 table: "AspNetUsers");
         }
     }

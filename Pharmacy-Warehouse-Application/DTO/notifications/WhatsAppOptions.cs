@@ -26,6 +26,9 @@ namespace Pharmacy_Warehouse_Application.DTO.notifications
         public string PharmacyAccountStatusTemplateName { get; set; }
             = "pharmacy_account_status_update";
 
+        public string WarehouseAccountStatusTemplateName { get; set; }
+            = "warehouse_account_status_update";
+
         public string LanguageCode { get; set; }
             = "ar";
     }

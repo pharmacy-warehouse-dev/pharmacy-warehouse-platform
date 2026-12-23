@@ -14,5 +14,7 @@ namespace Pharmacy_Warehouse_Application.Interfaces.whatsappclient
             CancellationToken cancellationToken = default);
 
         Task SendPharmacyAccountStatusAsync(string phoneNumber, string message, CancellationToken cancellationToken = default);
+
+        Task SendWarehouseAccountStatusAsync(string phoneNumber, string message, CancellationToken cancellationToken = default);
     }
 }

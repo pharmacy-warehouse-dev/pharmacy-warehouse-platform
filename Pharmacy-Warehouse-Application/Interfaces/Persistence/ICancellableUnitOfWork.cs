@@ -14,5 +14,9 @@ namespace Pharmacy_Warehouse_Application.Interfaces.Persistence
     CancellationToken cancellationToken = default);
         Task<int> SaveChangesAsync(CancellationToken cancellationToken);
         Task ExecuteInTransactionAsync(Func<CancellationToken, Task> operation, CancellationToken cancellationToken = default);
+        Task<T> ExecuteInSerializableTransactionAsync<T>(
+    Func<CancellationToken, Task<T>> operation,
+    Func<T, bool> shouldCommit,
+    CancellationToken cancellationToken = default);
     }
 }

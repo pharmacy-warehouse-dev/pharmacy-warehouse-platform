@@ -267,53 +267,54 @@ public sealed class AdminService : IAdminService
         if (!_currentUser.IsAuthenticated || _currentUser.UserId is not Guid actingAdminId || actingAdminId == Guid.Empty)
             return ServiceResult<AdminAccountDetailsDto>.Failure("Authentication is required.", StatusCodes.Status401Unauthorized);
 
-        var actingAdmin = await _admins.GetByIdAsync(actingAdminId, cancellationToken);
-        if (actingAdmin is null || !actingAdmin.IsSuperAdmin() || !actingAdmin.IsAccountActive())
-            return ServiceResult<AdminAccountDetailsDto>.Failure("Only an active SuperAdmin can change admin roles.", StatusCodes.Status403Forbidden);
-
         if (request is null || !Enum.IsDefined(request.Role))
         {
             var errors = new Dictionary<string, string[]> { ["role"] = ["Choose a valid admin role."] };
             return ServiceResult<AdminAccountDetailsDto>.Failure("Admin role is invalid.", StatusCodes.Status400BadRequest, errors);
         }
 
-        var admin = await _admins.GetByIdAsync(id, cancellationToken);
-        if (admin is null)
-            return ServiceResult<AdminAccountDetailsDto>.Failure("Admin was not found.", StatusCodes.Status404NotFound);
-
-        if (admin.Id == actingAdminId && admin.Role != request.Role)
-            return ServiceResult<AdminAccountDetailsDto>.Failure("A SuperAdmin cannot demote their own account.", StatusCodes.Status409Conflict);
-
-        if (admin.IsSuperAdmin() && admin.IsAccountActive() && request.Role != AdminRole.SuperAdmin)
-        {
-            var activeSuperAdminCount = await _admins.CountAsync(_admins.Query().Where(candidate =>
-                candidate.Role == AdminRole.SuperAdmin &&
-                candidate.IsActiveUser &&
-                candidate.ApprovalStatus == ApprovalState.Approved), cancellationToken);
-
-            if (activeSuperAdminCount <= 1)
-                return ServiceResult<AdminAccountDetailsDto>.Failure("The last active SuperAdmin cannot be demoted.", StatusCodes.Status409Conflict);
-        }
-
         try
         {
-            var previousRole = admin.Role.ToString();
-            admin.ChangeRole(request.Role);
-            if (admin.Role.ToString() != previousRole)
-                await RecordAuditAsync(actingAdminId, "AdminRoleChanged", "Admin", admin.Id, previousRole, admin.Role.ToString(), null, cancellationToken);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
-        }
-        catch (ArgumentException exception)
-        {
-            var errors = new Dictionary<string, string[]> { ["role"] = [exception.Message] };
-            return ServiceResult<AdminAccountDetailsDto>.Failure("Admin role is invalid.", StatusCodes.Status400BadRequest, errors);
+            // Serializable so the last-SuperAdmin count and the demotion are atomic:
+            // two SuperAdmins demoting each other concurrently cannot both commit.
+            return await _unitOfWork.ExecuteInSerializableTransactionAsync(async transactionCancellationToken =>
+            {
+                var actingAdmin = await _admins.GetByIdAsync(actingAdminId, transactionCancellationToken);
+                if (actingAdmin is null || !actingAdmin.IsSuperAdmin() || !actingAdmin.IsAccountActive())
+                    return ServiceResult<AdminAccountDetailsDto>.Failure("Only an active SuperAdmin can change admin roles.", StatusCodes.Status403Forbidden);
+
+                var admin = await _admins.GetByIdAsync(id, transactionCancellationToken);
+                if (admin is null)
+                    return ServiceResult<AdminAccountDetailsDto>.Failure("Admin was not found.", StatusCodes.Status404NotFound);
+
+                if (admin.Id == actingAdminId && admin.Role != request.Role)
+                    return ServiceResult<AdminAccountDetailsDto>.Failure("A SuperAdmin cannot demote their own account.", StatusCodes.Status409Conflict);
+
+                if (admin.IsSuperAdmin() && admin.IsAccountActive() && request.Role != AdminRole.SuperAdmin &&
+                    await CountActiveSuperAdminsAsync(transactionCancellationToken) <= 1)
+                    return ServiceResult<AdminAccountDetailsDto>.Failure("The last active SuperAdmin cannot be demoted.", StatusCodes.Status409Conflict);
+
+                try
+                {
+                    var previousRole = admin.Role.ToString();
+                    admin.ChangeRole(request.Role);
+                    if (admin.Role.ToString() != previousRole)
+                        await RecordAuditAsync(actingAdminId, "AdminRoleChanged", "Admin", admin.Id, previousRole, admin.Role.ToString(), null, transactionCancellationToken);
+                    await _unitOfWork.SaveChangesAsync(transactionCancellationToken);
+                }
+                catch (ArgumentException exception)
+                {
+                    var errors = new Dictionary<string, string[]> { ["role"] = [exception.Message] };
+                    return ServiceResult<AdminAccountDetailsDto>.Failure("Admin role is invalid.", StatusCodes.Status400BadRequest, errors);
+                }
+
+                return ServiceResult<AdminAccountDetailsDto>.Success(MapAdminAccountDetails(admin), "Admin role changed successfully.");
+            }, result => result.Succeeded, cancellationToken);
         }
         catch (ConcurrencyConflictException)
         {
             return ServiceResult<AdminAccountDetailsDto>.Failure("The admin role was changed by another SuperAdmin. Refresh and try again.", StatusCodes.Status409Conflict);
         }
-
-        return ServiceResult<AdminAccountDetailsDto>.Success(MapAdminAccountDetails(admin), "Admin role changed successfully.");
     }
 
     public async Task<ServiceResult<AdminAccountStatusDto>> DeactivateAdminAsync(Guid id, DeactivateAccountDto request, CancellationToken cancellationToken = default)
@@ -321,58 +322,65 @@ public sealed class AdminService : IAdminService
         if (!_currentUser.IsAuthenticated || _currentUser.UserId is not Guid actingAdminId || actingAdminId == Guid.Empty)
             return ServiceResult<AdminAccountStatusDto>.Failure("Authentication is required.", StatusCodes.Status401Unauthorized);
 
-        var actingAdmin = await _admins.GetByIdAsync(actingAdminId, cancellationToken);
-        if (actingAdmin is null || !actingAdmin.IsSuperAdmin() || !actingAdmin.IsAccountActive())
-            return ServiceResult<AdminAccountStatusDto>.Failure("Only an active SuperAdmin can deactivate admin accounts.", StatusCodes.Status403Forbidden);
-
         if (request is null || string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length > 1000)
         {
             var errors = new Dictionary<string, string[]> { ["reason"] = ["Reason is required and must not exceed 1000 characters."] };
             return ServiceResult<AdminAccountStatusDto>.Failure("Validation failed.", StatusCodes.Status400BadRequest, errors);
         }
 
-        var admin = await _admins.GetByIdAsync(id, cancellationToken);
-        if (admin is null)
-            return ServiceResult<AdminAccountStatusDto>.Failure("Admin was not found.", StatusCodes.Status404NotFound);
-
-        if (admin.Id == actingAdminId)
-            return ServiceResult<AdminAccountStatusDto>.Failure("A SuperAdmin cannot deactivate their own account.", StatusCodes.Status409Conflict);
-
-        if (admin.IsSuperAdmin() && admin.IsAccountActive())
-        {
-            var activeSuperAdminCount = await _admins.CountAsync(_admins.Query().Where(candidate =>
-                candidate.Role == AdminRole.SuperAdmin &&
-                candidate.IsActiveUser &&
-                candidate.ApprovalStatus == ApprovalState.Approved), cancellationToken);
-
-            if (activeSuperAdminCount <= 1)
-                return ServiceResult<AdminAccountStatusDto>.Failure("The last active SuperAdmin cannot be deactivated.", StatusCodes.Status409Conflict);
-        }
-
         try
         {
-            var previousStatus = admin.IsActiveUser ? "Active" : "Inactive";
-            admin.Deactivate(request.Reason.Trim());
-            await _refreshTokens.RevokeAllForUserAsync(admin.Id, cancellationToken);
-            await RecordAuditAsync(actingAdminId, "AdminDeactivated", "Admin", admin.Id, previousStatus, "Inactive", request.Reason.Trim(), cancellationToken);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
-        }
-        catch (InvalidOperationException exception)
-        {
-            return ServiceResult<AdminAccountStatusDto>.Failure(exception.Message, StatusCodes.Status409Conflict);
-        }
-        catch (ArgumentException exception)
-        {
-            var errors = new Dictionary<string, string[]> { ["reason"] = [exception.Message] };
-            return ServiceResult<AdminAccountStatusDto>.Failure("Admin deactivation validation failed.", StatusCodes.Status400BadRequest, errors);
+            // Serializable so the last-SuperAdmin count and the deactivation are atomic:
+            // two SuperAdmins deactivating each other concurrently cannot both commit.
+            return await _unitOfWork.ExecuteInSerializableTransactionAsync(async transactionCancellationToken =>
+            {
+                var actingAdmin = await _admins.GetByIdAsync(actingAdminId, transactionCancellationToken);
+                if (actingAdmin is null || !actingAdmin.IsSuperAdmin() || !actingAdmin.IsAccountActive())
+                    return ServiceResult<AdminAccountStatusDto>.Failure("Only an active SuperAdmin can deactivate admin accounts.", StatusCodes.Status403Forbidden);
+
+                var admin = await _admins.GetByIdAsync(id, transactionCancellationToken);
+                if (admin is null)
+                    return ServiceResult<AdminAccountStatusDto>.Failure("Admin was not found.", StatusCodes.Status404NotFound);
+
+                if (admin.Id == actingAdminId)
+                    return ServiceResult<AdminAccountStatusDto>.Failure("A SuperAdmin cannot deactivate their own account.", StatusCodes.Status409Conflict);
+
+                if (admin.IsSuperAdmin() && admin.IsAccountActive() &&
+                    await CountActiveSuperAdminsAsync(transactionCancellationToken) <= 1)
+                    return ServiceResult<AdminAccountStatusDto>.Failure("The last active SuperAdmin cannot be deactivated.", StatusCodes.Status409Conflict);
+
+                try
+                {
+                    var previousStatus = admin.IsActiveUser ? "Active" : "Inactive";
+                    admin.Deactivate(request.Reason.Trim());
+                    await _refreshTokens.RevokeAllForUserAsync(admin.Id, transactionCancellationToken);
+                    await RecordAuditAsync(actingAdminId, "AdminDeactivated", "Admin", admin.Id, previousStatus, "Inactive", request.Reason.Trim(), transactionCancellationToken);
+                    await _unitOfWork.SaveChangesAsync(transactionCancellationToken);
+                }
+                catch (InvalidOperationException exception)
+                {
+                    return ServiceResult<AdminAccountStatusDto>.Failure(exception.Message, StatusCodes.Status409Conflict);
+                }
+                catch (ArgumentException exception)
+                {
+                    var errors = new Dictionary<string, string[]> { ["reason"] = [exception.Message] };
+                    return ServiceResult<AdminAccountStatusDto>.Failure("Admin deactivation validation failed.", StatusCodes.Status400BadRequest, errors);
+                }
+
+                return ServiceResult<AdminAccountStatusDto>.Success(MapAdminAccountStatus(admin), "Admin deactivated successfully.");
+            }, result => result.Succeeded, cancellationToken);
         }
         catch (ConcurrencyConflictException)
         {
             return ServiceResult<AdminAccountStatusDto>.Failure("The admin status changed by another SuperAdmin. Refresh and try again.", StatusCodes.Status409Conflict);
         }
-
-        return ServiceResult<AdminAccountStatusDto>.Success(MapAdminAccountStatus(admin), "Admin deactivated successfully.");
     }
+
+    private Task<int> CountActiveSuperAdminsAsync(CancellationToken cancellationToken) =>
+        _admins.CountAsync(_admins.Query().Where(candidate =>
+            candidate.Role == AdminRole.SuperAdmin &&
+            candidate.IsActiveUser &&
+            candidate.ApprovalStatus == ApprovalState.Approved), cancellationToken);
 
     public async Task<ServiceResult<AdminAccountStatusDto>> ReactivateAdminAsync(Guid id, CancellationToken cancellationToken = default)
     {

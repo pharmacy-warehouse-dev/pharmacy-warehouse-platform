@@ -55,11 +55,6 @@ namespace Pharmacy_Warehouse_Application.Services
             AdminWarehouseListQuery query,
             CancellationToken cancellationToken = default)
         {
-            var access = await AuthorizeSuperAdminAsync(cancellationToken);
-            if (!access.IsAuthorized)
-                return ServiceResult<PagedResponse<AdminWarehouseListItemDto>>.Failure(
-                    access.Message!, access.StatusCode);
-
             if (query is null)
                 return ServiceResult<PagedResponse<AdminWarehouseListItemDto>>.Failure(
                     "Query parameters are required.", 400);
@@ -73,11 +68,6 @@ namespace Pharmacy_Warehouse_Application.Services
             Guid id,
             CancellationToken cancellationToken = default)
         {
-            var access = await AuthorizeSuperAdminAsync(cancellationToken);
-            if (!access.IsAuthorized)
-                return ServiceResult<AdminWarehouseDetailsDto>.Failure(
-                    access.Message!, access.StatusCode);
-
             var warehouse = await _repository.GetDetailsByIdAsync(id, cancellationToken);
             if (warehouse is null)
                 return ServiceResult<AdminWarehouseDetailsDto>.Failure("Warehouse was not found.", 404);

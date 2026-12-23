@@ -122,6 +122,7 @@ namespace pharmacy_warehouse_Domain.Models
                     nameof(role));
 
             Role = role;
+            ConcurrencyStamp = Guid.NewGuid().ToString();
         }
 
         public bool IsSuperAdmin()
