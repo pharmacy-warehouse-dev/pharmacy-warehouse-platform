@@ -226,20 +226,25 @@ public sealed class AdminService : IAdminService
             return ServiceResult<AdminAccountDto>.Failure("Admin validation failed.", StatusCodes.Status400BadRequest, errors);
         }
 
-        var creation = await _identityUsers.CreateAsync(admin, dto.User.Password);
-        if (!creation.Succeeded)
+        return await _unitOfWork.ExecuteInTransactionAsync(async transactionCancellationToken =>
         {
-            var (message, statusCode) = creation.Failure switch
+            var creation = await _identityUsers.CreateAsync(admin, dto.User.Password);
+            if (!creation.Succeeded)
             {
-                IdentityUserOperationFailure.DuplicateEmail => ("Email is already in use.", StatusCodes.Status409Conflict),
-                IdentityUserOperationFailure.DuplicatePhone => ("Phone number is already in use.", StatusCodes.Status409Conflict),
-                _ => ("Admin account validation failed.", StatusCodes.Status400BadRequest)
-            };
+                var (message, statusCode) = creation.Failure switch
+                {
+                    IdentityUserOperationFailure.DuplicateEmail => ("Email is already in use.", StatusCodes.Status409Conflict),
+                    IdentityUserOperationFailure.DuplicatePhone => ("Phone number is already in use.", StatusCodes.Status409Conflict),
+                    _ => ("Admin account validation failed.", StatusCodes.Status400BadRequest)
+                };
 
-            return ServiceResult<AdminAccountDto>.Failure(message, statusCode, creation.Errors);
-        }
+                return ServiceResult<AdminAccountDto>.Failure(message, statusCode, creation.Errors);
+            }
 
-        return ServiceResult<AdminAccountDto>.Success(MapAdminAccount(admin), "Admin account created successfully.", StatusCodes.Status201Created);
+            await RecordAuditAsync(actingAdminId, "AdminCreated", "Admin", admin.Id, null, admin.ApprovalStatus.ToString(), null, transactionCancellationToken);
+            await _unitOfWork.SaveChangesAsync(transactionCancellationToken);
+            return ServiceResult<AdminAccountDto>.Success(MapAdminAccount(admin), "Admin account created successfully.", StatusCodes.Status201Created);
+        }, result => result.Succeeded, cancellationToken);
     }
 
     public Task<ServiceResult<AdminAccountDetailsDto>> ApproveAdminAsync(Guid id, CancellationToken cancellationToken = default) => ReviewAdminAsync(id, null, cancellationToken);
@@ -290,7 +295,10 @@ public sealed class AdminService : IAdminService
 
         try
         {
+            var previousRole = admin.Role.ToString();
             admin.ChangeRole(request.Role);
+            if (admin.Role.ToString() != previousRole)
+                await RecordAuditAsync(actingAdminId, "AdminRoleChanged", "Admin", admin.Id, previousRole, admin.Role.ToString(), null, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
         }
         catch (ArgumentException exception)
@@ -341,7 +349,9 @@ public sealed class AdminService : IAdminService
 
         try
         {
+            var previousStatus = admin.IsActiveUser ? "Active" : "Inactive";
             admin.Deactivate(request.Reason.Trim());
+            await RecordAuditAsync(actingAdminId, "AdminDeactivated", "Admin", admin.Id, previousStatus, "Inactive", request.Reason.Trim(), cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
         }
         catch (InvalidOperationException exception)
@@ -376,7 +386,9 @@ public sealed class AdminService : IAdminService
 
         try
         {
+            var previousStatus = admin.IsActiveUser ? "Active" : "Inactive";
             admin.Reactivate();
+            await RecordAuditAsync(actingAdminId, "AdminReactivated", "Admin", admin.Id, previousStatus, "Active", null, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
         }
         catch (InvalidOperationException exception)
@@ -503,6 +515,7 @@ public sealed class AdminService : IAdminService
 
         try
         {
+            var previousStatus = pharmacy.IsActive ? "Active" : "Inactive";
             string notificationMessage;
             if (deactivate)
             {
@@ -516,6 +529,7 @@ public sealed class AdminService : IAdminService
                 notificationMessage = $"Your pharmacy account '{pharmacy.Name}' has been reactivated. You can now use pharmacy services.";
             }
 
+            await RecordAuditAsync(adminId, deactivate ? "PharmacyDeactivated" : "PharmacyReactivated", "Pharmacy", pharmacy.Id, previousStatus, pharmacy.IsActive ? "Active" : "Inactive", deactivate ? deactivationReason : null, cancellationToken);
             await _notifications.AddNotificationAsync(Notification.CreateWhatsApp(pharmacy.Id, notificationMessage, DateTimeOffset.UtcNow), cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
         }
@@ -546,6 +560,7 @@ public sealed class AdminService : IAdminService
 
         try
         {
+            var previousStatus = pharmacy.ApprovalStatus.ToString();
             var notificationMessage = rejectionReason is null
                 ? $"Your pharmacy account '{pharmacy.Name}' has been approved. You can now use pharmacy services."
                 : $"Your pharmacy application '{pharmacy.Name}' was rejected. Reason: {rejectionReason}";
@@ -555,6 +570,7 @@ public sealed class AdminService : IAdminService
             else
                 pharmacy.Reject(adminId, rejectionReason);
 
+            await RecordAuditAsync(adminId, rejectionReason is null ? "PharmacyApproved" : "PharmacyRejected", "Pharmacy", pharmacy.Id, previousStatus, pharmacy.ApprovalStatus.ToString(), rejectionReason, cancellationToken);
             var notification = Notification.CreateWhatsApp(pharmacy.Id, notificationMessage, DateTimeOffset.UtcNow);
             await _notifications.AddNotificationAsync(notification, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -590,11 +606,13 @@ public sealed class AdminService : IAdminService
 
         try
         {
+            var previousStatus = admin.ApprovalStatus.ToString();
             if (rejectionReason is null)
                 admin.Approve(actingAdminId);
             else
                 admin.Reject(actingAdminId, rejectionReason);
 
+            await RecordAuditAsync(actingAdminId, rejectionReason is null ? "AdminApproved" : "AdminRejected", "Admin", admin.Id, previousStatus, admin.ApprovalStatus.ToString(), rejectionReason, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
         }
         catch (InvalidOperationException exception)
@@ -614,6 +632,9 @@ public sealed class AdminService : IAdminService
         var message = rejectionReason is null ? "Admin approved successfully." : "Admin rejected successfully.";
         return ServiceResult<AdminAccountDetailsDto>.Success(MapAdminAccountDetails(admin), message);
     }
+
+    private Task RecordAuditAsync(Guid actorAdminId, string action, string entityType, Guid entityId, string? beforeStatus, string? afterStatus, string? reason, CancellationToken cancellationToken) =>
+        _auditLogs.AddAsync(AdminAuditLog.Create(actorAdminId, action, entityType, entityId, beforeStatus, afterStatus, reason, _currentUser.IpAddress), cancellationToken);
 
     private static async Task<Dictionary<ApprovalState, int>> GetApprovalCountsAsync<TAccount>(ICancellableRepository<TAccount> repository, CancellationToken cancellationToken) where TAccount : User
     {

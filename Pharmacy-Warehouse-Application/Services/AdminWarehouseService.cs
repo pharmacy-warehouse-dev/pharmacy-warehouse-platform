@@ -30,19 +30,22 @@ namespace Pharmacy_Warehouse_Application.Services
         private readonly IIdentityUserService _identityUsers;
         private readonly ICurrentUserService _currentUser;
         private readonly ICancellableUnitOfWork _unitOfWork;
+        private readonly ICancellableRepository<AdminAuditLog> _auditLogs;
 
         public AdminWarehouseService(
             IAdminWarehouseRepository repository,
             IIdentityUserService identityUsers,
             ICurrentUserService currentUser,
             IImageStorageService imageStorage,
-            ICancellableUnitOfWork unitOfWork)
+            ICancellableUnitOfWork unitOfWork,
+            ICancellableRepository<AdminAuditLog> auditLogs)
         {
             _repository = repository;
             _identityUsers = identityUsers;
             _currentUser = currentUser;
             _imageStorage = imageStorage;
             _unitOfWork = unitOfWork;
+            _auditLogs = auditLogs;
         }
 
         public async Task<ServiceResult<PagedResponse<AdminWarehouseListItemDto>>> GetAllAsync(
@@ -140,6 +143,7 @@ namespace Pharmacy_Warehouse_Application.Services
                             warehouse,
                             access.AdminId!.Value);
                         await _repository.AddServiceAreaAsync(serviceArea, transactionCancellationToken);
+                        await RecordAuditAsync(access.AdminId!.Value, "WarehouseCreated", "Warehouse", warehouse.Id, null, warehouse.ApprovalStatus.ToString(), null, transactionCancellationToken);
                         await _unitOfWork.SaveChangesAsync(transactionCancellationToken);
                     }
                     catch (ArgumentException exception)
@@ -198,7 +202,9 @@ namespace Pharmacy_Warehouse_Application.Services
 
             try
             {
+                var previousStatus = warehouse.ApprovalStatus.ToString();
                 warehouse.Approve(access.AdminId!.Value);
+                await RecordAuditAsync(access.AdminId!.Value, "WarehouseApproved", "Warehouse", warehouse.Id, previousStatus, warehouse.ApprovalStatus.ToString(), null, cancellationToken);
             }
             catch (InvalidOperationException exception)
             {
@@ -243,7 +249,9 @@ namespace Pharmacy_Warehouse_Application.Services
 
             try
             {
+                var previousStatus = warehouse.ApprovalStatus.ToString();
                 warehouse.Reject(access.AdminId!.Value, dto.Reason);
+                await RecordAuditAsync(access.AdminId!.Value, "WarehouseRejected", "Warehouse", warehouse.Id, previousStatus, warehouse.ApprovalStatus.ToString(), dto.Reason.Trim(), cancellationToken);
             }
             catch (InvalidOperationException exception)
             {
@@ -289,7 +297,9 @@ namespace Pharmacy_Warehouse_Application.Services
 
             try
             {
+                var previousStatus = warehouse.IsActive ? "Active" : "Inactive";
                 warehouse.Deactivate(dto.Reason);
+                await RecordAuditAsync(access.AdminId!.Value, "WarehouseDeactivated", "Warehouse", warehouse.Id, previousStatus, "Inactive", dto.Reason.Trim(), cancellationToken);
             }
             catch (InvalidOperationException exception)
             {
@@ -322,7 +332,9 @@ namespace Pharmacy_Warehouse_Application.Services
 
             try
             {
+                var previousStatus = warehouse.IsActive ? "Active" : "Inactive";
                 warehouse.Reactivate();
+                await RecordAuditAsync(access.AdminId!.Value, "WarehouseReactivated", "Warehouse", warehouse.Id, previousStatus, "Active", null, cancellationToken);
             }
             catch (InvalidOperationException exception)
             {
@@ -336,6 +348,9 @@ namespace Pharmacy_Warehouse_Application.Services
             await _repository.SaveChangesWithWhatsAppNotificationAsync(notification, cancellationToken);
             return ServiceResult<bool>.Success(true, "Warehouse reactivated successfully.");
         }
+
+        private Task RecordAuditAsync(Guid actorAdminId, string action, string entityType, Guid entityId, string? beforeStatus, string? afterStatus, string? reason, CancellationToken cancellationToken) =>
+            _auditLogs.AddAsync(AdminAuditLog.Create(actorAdminId, action, entityType, entityId, beforeStatus, afterStatus, reason, _currentUser.IpAddress), cancellationToken);
 
         private WarehouseServiceArea CreateAndApproveServiceArea(
     CreateWarehouseServiceAreaDto dto,
