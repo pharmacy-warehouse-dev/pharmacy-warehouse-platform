@@ -172,6 +172,34 @@ namespace pharmacy_warehouse_platform
                     IssuerSigningKey = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(
                         System.Text.Encoding.UTF8.GetBytes(jwtOptions.SecretKey)),
                     ClockSkew = TimeSpan.Zero
+                }; 
+                options.Events = new JwtBearerEvents
+                {
+                    OnChallenge = async context =>
+                    {
+                        context.HandleResponse();
+
+                        if (context.Response.HasStarted)
+                            return;
+
+                        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                        await context.Response.WriteAsJsonAsync(
+                            ApiResponse.Failure(
+                                StatusCodes.Status401Unauthorized,
+                                "Authentication is required."));
+                    },
+
+                    OnForbidden = async context =>
+                    {
+                        if (context.Response.HasStarted)
+                            return;
+
+                        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                        await context.Response.WriteAsJsonAsync(
+                            ApiResponse.Failure(
+                                StatusCodes.Status403Forbidden,
+                                "You do not have permission to access this resource."));
+                    }
                 };
             });
             builder.Services.AddAuthorization();
@@ -202,15 +230,30 @@ namespace pharmacy_warehouse_platform
             });
 
             var app = builder.Build();
-
             await using (var scope = app.Services.CreateAsyncScope())
             {
-                await DatabaseSeeder.SeedAsync(
+                // 1. Create Identity roles
+                await DatabaseSeeder.SeedRolesOnlyAsync(
+                    scope.ServiceProvider);
+
+                // 2. Create the first production SuperAdmin if enabled
+                await DatabaseSeeder.BootstrapFirstSuperAdminAsync(
                     scope.ServiceProvider,
-                    app.Environment.IsDevelopment(),
-                    builder.Configuration["SeedData:PharmacyPassword"],
-                    builder.Configuration["SeedData:PatientPassword"],
-                    builder.Configuration["SeedData:AdminPassword"]);
+                    builder.Configuration);
+
+                // 3. Seed demo accounts only in Development
+                if (app.Environment.IsDevelopment())
+                {
+                    await DatabaseSeeder.SeedAsync(
+                        scope.ServiceProvider,
+                        seedDemoPharmacies: true,
+                        demoPharmacyPassword:
+                            builder.Configuration["SeedData:PharmacyPassword"],
+                        demoPatientPassword:
+                            builder.Configuration["SeedData:PatientPassword"],
+                        demoAdminPassword:
+                            builder.Configuration["SeedData:AdminPassword"]);
+                }
             }
 
             // Configure the HTTP request pipeline.

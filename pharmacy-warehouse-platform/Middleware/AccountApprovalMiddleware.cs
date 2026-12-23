@@ -17,10 +17,13 @@ public sealed class AccountApprovalMiddleware
         _next = next;
     }
 
-    public async Task InvokeAsync(HttpContext context, IIdentityUserService identityUsers)
+    public async Task InvokeAsync(
+        HttpContext context,
+        IIdentityUserService identityUsers)
     {
         var endpoint = context.GetEndpoint();
-        if (endpoint is null ||
+
+         if (endpoint is null ||
             endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null ||
             endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Count == 0 ||
             context.User.Identity?.IsAuthenticated != true)
@@ -29,21 +32,44 @@ public sealed class AccountApprovalMiddleware
             return;
         }
 
-        var userIdValue = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+         var userIdValue =
+            context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
         if (!Guid.TryParse(userIdValue, out var userId))
         {
-            await _next(context);
+            await WriteFailureAsync(
+                context,
+                StatusCodes.Status401Unauthorized,
+                "Authenticated account was not found.");
+
             return;
         }
 
-        var user = await identityUsers.FindByIdAsync(userId);
+         var user = await identityUsers.FindByIdAsync(userId);
+
         if (user is null)
         {
-            await WriteFailureAsync(context, StatusCodes.Status401Unauthorized, "Authenticated account was not found.");
+            await WriteFailureAsync(
+                context,
+                StatusCodes.Status401Unauthorized,
+                "Authenticated account was not found.");
+
             return;
         }
 
-        if (user.ApprovalStatus == ApprovalState.Pending &&
+     
+        if (user is Admin admin &&
+            !HasCurrentAdminRoleClaim(context.User, admin.Role))
+        {
+            await WriteFailureAsync(
+                context,
+                StatusCodes.Status401Unauthorized,
+                "Admin role changed. Refresh your access token and try again.");
+
+            return;
+        }
+
+         if (user.ApprovalStatus == ApprovalState.Pending &&
             endpoint.Metadata.GetMetadata<AllowPendingAccountAttribute>() is not null)
         {
             await _next(context);
@@ -51,38 +77,87 @@ public sealed class AccountApprovalMiddleware
         }
 
         var failureMessage = GetAccessFailure(user);
+
         if (failureMessage is not null)
         {
-            await WriteFailureAsync(context, StatusCodes.Status403Forbidden, failureMessage);
+            await WriteFailureAsync(
+                context,
+                StatusCodes.Status403Forbidden,
+                failureMessage);
+
             return;
         }
 
         await _next(context);
     }
 
+    private static bool HasCurrentAdminRoleClaim(
+        ClaimsPrincipal principal,
+        AdminRole currentRole)
+    {
+      
+        var adminRoleClaims = principal
+            .FindAll(ClaimTypes.Role)
+            .Select(claim => claim.Value)
+            .Where(value =>
+                Enum.TryParse<AdminRole>(
+                    value,
+                    ignoreCase: true,
+                    out _))
+            .ToArray();
+ 
+        return adminRoleClaims.Length == 1 &&
+               Enum.TryParse<AdminRole>(
+                   adminRoleClaims[0],
+                   ignoreCase: true,
+                   out var tokenRole) &&
+               tokenRole == currentRole;
+    }
+
     private static string? GetAccessFailure(User user)
     {
         if (user.ApprovalStatus == ApprovalState.Pending)
-            return "Your account is pending approval. Operational access is unavailable until it is approved.";
+        {
+            return
+                "Your account is pending approval. " +
+                "Operational access is unavailable until it is approved.";
+        }
 
         if (user.ApprovalStatus == ApprovalState.Rejected)
-            return "Your account was rejected and cannot access this resource. Contact support for assistance.";
+        {
+            return
+                "Your account was rejected and cannot access this resource. " +
+                "Contact support for assistance.";
+        }
 
         if (user.ApprovalStatus != ApprovalState.Approved)
-            return "Your account approval status does not allow access to this resource.";
+        {
+            return
+                "Your account approval status does not allow access to this resource.";
+        }
 
-        var accountIsInactive = !user.IsAccountActive()
+        var accountIsInactive =
+            !user.IsAccountActive()
             || user is Pharmacy pharmacy && !pharmacy.IsActive
             || user is Warehouse warehouse && !warehouse.IsActive;
 
-        return accountIsInactive
-            ? "Your account is inactive and cannot access this resource. Contact an administrator to reactivate it."
-            : null;
+        if (accountIsInactive)
+        {
+            return
+                "Your account is inactive and cannot access this resource. " +
+                "Contact an administrator to reactivate it.";
+        }
+
+        return null;
     }
 
-    private static async Task WriteFailureAsync(HttpContext context, int statusCode, string message)
+    private static async Task WriteFailureAsync(
+        HttpContext context,
+        int statusCode,
+        string message)
     {
         context.Response.StatusCode = statusCode;
+
         await context.Response.WriteAsJsonAsync(
             ApiResponse.Failure(statusCode, message),
             cancellationToken: context.RequestAborted);
