@@ -31,6 +31,48 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [HttpGet("admins")]
+    [ProducesResponseType(typeof(ApiResponse<PagedResponse<AdminAccountDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetAdmins([FromQuery] AdminAccountListQuery query, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        var result = await _adminService.GetAdminsAsync(query, cancellationToken);
+        return ToActionResult(result);
+    }
+
+    [HttpGet("admins/{id:guid}")]
+    [ProducesResponseType(typeof(ApiResponse<AdminAccountDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetAdminDetails(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _adminService.GetAdminDetailsAsync(id, cancellationToken);
+        return ToActionResult(result);
+    }
+
+    [HttpPost("admins")]
+    [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<AdminAccountDto>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateAdmin([FromBody] CreateAdminDto request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        var result = await _adminService.CreateAdminAsync(request, cancellationToken);
+        return ToActionResult(result);
+    }
+
     [HttpGet("pharmacies")]
     [ProducesResponseType(typeof(ApiResponse<PagedResponse<AdminPharmacyListItemDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]

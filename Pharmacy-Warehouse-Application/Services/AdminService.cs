@@ -5,6 +5,8 @@ using Pharmacy_Warehouse_Application.DTO.Admin;
 using Pharmacy_Warehouse_Application.DTO.Auth;
 using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using Pharmacy_Warehouse_Application.DTO.shared;
+using Pharmacy_Warehouse_Application.Enums;
+using Pharmacy_Warehouse_Application.Interfaces.Authentication;
 using Pharmacy_Warehouse_Application.Interfaces.Admin;
 using Pharmacy_Warehouse_Application.Interfaces.currentuser;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
@@ -21,17 +23,21 @@ public sealed class AdminService : IAdminService
     private readonly ICancellableRepository<Admin> _admins;
     private readonly IMapper _mapper;
     private readonly ICurrentUserService _currentUser;
+    private readonly IIdentityUserService _identityUsers;
     private readonly INotificationRepository _notifications;
     private readonly IPrescriptionRequestRepository _prescriptionRequests;
     private readonly ICancellableUnitOfWork _unitOfWork;
 
-    public AdminService(ICancellableRepository<Pharmacy> pharmacies, ICancellableRepository<Warehouse> warehouses, ICancellableRepository<Admin> admins, IMapper mapper, ICurrentUserService currentUser, INotificationRepository notifications, IPrescriptionRequestRepository prescriptionRequests, ICancellableUnitOfWork unitOfWork)
+    public AdminService(ICancellableRepository<Pharmacy> pharmacies, ICancellableRepository<Warehouse> warehouses,
+        ICancellableRepository<Admin> admins, IMapper mapper, ICurrentUserService currentUser, IIdentityUserService identityUsers,
+        INotificationRepository notifications, IPrescriptionRequestRepository prescriptionRequests, ICancellableUnitOfWork unitOfWork)
     {
         _pharmacies = pharmacies;
         _warehouses = warehouses;
         _admins = admins;
         _mapper = mapper;
         _currentUser = currentUser;
+        _identityUsers = identityUsers;
         _notifications = notifications;
         _prescriptionRequests = prescriptionRequests;
         _unitOfWork = unitOfWork;
@@ -57,6 +63,108 @@ public sealed class AdminService : IAdminService
         };
 
         return ServiceResult<AdminSummaryDto>.Success(summary, "Admin summary retrieved successfully.");
+    }
+
+    public async Task<ServiceResult<PagedResponse<AdminAccountDto>>> GetAdminsAsync(AdminAccountListQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var validationErrors = ValidateAdminAccountListQuery(query);
+        if (validationErrors.Count > 0)
+            return ServiceResult<PagedResponse<AdminAccountDto>>.Failure("Validation failed.", StatusCodes.Status400BadRequest, validationErrors);
+
+        var adminsQuery = _admins.Query();
+        if (query.Status is { } status)
+            adminsQuery = adminsQuery.Where(admin => admin.ApprovalStatus == status);
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var search = query.Search.Trim().ToLower();
+            adminsQuery = adminsQuery.Where(admin =>
+                admin.FirstName.ToLower().Contains(search)
+                || admin.LastName.ToLower().Contains(search)
+                || (admin.FirstName + " " + admin.LastName).ToLower().Contains(search)
+                || (admin.Email != null && admin.Email.ToLower().Contains(search))
+                || (admin.PhoneNumber != null && admin.PhoneNumber.ToLower().Contains(search)));
+        }
+
+        var totalCount = await _admins.CountAsync(adminsQuery, cancellationToken);
+        var skip = (int)Math.Min((long)(query.PageNumber - 1) * query.PageSize, int.MaxValue);
+        var itemsQuery = adminsQuery
+            .OrderByDescending(admin => admin.CreatedAt)
+            .ThenByDescending(admin => admin.Id)
+            .Skip(skip)
+            .Take(query.PageSize);
+        var admins = await _admins.ToListAsync(itemsQuery, cancellationToken);
+        var items = admins.Select(MapAdminAccount).ToList();
+
+        var page = new PagedResponse<AdminAccountDto>
+        {
+            Items = items,
+            PageNumber = query.PageNumber,
+            PageSize = query.PageSize,
+            TotalCount = totalCount
+        };
+
+        return ServiceResult<PagedResponse<AdminAccountDto>>.Success(page, "Admins retrieved successfully.");
+    }
+
+    public async Task<ServiceResult<AdminAccountDto>> GetAdminDetailsAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var admin = await _admins.GetByIdAsync(id, cancellationToken);
+        if (admin is null)
+            return ServiceResult<AdminAccountDto>.Failure("Admin was not found.", StatusCodes.Status404NotFound);
+
+        return ServiceResult<AdminAccountDto>.Success(MapAdminAccount(admin), "Admin details retrieved successfully.");
+    }
+
+    public async Task<ServiceResult<AdminAccountDto>> CreateAdminAsync(CreateAdminDto dto, CancellationToken cancellationToken = default)
+    {
+        if (!_currentUser.IsAuthenticated || _currentUser.UserId is not Guid actingAdminId || actingAdminId == Guid.Empty)
+            return ServiceResult<AdminAccountDto>.Failure("Authentication is required.", StatusCodes.Status401Unauthorized);
+
+        var actingAdmin = await _admins.GetByIdAsync(actingAdminId, cancellationToken);
+        if (actingAdmin is null || !actingAdmin.IsSuperAdmin() || !actingAdmin.IsAccountActive())
+            return ServiceResult<AdminAccountDto>.Failure("Only an active SuperAdmin can create admin accounts.", StatusCodes.Status403Forbidden);
+
+        if (dto?.User is null)
+        {
+            var errors = new Dictionary<string, string[]> { ["user"] = ["Admin user details are required."] };
+            return ServiceResult<AdminAccountDto>.Failure("Validation failed.", StatusCodes.Status400BadRequest, errors);
+        }
+
+        if (!Enum.IsDefined(dto.Role))
+        {
+            var errors = new Dictionary<string, string[]> { ["role"] = ["Choose a valid admin role."] };
+            return ServiceResult<AdminAccountDto>.Failure("Admin role is invalid.", StatusCodes.Status400BadRequest, errors);
+        }
+
+        Admin admin;
+        try
+        {
+            admin = new Admin(dto.User.Email!, dto.User.PhoneNumber, dto.User.FirstName, dto.User.LastName, dto.Role);
+            admin.Approve(actingAdminId);
+        }
+        catch (ArgumentException exception)
+        {
+            var errors = new Dictionary<string, string[]> { ["admin"] = [exception.Message] };
+            return ServiceResult<AdminAccountDto>.Failure("Admin validation failed.", StatusCodes.Status400BadRequest, errors);
+        }
+
+        var creation = await _identityUsers.CreateAsync(admin, dto.User.Password);
+        if (!creation.Succeeded)
+        {
+            var (message, statusCode) = creation.Failure switch
+            {
+                IdentityUserOperationFailure.DuplicateEmail => ("Email is already in use.", StatusCodes.Status409Conflict),
+                IdentityUserOperationFailure.DuplicatePhone => ("Phone number is already in use.", StatusCodes.Status409Conflict),
+                _ => ("Admin account validation failed.", StatusCodes.Status400BadRequest)
+            };
+
+            return ServiceResult<AdminAccountDto>.Failure(message, statusCode, creation.Errors);
+        }
+
+        return ServiceResult<AdminAccountDto>.Success(MapAdminAccount(admin), "Admin account created successfully.", StatusCodes.Status201Created);
     }
 
     public async Task<ServiceResult<PagedResponse<AdminPharmacyListItemDto>>> GetPharmaciesAsync(AccountListQuery query, CancellationToken cancellationToken = default)
@@ -275,12 +383,33 @@ public sealed class AdminService : IAdminService
         }
     };
 
+    private AdminAccountDto MapAdminAccount(Admin admin) => new()
+    {
+        User = _mapper.Map<ResponseUserDto>((User)admin),
+        Role = admin.Role
+    };
+
     private static AdminPharmacyStatusDto MapPharmacyStatus(Pharmacy pharmacy) => new()
     {
         Id = pharmacy.Id,
         IsActive = pharmacy.IsActive,
         DeactivationReason = pharmacy.DeactivationReason
     };
+
+    private static Dictionary<string, string[]> ValidateAdminAccountListQuery(AdminAccountListQuery query)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (query.PageNumber < 1)
+            errors["pageNumber"] = ["Page number must be at least 1."];
+
+        if (query.PageSize is < 1 or > 100)
+            errors["pageSize"] = ["Page size must be between 1 and 100."];
+
+        if (query.Status is { } status && !Enum.IsDefined(status))
+            errors["status"] = ["Status must be Pending, Approved, or Rejected."];
+
+        return errors;
+    }
 
     private static Dictionary<string, string[]> ValidateAccountListQuery(AccountListQuery query)
     {

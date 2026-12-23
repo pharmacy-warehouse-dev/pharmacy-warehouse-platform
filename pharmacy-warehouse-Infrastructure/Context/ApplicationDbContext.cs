@@ -156,6 +156,13 @@ public sealed class ApplicationDbContext
     {
         var entity = modelBuilder.Entity<Admin>();
         entity.Property(x => x.Role).HasConversion<int>().IsRequired();
+        entity.Property(x => x.ReviewedByAdminId).IsRequired(false);
+        entity.Property(x => x.RejectionReason).HasMaxLength(1000).IsRequired(false);
+        entity.HasIndex(x => x.ReviewedByAdminId);
+        entity.HasOne(x => x.ReviewedByAdmin)
+            .WithMany()
+            .HasForeignKey(x => x.ReviewedByAdminId)
+            .OnDelete(DeleteBehavior.SetNull);
        // entity.HasCheckConstraint("CK_AspNetUsers_AdminRole", "\"Role\" IN (1, 2, 3)");
     }
 

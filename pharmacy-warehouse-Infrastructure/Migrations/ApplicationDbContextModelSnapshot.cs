@@ -771,10 +771,19 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                 {
                     b.HasBaseType("pharmacy_warehouse_Domain.Models.User");
 
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid?>("ReviewedByAdminId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Role")
                         .HasColumnType("integer");
 
-                    b.ToTable(t =>
+                    b.HasIndex("ReviewedByAdminId");
+
+                    b.ToTable("AspNetUsers", t =>
                         {
                             t.HasCheckConstraint("CK_AspNetUsers_AccountType", "\"AccountType\" IN (1, 2, 3, 4)");
 
@@ -789,6 +798,12 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                             t.HasCheckConstraint("CK_AspNetUsers_WarehouseCommissionPercentage", "\"CommissionPercentage\" BETWEEN 0 AND 100");
 
                             t.HasCheckConstraint("CK_AspNetUsers_WarehouseMinOrderAmount", "\"MinOrderAmount\" >= 0");
+
+                            t.Property("RejectionReason")
+                                .HasColumnName("Admin_RejectionReason");
+
+                            t.Property("ReviewedByAdminId")
+                                .HasColumnName("Admin_ReviewedByAdminId");
                         });
 
                     b.HasDiscriminator().HasValue("Admin");
@@ -1219,6 +1234,16 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Navigation("ReviewedByAdmin");
 
                     b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Admin", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Admin", "ReviewedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByAdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ReviewedByAdmin");
                 });
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Pharmacy", b =>

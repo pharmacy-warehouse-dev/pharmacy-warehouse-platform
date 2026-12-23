@@ -26,6 +26,46 @@ namespace pharmacy_warehouse_Domain.Models
 
         public AdminRole Role { get; private set; }
 
+        public Guid? ReviewedByAdminId { get; private set; }
+
+        public string? RejectionReason { get; private set; }
+
+        public Admin? ReviewedByAdmin { get; private set; }
+
+        public void Approve(Guid reviewedByAdminId)
+        {
+            EnsureReviewer(reviewedByAdminId);
+
+            if (ApprovalStatus != ApprovalState.Pending)
+                throw new InvalidOperationException("Only pending admins can be approved.");
+
+            ApproveRegistration();
+            if (!IsActiveUser)
+                base.Activate();
+
+            ReviewedByAdminId = reviewedByAdminId;
+            RejectionReason = null;
+        }
+
+        public void Reject(Guid reviewedByAdminId, string reason)
+        {
+            EnsureReviewer(reviewedByAdminId);
+
+            if (ApprovalStatus != ApprovalState.Pending)
+                throw new InvalidOperationException("Only pending admins can be rejected.");
+
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ArgumentException("Rejection reason is required.", nameof(reason));
+
+            var normalizedReason = reason.Trim();
+            if (normalizedReason.Length > 1000)
+                throw new ArgumentException("Rejection reason cannot exceed 1000 characters.", nameof(reason));
+
+            RejectRegistration();
+            ReviewedByAdminId = reviewedByAdminId;
+            RejectionReason = normalizedReason;
+        }
+
         public void ChangeRole(AdminRole role)
         {
             if (!Enum.IsDefined(role))
@@ -49,6 +89,15 @@ namespace pharmacy_warehouse_Domain.Models
         public bool IsSupportAdmin()
         {
             return Role == AdminRole.SupportAdmin;
+        }
+
+        private void EnsureReviewer(Guid reviewedByAdminId)
+        {
+            if (reviewedByAdminId == Guid.Empty)
+                throw new ArgumentException("Reviewer admin id is required.", nameof(reviewedByAdminId));
+
+            if (reviewedByAdminId == Id)
+                throw new InvalidOperationException("An admin cannot review their own account.");
         }
     }
 }

@@ -254,7 +254,10 @@ public sealed class AuthService : IAuthService
             case Admin admin:
                 response.Admin = new AdminCurrentUserDetailsDto
                 {
-                    Role = admin.Role
+                    Role = admin.Role,
+                    ReviewedByAdminId = admin.ReviewedByAdminId,
+                    RejectionReason = admin.RejectionReason,
+                    ReviewedAt = admin.ReviewedAt
                 };
                 break;
 
