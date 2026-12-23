@@ -208,7 +208,8 @@ namespace pharmacy_warehouse_platform
                     scope.ServiceProvider,
                     app.Environment.IsDevelopment(),
                     builder.Configuration["SeedData:PharmacyPassword"],
-                    builder.Configuration["SeedData:PatientPassword"]);
+                    builder.Configuration["SeedData:PatientPassword"],
+                    builder.Configuration["SeedData:AdminPassword"]);
             }
 
             // Configure the HTTP request pipeline.
