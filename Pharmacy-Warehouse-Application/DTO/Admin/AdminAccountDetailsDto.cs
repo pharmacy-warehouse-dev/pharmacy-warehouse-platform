@@ -9,5 +9,6 @@ public sealed class AdminAccountDetailsDto
     public AdminRole Role { get; init; }
     public Guid? ReviewedByAdminId { get; init; }
     public string? RejectionReason { get; init; }
+    public string? DeactivationReason { get; init; }
     public DateTime? ReviewedAt { get; init; }
 }

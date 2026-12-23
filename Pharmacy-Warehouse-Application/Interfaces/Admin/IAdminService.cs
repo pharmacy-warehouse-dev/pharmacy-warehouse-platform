@@ -18,6 +18,12 @@ public interface IAdminService
 
     Task<ServiceResult<AdminAccountDetailsDto>> RejectAdminAsync(Guid id, RejectAccountDto request, CancellationToken cancellationToken = default);
 
+    Task<ServiceResult<AdminAccountDetailsDto>> ChangeAdminRoleAsync(Guid id, ChangeAdminRoleDto request, CancellationToken cancellationToken = default);
+
+    Task<ServiceResult<AdminAccountStatusDto>> DeactivateAdminAsync(Guid id, DeactivateAccountDto request, CancellationToken cancellationToken = default);
+
+    Task<ServiceResult<AdminAccountStatusDto>> ReactivateAdminAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task<ServiceResult<PagedResponse<AdminPharmacyListItemDto>>> GetPharmaciesAsync(AccountListQuery query, CancellationToken cancellationToken = default);
 
     Task<ServiceResult<AdminPharmacyDetailDto>> GetPharmacyDetailsAsync(Guid id, CancellationToken cancellationToken = default);

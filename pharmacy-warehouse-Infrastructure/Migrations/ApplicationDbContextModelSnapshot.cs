@@ -771,6 +771,10 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                 {
                     b.HasBaseType("pharmacy_warehouse_Domain.Models.User");
 
+                    b.Property<string>("DeactivationReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
                     b.Property<string>("RejectionReason")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
@@ -798,6 +802,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                             t.HasCheckConstraint("CK_AspNetUsers_WarehouseCommissionPercentage", "\"CommissionPercentage\" BETWEEN 0 AND 100");
 
                             t.HasCheckConstraint("CK_AspNetUsers_WarehouseMinOrderAmount", "\"MinOrderAmount\" >= 0");
+
+                            t.Property("DeactivationReason")
+                                .HasColumnName("Admin_DeactivationReason");
 
                             t.Property("RejectionReason")
                                 .HasColumnName("Admin_RejectionReason");

@@ -104,6 +104,55 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [HttpPut("admins/{id:guid}/role")]
+    [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<AdminAccountDetailsDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ChangeAdminRole(Guid id, [FromBody] ChangeAdminRoleDto request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        var result = await _adminService.ChangeAdminRoleAsync(id, request, cancellationToken);
+        return ToActionResult(result);
+    }
+
+    [HttpPost("admins/{id:guid}/deactivate")]
+    [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<AdminAccountStatusDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeactivateAdmin(Guid id, [FromBody] DeactivateAccountDto request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        var result = await _adminService.DeactivateAdminAsync(id, request, cancellationToken);
+        return ToActionResult(result);
+    }
+
+    [HttpPost("admins/{id:guid}/reactivate")]
+    [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
+    [ProducesResponseType(typeof(ApiResponse<AdminAccountStatusDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ReactivateAdmin(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _adminService.ReactivateAdminAsync(id, cancellationToken);
+        return ToActionResult(result);
+    }
+
     [HttpGet("pharmacies")]
     [ProducesResponseType(typeof(ApiResponse<PagedResponse<AdminPharmacyListItemDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]

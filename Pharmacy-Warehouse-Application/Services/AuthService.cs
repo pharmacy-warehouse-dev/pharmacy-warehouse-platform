@@ -257,6 +257,7 @@ public sealed class AuthService : IAuthService
                     Role = admin.Role,
                     ReviewedByAdminId = admin.ReviewedByAdminId,
                     RejectionReason = admin.RejectionReason,
+                    DeactivationReason = admin.DeactivationReason,
                     ReviewedAt = admin.ReviewedAt
                 };
                 break;

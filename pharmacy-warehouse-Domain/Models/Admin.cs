@@ -31,6 +31,8 @@ namespace pharmacy_warehouse_Domain.Models
 
         public string? RejectionReason { get; private set; }
 
+        public string? DeactivationReason { get; private set; }
+
         public Admin? ReviewedByAdmin { get; private set; }
 
         public void Approve(Guid reviewedByAdminId)
@@ -68,6 +70,38 @@ namespace pharmacy_warehouse_Domain.Models
 
             ReviewedByAdminId = reviewedByAdminId;
             RejectionReason = normalizedReason;
+        }
+
+        public void Deactivate(string reason)
+        {
+            if (ApprovalStatus != ApprovalState.Approved)
+                throw new InvalidOperationException("Only approved admin accounts can be deactivated.");
+
+            if (!IsActiveUser)
+                throw new InvalidOperationException("Admin account is already inactive.");
+
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ArgumentException("Deactivation reason is required.", nameof(reason));
+
+            var normalizedReason = reason.Trim();
+            if (normalizedReason.Length > 1000)
+                throw new ArgumentException("Deactivation reason cannot exceed 1000 characters.", nameof(reason));
+
+            base.Deactivate();
+            DeactivationReason = normalizedReason;
+            ConcurrencyStamp = Guid.NewGuid().ToString();
+        }
+
+        public void Reactivate()
+        {
+            if (ApprovalStatus != ApprovalState.Approved)
+                throw new InvalidOperationException("Only approved admin accounts can be reactivated.");
+
+            if (IsActiveUser)
+                throw new InvalidOperationException("Admin account is already active.");
+
+            base.Activate();
+            ConcurrencyStamp = Guid.NewGuid().ToString();
         }
 
         public void ChangeRole(AdminRole role)
