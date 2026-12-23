@@ -1,4 +1,6 @@
-﻿namespace pharmacy_warehouse_Domain.Models
+﻿using pharmacy_warehouse_Domain.Enums.UserEnums;
+
+namespace pharmacy_warehouse_Domain.Models
 {
     public class Warehouse : User
     {
@@ -61,31 +63,122 @@
         public decimal CommissionPercentage { get; private set; }
 
         public decimal MinOrderAmount { get; private set; }
-
+ 
         public ICollection<WarehouseServiceArea> ServiceAreas { get; private set; }
             = new List<WarehouseServiceArea>();
 
-        public void Activate()
-        {
-            if (ApprovalStatus != Enums.UserEnums.ApprovalState.Approved)
-                throw new InvalidOperationException(
-                    "Warehouse must be approved before it can be activated.");
 
+
+
+
+        public static Warehouse CreateWarehouse(
+         string email,
+         string phoneNumber,
+         string firstName,
+         string lastName,
+         string name,
+         string licensePhoto,
+         string governorate,
+         string address,
+         string ownerPhone,
+         string whatsappPhone)
+        {
+            var warehouse = new Warehouse(
+                email,
+                phoneNumber,
+                firstName,
+                lastName,
+                name,
+                licensePhoto,
+                governorate,
+                address,
+                ownerPhone,
+                whatsappPhone);
+
+            warehouse.ApproveAndActivateByAdmin();
+            return warehouse;
+        }
+
+        public void ApproveAndActivateByAdmin()
+        {
             if (IsActive)
                 throw new InvalidOperationException(
                     "Warehouse is already active.");
+
+            ApproveRegistration();
+            Activate();
+
+            IsActive = true;
+            UpdatedAt = DateTime.UtcNow;
+        }
+        public void Approve(Guid adminId)
+        {
+            if (adminId == Guid.Empty)
+                throw new ArgumentException("Admin id is required.", nameof(adminId));
+
+             ApproveRegistration();
 
             IsActive = true;
             UpdatedAt = DateTime.UtcNow;
         }
 
-        public void Deactivate()
+        public void Reject(Guid adminId, string reason)
         {
+            if (adminId == Guid.Empty)
+                throw new ArgumentException("Admin id is required.", nameof(adminId));
+
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ArgumentException("A rejection reason is required.", nameof(reason));
+
+            if (reason.Trim().Length > 1000)
+                throw new ArgumentException(
+                    "Rejection reason cannot exceed 1000 characters.",
+                    nameof(reason));
+
+            RejectRegistration();
+
+            IsActive = false;
+            UpdatedAt = DateTime.UtcNow;
+        }
+        public void Deactivate(string reason)
+        {
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ArgumentException(
+                    "A deactivation reason is required.", nameof(reason));
+
+            if (ApprovalStatus != ApprovalState.Approved)
+                throw new InvalidOperationException(
+                    "Only an approved warehouse can be deactivated.");
+
             if (!IsActive)
                 throw new InvalidOperationException(
                     "Warehouse is already inactive.");
 
+            if (!IsActiveUser)
+                throw new InvalidOperationException(
+                    "Warehouse user is already inactive.");
+
+            base.Deactivate();
             IsActive = false;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        public void Reactivate()
+        {
+            if (ApprovalStatus != ApprovalState.Approved)
+                throw new InvalidOperationException(
+                    "Only an approved warehouse can be reactivated.");
+
+            if (IsActive)
+                throw new InvalidOperationException(
+                    "Warehouse is already active.");
+
+            if (IsActiveUser)
+                throw new InvalidOperationException(
+                    "Warehouse user is already active.");
+
+            base.Activate();
+            IsActive = true;
             UpdatedAt = DateTime.UtcNow;
         }
 
@@ -152,9 +245,22 @@
             return IsActive && CanReceiveOrders;
         }
 
+        public bool CanPurchaseOnCredit()
+        {
+            return IsActive && CreditPurchaseEnabled;
+        }
+
+        public bool HasActiveServiceArea()
+        {
+            return IsActive &&
+                   ServiceAreas.Any(area => area.IsApprovedAndActive());
+        }
+
         public bool CanBeShownToPharmacies()
         {
-            return IsActive && SearchVisible;
+            return IsActive &&
+                   SearchVisible &&
+                   HasActiveServiceArea();
         }
 
         public void UpdateData(
@@ -167,33 +273,27 @@
         {
             if (string.IsNullOrWhiteSpace(name))
                 throw new ArgumentException(
-                    "Warehouse name is required.",
-                    nameof(name));
+                    "Warehouse name is required.", nameof(name));
 
             if (string.IsNullOrWhiteSpace(licensePhoto))
                 throw new ArgumentException(
-                    "License photo is required.",
-                    nameof(licensePhoto));
+                    "License photo is required.", nameof(licensePhoto));
 
             if (string.IsNullOrWhiteSpace(governorate))
                 throw new ArgumentException(
-                    "Governorate is required.",
-                    nameof(governorate));
+                    "Governorate is required.", nameof(governorate));
 
             if (string.IsNullOrWhiteSpace(address))
                 throw new ArgumentException(
-                    "Address is required.",
-                    nameof(address));
+                    "Address is required.", nameof(address));
 
             if (string.IsNullOrWhiteSpace(ownerPhone))
                 throw new ArgumentException(
-                    "Owner phone is required.",
-                    nameof(ownerPhone));
+                    "Owner phone is required.", nameof(ownerPhone));
 
             if (string.IsNullOrWhiteSpace(whatsappPhone))
                 throw new ArgumentException(
-                    "WhatsApp phone is required.",
-                    nameof(whatsappPhone));
+                    "WhatsApp phone is required.", nameof(whatsappPhone));
 
             Name = name.Trim();
             LicensePhoto = licensePhoto.Trim();

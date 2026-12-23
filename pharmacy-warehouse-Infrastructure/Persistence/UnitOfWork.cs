@@ -64,6 +64,44 @@ public sealed class UnitOfWork : ICancellableUnitOfWork
         await operation(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
+    public async Task<T> ExecuteInTransactionAsync<T>(
+    Func<CancellationToken, Task<T>> operation,
+    Func<T, bool> shouldCommit,
+    CancellationToken cancellationToken = default)
+    {
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            var result = await operation(cancellationToken);
+
+            if (!shouldCommit(result))
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+                return result;
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+
+            return result;
+        }
+        catch
+        {
+            try
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+            }
+            catch (Exception rollbackException)
+            {
+                _logger.LogError(
+                    rollbackException,
+                    "Failed to rollback database transaction.");
+            }
+
+            throw;
+        }
+    }
 
     public void Dispose()
     {
