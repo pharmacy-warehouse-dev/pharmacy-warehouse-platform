@@ -124,10 +124,19 @@ public sealed class AuthService : IAuthService
                     "License photo validation failed.", 400,
                     new Dictionary<string, string[]> { ["licensePhoto"] = [exception.Message] });
             }
-            var result = await RegisterAsync(dto.User, user => new Warehouse(user.Email!, user.PhoneNumber, user.FirstName, user.LastName, dto.Name!, licensePhotoKey, dto.Governorate, dto.Address, dto.OwnerPhone!, dto.WhatsappPhone!));
+            var existingWarehouse = await FindRejectedWarehouseAsync(dto.User);
+            var previousLicensePhotoKey = existingWarehouse?.LicensePhoto;
+
+            var result = await RegisterAsync(
+                dto.User,
+                user => new Warehouse(user.Email!, user.PhoneNumber, user.FirstName, user.LastName, dto.Name!, licensePhotoKey, dto.Governorate, dto.Address, dto.OwnerPhone!, dto.WhatsappPhone!),
+                warehouse => warehouse.Resubmit(dto.Name!, licensePhotoKey, dto.Governorate, dto.Address, dto.OwnerPhone!, dto.WhatsappPhone!));
 
             if (!result.Succeeded)
                 await CleanupLicensePhotoAsync(licensePhotoKey);
+            else if (!string.IsNullOrWhiteSpace(previousLicensePhotoKey) &&
+                     !string.Equals(previousLicensePhotoKey, licensePhotoKey, StringComparison.Ordinal))
+                await CleanupLicensePhotoAsync(previousLicensePhotoKey);
 
             return result;
         }
@@ -158,7 +167,18 @@ public sealed class AuthService : IAuthService
                 dto.Location.Latitude!.Value,
                 dto.Location.Longitude!.Value,
                 isOwner: true,
-                parentPharmacyId: null));
+                parentPharmacyId: null),
+            pharmacy => pharmacy.Resubmit(
+                dto.Name!,
+                dto.OwnerPhone!,
+                dto.PurchasingManagerPhone!,
+                dto.WhatsappPhone!,
+                dto.Governorate,
+                dto.DistrictOrMarkaz,
+                dto.Street,
+                dto.LicensePhoto,
+                dto.Location.Latitude!.Value,
+                dto.Location.Longitude!.Value));
     }
 
     public Task<ServiceResult<bool>> RegisterAdmin(CreateAdminDto dto)
@@ -181,7 +201,8 @@ public sealed class AuthService : IAuthService
                 user.PhoneNumber,
                 user.FirstName,
                 user.LastName,
-                dto.Role));
+                dto.Role),
+            admin => admin.Resubmit(dto.Role));
     }
 
     public async Task<ServiceResult<CurrentUserResponseDto>> GetMe(Guid userId)
@@ -444,11 +465,92 @@ public sealed class AuthService : IAuthService
         return ServiceResult<bool>.Success(true, successMessage);
     }
 
+    private async Task<Warehouse?> FindRejectedWarehouseAsync(UserRequestDto userDto)
+    {
+        var emailMatch = await _identityUsers.FindByEmailAsync(userDto.Email!);
+        var phoneMatch = await _identityUsers.FindByPhoneAsync(userDto.PhoneNumber);
+        var match = emailMatch ?? phoneMatch;
+
+        return match is Warehouse warehouse &&
+               warehouse.ApprovalStatus == ApprovalState.Rejected &&
+               (emailMatch is null || phoneMatch is null || emailMatch.Id == phoneMatch.Id)
+            ? warehouse
+            : null;
+    }
+
     private async Task<ServiceResult<bool>> RegisterAsync<TUser>(
         UserRequestDto userDto,
-        Func<UserRequestDto, TUser> createUser)
+        Func<UserRequestDto, TUser> createUser,
+        Action<TUser>? resubmitUser = null)
         where TUser : User
     {
+        var emailMatch = await _identityUsers.FindByEmailAsync(userDto.Email!);
+        var phoneMatch = await _identityUsers.FindByPhoneAsync(userDto.PhoneNumber);
+
+        if (emailMatch is not null && phoneMatch is not null && emailMatch.Id != phoneMatch.Id)
+        {
+            return ServiceResult<bool>.Failure(
+                "Email is already in use.",
+                409,
+                new Dictionary<string, string[]>
+                {
+                    ["email"] = ["Email is already in use."]
+                });
+        }
+
+        var existingUser = emailMatch ?? phoneMatch;
+        if (existingUser is not null)
+        {
+            var duplicateField = emailMatch is not null ? "email" : "phoneNumber";
+            var duplicateMessage = emailMatch is not null
+                ? "Email is already in use."
+                : "Phone number is already in use.";
+
+            if (resubmitUser is null ||
+                existingUser is not TUser rejectedUser ||
+                rejectedUser.ApprovalStatus != ApprovalState.Rejected)
+            {
+                return ServiceResult<bool>.Failure(
+                    duplicateMessage,
+                    409,
+                    new Dictionary<string, string[]>
+                    {
+                        [duplicateField] = [duplicateMessage]
+                    });
+            }
+
+            rejectedUser.ChangeName(userDto.FirstName, userDto.LastName);
+            rejectedUser.ChangeContactInfo(userDto.Email!, userDto.PhoneNumber);
+            resubmitUser(rejectedUser);
+
+            var passwordResult = await _identityUsers.ResetPasswordAsync(rejectedUser, userDto.Password);
+            if (!passwordResult.Succeeded)
+            {
+                return ServiceResult<bool>.Failure(
+                    "Account creation failed.",
+                    400,
+                    passwordResult.Errors);
+            }
+
+            var updateResult = await _identityUsers.UpdateAsync(rejectedUser);
+            if (!updateResult.Succeeded)
+            {
+                var (updateMessage, updateStatusCode) = updateResult.Failure switch
+                {
+                    IdentityUserOperationFailure.DuplicateEmail => ("Email is already in use.", 409),
+                    IdentityUserOperationFailure.DuplicatePhone => ("Phone number is already in use.", 409),
+                    _ => ("Account creation failed.", 400)
+                };
+
+                return ServiceResult<bool>.Failure(updateMessage, updateStatusCode, updateResult.Errors);
+            }
+
+            return ServiceResult<bool>.Success(
+                true,
+                "Account resubmitted successfully.",
+                201);
+        }
+
         var user = createUser(userDto);
         var creationResult = await _identityUsers.CreateAsync(user, userDto.Password);
 
