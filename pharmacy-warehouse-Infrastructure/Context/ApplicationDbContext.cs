@@ -250,6 +250,14 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.CreditPurchaseEnabled).IsRequired().HasDefaultValue(false);
         entity.Property(x => x.CommissionPercentage).HasPrecision(5, 2).IsRequired();
         entity.Property(x => x.MinOrderAmount).HasPrecision(18, 2).IsRequired();
+        entity.Property(x => x.ReviewedByAdminId).IsRequired(false);
+        entity.Property(x => x.RejectionReason).HasMaxLength(1000).IsRequired(false);
+        entity.Property(x => x.DeactivationReason).HasMaxLength(1000).IsRequired(false);
+        entity.HasIndex(x => x.ReviewedByAdminId);
+        entity.HasOne(x => x.ReviewedByAdmin)
+            .WithMany()
+            .HasForeignKey(x => x.ReviewedByAdminId)
+            .OnDelete(DeleteBehavior.SetNull);
       
     }
 

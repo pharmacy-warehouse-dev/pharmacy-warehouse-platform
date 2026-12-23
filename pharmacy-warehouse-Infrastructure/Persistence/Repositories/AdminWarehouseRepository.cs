@@ -140,6 +140,8 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
                             CommissionPercentage = warehouse.CommissionPercentage,
                             MinOrderAmount = warehouse.MinOrderAmount
                         },
+                        ReviewedByAdminId = warehouse.ReviewedByAdminId,
+                        RejectionReason = warehouse.RejectionReason,
                         ReviewedAt = warehouse.ReviewedAt
                     })
                     .FirstOrDefaultAsync(cancellationToken);

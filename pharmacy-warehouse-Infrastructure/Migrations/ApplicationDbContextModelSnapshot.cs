@@ -1035,6 +1035,10 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<string>("DeactivationReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
                     b.Property<string>("Governorate")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1064,6 +1068,13 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid?>("ReviewedByAdminId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("SearchVisible")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -1073,6 +1084,8 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
+
+                    b.HasIndex("ReviewedByAdminId");
 
                     b.ToTable("AspNetUsers", t =>
                         {
@@ -1090,6 +1103,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_AspNetUsers_WarehouseMinOrderAmount", "\"MinOrderAmount\" >= 0");
 
+                            t.Property("DeactivationReason")
+                                .HasColumnName("Warehouse_DeactivationReason");
+
                             t.Property("Governorate")
                                 .HasColumnName("Warehouse_Governorate");
 
@@ -1104,6 +1120,12 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                             t.Property("OwnerPhone")
                                 .HasColumnName("Warehouse_OwnerPhone");
+
+                            t.Property("RejectionReason")
+                                .HasColumnName("Warehouse_RejectionReason");
+
+                            t.Property("ReviewedByAdminId")
+                                .HasColumnName("Warehouse_ReviewedByAdminId");
 
                             t.Property("WhatsappPhone")
                                 .HasColumnName("Warehouse_WhatsappPhone");
@@ -1356,6 +1378,13 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Warehouse", b =>
                 {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Admin", "ReviewedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByAdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ReviewedByAdmin");
+
                     b.Navigation("ServiceAreas");
                 });
 #pragma warning restore 612, 618

@@ -63,6 +63,14 @@ namespace pharmacy_warehouse_Domain.Models
         public decimal CommissionPercentage { get; private set; }
 
         public decimal MinOrderAmount { get; private set; }
+
+        public Guid? ReviewedByAdminId { get; private set; }
+
+        public string? RejectionReason { get; private set; }
+
+        public string? DeactivationReason { get; private set; }
+
+        public Admin? ReviewedByAdmin { get; private set; }
  
         public ICollection<WarehouseServiceArea> ServiceAreas { get; private set; }
             = new List<WarehouseServiceArea>();
@@ -81,7 +89,8 @@ namespace pharmacy_warehouse_Domain.Models
          string governorate,
          string address,
          string ownerPhone,
-         string whatsappPhone)
+         string whatsappPhone,
+         Guid adminId)
         {
             var warehouse = new Warehouse(
                 email,
@@ -95,20 +104,26 @@ namespace pharmacy_warehouse_Domain.Models
                 ownerPhone,
                 whatsappPhone);
 
-            warehouse.ApproveAndActivateByAdmin();
+            warehouse.ApproveAndActivateByAdmin(adminId);
             return warehouse;
         }
 
-        public void ApproveAndActivateByAdmin()
+        public void ApproveAndActivateByAdmin(Guid adminId)
         {
+            if (adminId == Guid.Empty)
+                throw new ArgumentException("Admin id is required.", nameof(adminId));
+
             if (IsActive)
                 throw new InvalidOperationException(
                     "Warehouse is already active.");
 
+            // The user account is created active (IsActiveUser = true);
+            // only the warehouse flag needs activating here.
             ApproveRegistration();
-            Activate();
 
             IsActive = true;
+            ReviewedByAdminId = adminId;
+            RejectionReason = null;
             UpdatedAt = DateTime.UtcNow;
         }
         public void Approve(Guid adminId)
@@ -119,6 +134,8 @@ namespace pharmacy_warehouse_Domain.Models
              ApproveRegistration();
 
             IsActive = true;
+            ReviewedByAdminId = adminId;
+            RejectionReason = null;
             UpdatedAt = DateTime.UtcNow;
         }
 
@@ -138,6 +155,8 @@ namespace pharmacy_warehouse_Domain.Models
             RejectRegistration();
 
             IsActive = false;
+            ReviewedByAdminId = adminId;
+            RejectionReason = reason.Trim();
             UpdatedAt = DateTime.UtcNow;
         }
         public void Deactivate(string reason)
@@ -160,6 +179,7 @@ namespace pharmacy_warehouse_Domain.Models
 
             base.Deactivate();
             IsActive = false;
+            DeactivationReason = reason.Trim();
             UpdatedAt = DateTime.UtcNow;
         }
 

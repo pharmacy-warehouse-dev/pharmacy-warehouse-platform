@@ -114,7 +114,8 @@ namespace Pharmacy_Warehouse_Application.Services
                         warehouse = Warehouse.CreateWarehouse(
                             dto.User.Email!, dto.User.PhoneNumber!, dto.User.FirstName!,
                             dto.User.LastName!, dto.Name!, licensePhotoKey!,
-                            dto.Governorate, dto.Address, dto.OwnerPhone!, dto.WhatsappPhone!);
+                            dto.Governorate, dto.Address, dto.OwnerPhone!, dto.WhatsappPhone!,
+                            access.AdminId!.Value);
                     }
                     catch (ArgumentException exception)
                     {
