@@ -725,12 +725,6 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTimeOffset?>("ApprovedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("ApprovedByAdminId")
-                        .HasColumnType("uuid");
-
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -745,6 +739,16 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("geometry(Polygon,4326)");
 
+                    b.Property<string>("RejectionReason")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedByAdminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ReviewedByAdmin");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -753,7 +757,7 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ApprovedByAdminId");
+                    b.HasIndex("ReviewedByAdminId");
 
                     b.HasIndex("WarehouseId");
 
@@ -1201,9 +1205,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehouseServiceArea", b =>
                 {
-                    b.HasOne("pharmacy_warehouse_Domain.Models.User", "ApprovedByAdmin")
+                    b.HasOne("pharmacy_warehouse_Domain.Models.User", "ReviewedByAdmin")
                         .WithMany()
-                        .HasForeignKey("ApprovedByAdminId")
+                        .HasForeignKey("ReviewedByAdminId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("pharmacy_warehouse_Domain.Models.Warehouse", "Warehouse")
@@ -1212,7 +1216,7 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("ApprovedByAdmin");
+                    b.Navigation("ReviewedByAdmin");
 
                     b.Navigation("Warehouse");
                 });

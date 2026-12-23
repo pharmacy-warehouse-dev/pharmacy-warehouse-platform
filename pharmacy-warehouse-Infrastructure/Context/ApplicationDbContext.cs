@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using pharmacy_warehouse_Domain.Enums.UserEnums;
@@ -232,6 +232,7 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.WarehouseId).IsRequired();
         entity.Property(x => x.Polygon).HasColumnType("geometry(Polygon,4326)").IsRequired();
         entity.Property(x => x.ReviewedAt).IsRequired(false);
+        entity.Property(x => x.ReviewedByAdminId).HasColumnName("ReviewedByAdmin").IsRequired(false);
         entity.Property(x => x.IsActive).IsRequired().HasDefaultValue(false);
         entity.Property(x => x.CreatedAt).IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
         entity.Property(x => x.UpdatedAt).IsRequired(false);
@@ -243,7 +244,7 @@ public sealed class ApplicationDbContext
             .OnDelete(DeleteBehavior.Cascade);
         entity.HasOne(x => x.ReviewedByAdmin)
             .WithMany()
-            .HasForeignKey(x => x.ReviewedByAdmin)
+            .HasForeignKey(x => x.ReviewedByAdminId)
             .OnDelete(DeleteBehavior.SetNull);
       
     }
