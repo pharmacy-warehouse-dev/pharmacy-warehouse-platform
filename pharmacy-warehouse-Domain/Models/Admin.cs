@@ -72,6 +72,16 @@ namespace pharmacy_warehouse_Domain.Models
             RejectionReason = normalizedReason;
         }
 
+        public void Resubmit(AdminRole role)
+        {
+            ChangeRole(role);
+
+            ResubmitRegistration(isActiveUser: false);
+            ReviewedByAdminId = null;
+            RejectionReason = null;
+            DeactivationReason = null;
+        }
+
         public void Deactivate(string reason)
         {
             if (ApprovalStatus != ApprovalState.Approved)

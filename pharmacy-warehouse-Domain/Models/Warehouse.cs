@@ -159,6 +159,32 @@ namespace pharmacy_warehouse_Domain.Models
             RejectionReason = reason.Trim();
             UpdatedAt = DateTime.UtcNow;
         }
+        public void Resubmit(
+            string name,
+            string licensePhoto,
+            string governorate,
+            string address,
+            string ownerPhone,
+            string whatsappPhone)
+        {
+            UpdateData(
+                name,
+                licensePhoto,
+                governorate,
+                address,
+                ownerPhone,
+                whatsappPhone);
+
+            ResubmitRegistration(isActiveUser: true);
+            IsActive = false;
+            SearchVisible = true;
+            CanReceiveOrders = true;
+            ReviewedByAdminId = null;
+            RejectionReason = null;
+            DeactivationReason = null;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
         public void Deactivate(string reason)
         {
             if (string.IsNullOrWhiteSpace(reason))

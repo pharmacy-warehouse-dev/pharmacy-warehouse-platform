@@ -167,6 +167,37 @@ namespace pharmacy_warehouse_Domain.Models
             UpdatedAt = DateTime.UtcNow;
         }
 
+        public void Resubmit(
+            string name,
+            string ownerPhone,
+            string purchasingManagerPhone,
+            string whatsappNumber,
+            string governorate,
+            string districtOrMarkaz,
+            string street,
+            string licensePhoto,
+            double latitude,
+            double longitude)
+        {
+            UpdateRegistrationData(
+                name,
+                ownerPhone,
+                purchasingManagerPhone,
+                whatsappNumber,
+                governorate,
+                districtOrMarkaz,
+                street,
+                licensePhoto);
+            SetLocation(latitude, longitude);
+
+            ResubmitRegistration(isActiveUser: true);
+            IsActive = false;
+            ReviewedByAdminId = null;
+            RejectionReason = null;
+            DeactivationReason = null;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
         public void Reactivate()
         {
             if (ApprovalStatus != ApprovalState.Approved)

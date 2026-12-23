@@ -159,6 +159,21 @@ namespace pharmacy_warehouse_Domain.Models
             UpdatedAt = DateTime.UtcNow;
         }
 
+        protected void ResubmitRegistration(bool isActiveUser)
+        {
+            EnsureApprovalRequiredAccount();
+
+            if (ApprovalStatus != ApprovalState.Rejected)
+                throw new InvalidOperationException(
+                    "Only rejected registrations can be resubmitted.");
+
+            ApprovalStatus = ApprovalState.Pending;
+            ReviewedAt = null;
+            IsActiveUser = isActiveUser;
+            ConcurrencyStamp = Guid.NewGuid().ToString();
+            UpdatedAt = DateTime.UtcNow;
+        }
+
         private void EnsureApprovalRequiredAccount()
         {
             if (AccountType == UserType.Patient)
