@@ -1,20 +1,26 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Pharmacy_Warehouse_Application.Interfaces.Authentication;
+using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using pharmacy_warehouse_Domain.Enums.UserEnums;
 using pharmacy_warehouse_Domain.Models;
+using pharmacy_warehouse_Infrastructure.Persistence;
 using pharmacy_warehouse_platform;
 using pharmacy_warehouse_platform.Authorization;
+using System.Security.Claims;
 
 namespace pharmacy_warehouse_platform.Middleware;
 
 public sealed class AccountApprovalMiddleware
 {
+    private readonly IRefreshTokenRepository refreshTokenRepository;
     private readonly RequestDelegate _next;
+    private readonly ICancellableUnitOfWork unitOfWork;
 
-    public AccountApprovalMiddleware(RequestDelegate next)
+    public AccountApprovalMiddleware(ICancellableUnitOfWork _unitOfWork,RequestDelegate next,IRefreshTokenRepository _refreshTokenRepository)
     {
         _next = next;
+        refreshTokenRepository = _refreshTokenRepository;
+        unitOfWork = _unitOfWork;
     }
 
     public async Task InvokeAsync(
@@ -61,6 +67,11 @@ public sealed class AccountApprovalMiddleware
         if (user is Admin admin &&
             !HasCurrentAdminRoleClaim(context.User, admin.Role))
         {
+            await refreshTokenRepository.RevokeAllForUserAsync(
+            admin.Id,
+            context.RequestAborted);
+
+            await unitOfWork.SaveChangesAsync(context.RequestAborted);
             await WriteFailureAsync(
                 context,
                 StatusCodes.Status401Unauthorized,
@@ -71,10 +82,10 @@ public sealed class AccountApprovalMiddleware
 
          if (user.ApprovalStatus == ApprovalState.Pending &&
             endpoint.Metadata.GetMetadata<AllowPendingAccountAttribute>() is not null)
-        {
+         {
             await _next(context);
             return;
-        }
+         }
 
         var failureMessage = GetAccessFailure(user);
 
