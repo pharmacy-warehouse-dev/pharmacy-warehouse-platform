@@ -109,13 +109,13 @@ public sealed class AdminService : IAdminService
         return ServiceResult<PagedResponse<AdminAccountDto>>.Success(page, "Admins retrieved successfully.");
     }
 
-    public async Task<ServiceResult<AdminAccountDto>> GetAdminDetailsAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<AdminAccountDetailsDto>> GetAdminDetailsAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var admin = await _admins.GetByIdAsync(id, cancellationToken);
         if (admin is null)
-            return ServiceResult<AdminAccountDto>.Failure("Admin was not found.", StatusCodes.Status404NotFound);
+            return ServiceResult<AdminAccountDetailsDto>.Failure("Admin was not found.", StatusCodes.Status404NotFound);
 
-        return ServiceResult<AdminAccountDto>.Success(MapAdminAccount(admin), "Admin details retrieved successfully.");
+        return ServiceResult<AdminAccountDetailsDto>.Success(MapAdminAccountDetails(admin), "Admin details retrieved successfully.");
     }
 
     public async Task<ServiceResult<AdminAccountDto>> CreateAdminAsync(CreateAdminDto dto, CancellationToken cancellationToken = default)
@@ -165,6 +165,19 @@ public sealed class AdminService : IAdminService
         }
 
         return ServiceResult<AdminAccountDto>.Success(MapAdminAccount(admin), "Admin account created successfully.", StatusCodes.Status201Created);
+    }
+
+    public Task<ServiceResult<AdminAccountDetailsDto>> ApproveAdminAsync(Guid id, CancellationToken cancellationToken = default) => ReviewAdminAsync(id, null, cancellationToken);
+
+    public async Task<ServiceResult<AdminAccountDetailsDto>> RejectAdminAsync(Guid id, RejectAccountDto request, CancellationToken cancellationToken = default)
+    {
+        if (request is null || string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length > 1000)
+        {
+            var errors = new Dictionary<string, string[]> { ["reason"] = ["Reason is required and must not exceed 1000 characters."] };
+            return ServiceResult<AdminAccountDetailsDto>.Failure("Validation failed.", StatusCodes.Status400BadRequest, errors);
+        }
+
+        return await ReviewAdminAsync(id, request.Reason.Trim(), cancellationToken);
     }
 
     public async Task<ServiceResult<PagedResponse<AdminPharmacyListItemDto>>> GetPharmaciesAsync(AccountListQuery query, CancellationToken cancellationToken = default)
@@ -348,6 +361,49 @@ public sealed class AdminService : IAdminService
         return ServiceResult<AdminPharmacyDetailDto>.Success(MapPharmacyDetails(pharmacy), message);
     }
 
+    private async Task<ServiceResult<AdminAccountDetailsDto>> ReviewAdminAsync(Guid id, string? rejectionReason, CancellationToken cancellationToken)
+    {
+        if (!_currentUser.IsAuthenticated || _currentUser.UserId is not Guid actingAdminId || actingAdminId == Guid.Empty)
+            return ServiceResult<AdminAccountDetailsDto>.Failure("Authentication is required.", StatusCodes.Status401Unauthorized);
+
+        var actingAdmin = await _admins.GetByIdAsync(actingAdminId, cancellationToken);
+        if (actingAdmin is null || !actingAdmin.IsSuperAdmin() || !actingAdmin.IsAccountActive())
+            return ServiceResult<AdminAccountDetailsDto>.Failure("Only an active SuperAdmin can review admin accounts.", StatusCodes.Status403Forbidden);
+
+        var admin = await _admins.GetByIdAsync(id, cancellationToken);
+        if (admin is null)
+            return ServiceResult<AdminAccountDetailsDto>.Failure("Admin was not found.", StatusCodes.Status404NotFound);
+
+        if (admin.ApprovalStatus != ApprovalState.Pending)
+            return ServiceResult<AdminAccountDetailsDto>.Failure("Only pending admins can be approved or rejected.", StatusCodes.Status409Conflict);
+
+        try
+        {
+            if (rejectionReason is null)
+                admin.Approve(actingAdminId);
+            else
+                admin.Reject(actingAdminId, rejectionReason);
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return ServiceResult<AdminAccountDetailsDto>.Failure(exception.Message, StatusCodes.Status409Conflict);
+        }
+        catch (ArgumentException exception)
+        {
+            var errors = new Dictionary<string, string[]> { ["reason"] = [exception.Message] };
+            return ServiceResult<AdminAccountDetailsDto>.Failure("Admin review validation failed.", StatusCodes.Status400BadRequest, errors);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return ServiceResult<AdminAccountDetailsDto>.Failure("The admin was reviewed by another SuperAdmin. Refresh and try again.", StatusCodes.Status409Conflict);
+        }
+
+        var message = rejectionReason is null ? "Admin approved successfully." : "Admin rejected successfully.";
+        return ServiceResult<AdminAccountDetailsDto>.Success(MapAdminAccountDetails(admin), message);
+    }
+
     private static async Task<Dictionary<ApprovalState, int>> GetApprovalCountsAsync<TAccount>(ICancellableRepository<TAccount> repository, CancellationToken cancellationToken) where TAccount : User
     {
         var query = repository.Query()
@@ -387,6 +443,15 @@ public sealed class AdminService : IAdminService
     {
         User = _mapper.Map<ResponseUserDto>((User)admin),
         Role = admin.Role
+    };
+
+    private AdminAccountDetailsDto MapAdminAccountDetails(Admin admin) => new()
+    {
+        User = _mapper.Map<ResponseUserDto>((User)admin),
+        Role = admin.Role,
+        ReviewedByAdminId = admin.ReviewedByAdminId,
+        RejectionReason = admin.RejectionReason,
+        ReviewedAt = admin.ReviewedAt
     };
 
     private static AdminPharmacyStatusDto MapPharmacyStatus(Pharmacy pharmacy) => new()

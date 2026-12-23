@@ -22,6 +22,7 @@ namespace pharmacy_warehouse_Domain.Models
                 UserType.Admin)
         {
             ChangeRole(role);
+            IsActiveUser = false;
         }
 
         public AdminRole Role { get; private set; }
@@ -62,6 +63,9 @@ namespace pharmacy_warehouse_Domain.Models
                 throw new ArgumentException("Rejection reason cannot exceed 1000 characters.", nameof(reason));
 
             RejectRegistration();
+            if (IsActiveUser)
+                base.Deactivate();
+
             ReviewedByAdminId = reviewedByAdminId;
             RejectionReason = normalizedReason;
         }

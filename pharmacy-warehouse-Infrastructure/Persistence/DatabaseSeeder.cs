@@ -178,6 +178,7 @@ public static class DatabaseSeeder
         {
             reviewer = new Admin(SeedReviewerEmail, "+201000000099", "Seed", "Reviewer", AdminRole.SupportAdmin);
             reviewer.ApproveRegistration();
+            reviewer.Activate();
 
             var reviewerResult = await userManager.CreateAsync(reviewer);
             EnsureSucceeded(reviewerResult, $"creating seed reviewer '{SeedReviewerEmail}'");

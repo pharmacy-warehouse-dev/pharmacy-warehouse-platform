@@ -46,7 +46,7 @@ public sealed class AdminController : ControllerBase
     }
 
     [HttpGet("admins/{id:guid}")]
-    [ProducesResponseType(typeof(ApiResponse<AdminAccountDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<AdminAccountDetailsDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
@@ -70,6 +70,37 @@ public sealed class AdminController : ControllerBase
             return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
 
         var result = await _adminService.CreateAdminAsync(request, cancellationToken);
+        return ToActionResult(result);
+    }
+
+    [HttpPost("admins/{id:guid}/approve")]
+    [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
+    [ProducesResponseType(typeof(ApiResponse<AdminAccountDetailsDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ApproveAdmin(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _adminService.ApproveAdminAsync(id, cancellationToken);
+        return ToActionResult(result);
+    }
+
+    [HttpPost("admins/{id:guid}/reject")]
+    [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<AdminAccountDetailsDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RejectAdmin(Guid id, [FromBody] RejectAccountDto request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        var result = await _adminService.RejectAdminAsync(id, request, cancellationToken);
         return ToActionResult(result);
     }
 
