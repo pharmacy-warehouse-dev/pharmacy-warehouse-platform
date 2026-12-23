@@ -114,7 +114,16 @@ public sealed class AuthService : IAuthService
         string? licensePhotoKey = null;
         try
         {
-            licensePhotoKey = await _imageStorage.UploadPrescriptionAsync(dto.LicensePhoto, cancellationToken);
+            try
+            {
+                licensePhotoKey = await _imageStorage.UploadPrescriptionAsync(dto.LicensePhoto, cancellationToken);
+            }
+            catch (InvalidDataException exception)
+            {
+                return ServiceResult<bool>.Failure(
+                    "License photo validation failed.", 400,
+                    new Dictionary<string, string[]> { ["licensePhoto"] = [exception.Message] });
+            }
             var result = await RegisterAsync(dto.User, user => new Warehouse(user.Email!, user.PhoneNumber, user.FirstName, user.LastName, dto.Name!, licensePhotoKey, dto.Governorate, dto.Address, dto.OwnerPhone!, dto.WhatsappPhone!));
 
             if (!result.Succeeded)

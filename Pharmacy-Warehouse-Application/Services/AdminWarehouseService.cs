@@ -102,9 +102,18 @@ namespace Pharmacy_Warehouse_Application.Services
             string? licensePhotoKey = null;
             try
             {
-                licensePhotoKey = await _imageStorage.UploadPrescriptionAsync(
-                    licensePhoto,
-                    cancellationToken);
+                try
+                {
+                    licensePhotoKey = await _imageStorage.UploadPrescriptionAsync(
+                        licensePhoto,
+                        cancellationToken);
+                }
+                catch (InvalidDataException exception)
+                {
+                    return ServiceResult<AdminWarehouseDetailsDto>.Failure(
+                        "License photo validation failed.", 400,
+                        new Dictionary<string, string[]> { ["licensePhoto"] = [exception.Message] });
+                }
 
                 var result = await _unitOfWork.ExecuteInTransactionAsync(async transactionCancellationToken =>
                 {
