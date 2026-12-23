@@ -13,7 +13,7 @@ public interface IAuthService
     Task<ServiceResult<bool>> RegisterPatient(CreatePatientDto dto);
     Task<ServiceResult<bool>> UpdatePatientProfile(UpdatePatientProfileDto dto);
     Task<ServiceResult<bool>> UpdatePatientLocation(GeoPointDto location);
-    Task<ServiceResult<bool>> RegisterWarehouse(CreateWarehouseDto dto);
+    Task<ServiceResult<bool>> RegisterWarehouse(CreateWarehouseDto dto, CancellationToken cancellationToken = default);
     Task<ServiceResult<bool>> RegisterPharmacy(CreatePharmacyDto dto);
     Task<ServiceResult<bool>> RegisterAdmin(CreateAdminDto dto);
     Task<ServiceResult<CurrentUserResponseDto>> GetMe(Guid userId);

@@ -72,15 +72,16 @@ namespace pharmacy_warehouse_platform.Controllers
 
         [AllowAnonymous]
         [HttpPost("warehouse-register")]
+        [Consumes("multipart/form-data")]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status201Created)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
-        public async Task<IActionResult> RegisterWarehouse([FromBody] CreateWarehouseDto dto)
+        public async Task<IActionResult> RegisterWarehouse([FromForm] CreateWarehouseDto dto, CancellationToken cancellationToken)
         {
             if (!ModelState.IsValid)
                 return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
 
-            var result = await _authService.RegisterWarehouse(dto);
+            var result = await _authService.RegisterWarehouse(dto, cancellationToken);
             if (!result.Succeeded)
                 return StatusCode(result.StatusCode, ApiResponse.Failure(result.StatusCode, result.Message, result.Errors));
 

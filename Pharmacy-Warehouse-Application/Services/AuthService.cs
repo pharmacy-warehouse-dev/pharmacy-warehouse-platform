@@ -9,6 +9,7 @@ using Pharmacy_Warehouse_Application.DTO.shared;
 using Pharmacy_Warehouse_Application.Enums;
 using Pharmacy_Warehouse_Application.Interfaces.Authentication;
 using Pharmacy_Warehouse_Application.Interfaces.currentuser;
+using Pharmacy_Warehouse_Application.Interfaces.imagestorage;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.Security;
 using pharmacy_warehouse_Domain.Models;
@@ -22,17 +23,20 @@ public sealed class AuthService : IAuthService
     private readonly IMapper _mapper;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ITokenService _tokenService;
+    private readonly IImageStorageService _imageStorage;
 
     public AuthService(IIdentityUserService identityUsers, ICurrentUserService currentUser,
         IMapper mapper,
         IUnitOfWork unitOfWork,
-        ITokenService tokenService)
+        ITokenService tokenService,
+        IImageStorageService imageStorage)
     {
         _identityUsers = identityUsers;
         _currentUser = currentUser;
         _mapper = mapper;
         _unitOfWork = unitOfWork;
         _tokenService = tokenService;
+        _imageStorage = imageStorage;
     }
 
     public Task<ServiceResult<bool>> RegisterPatient(CreatePatientDto dto)
@@ -101,21 +105,27 @@ public sealed class AuthService : IAuthService
         return await SavePatientChangesAsync(patient, "Patient location updated successfully.");
     }
 
-    public Task<ServiceResult<bool>> RegisterWarehouse(CreateWarehouseDto dto)
+    public async Task<ServiceResult<bool>> RegisterWarehouse(CreateWarehouseDto dto, CancellationToken cancellationToken = default)
     {
-        return RegisterAsync(
-            dto.User,
-            user => new Warehouse(
-                user.Email!,
-                user.PhoneNumber,
-                user.FirstName,
-                user.LastName,
-                dto.Name!,
-                dto.LicensePhoto,
-                dto.Governorate,
-                dto.Address,
-                dto.OwnerPhone!,
-                dto.WhatsappPhone!));
+        if (dto?.LicensePhoto is null)
+            return ServiceResult<bool>.Failure("Warehouse license photo is required.", 400);
+
+        string? licensePhotoKey = null;
+        try
+        {
+            licensePhotoKey = await _imageStorage.UploadPrescriptionAsync(dto.LicensePhoto, cancellationToken);
+            var result = await RegisterAsync(dto.User, user => new Warehouse(user.Email!, user.PhoneNumber, user.FirstName, user.LastName, dto.Name!, licensePhotoKey, dto.Governorate, dto.Address, dto.OwnerPhone!, dto.WhatsappPhone!));
+
+            if (!result.Succeeded)
+                await CleanupLicensePhotoAsync(licensePhotoKey);
+
+            return result;
+        }
+        catch
+        {
+            await CleanupLicensePhotoAsync(licensePhotoKey);
+            throw;
+        }
     }
 
     public Task<ServiceResult<bool>> RegisterPharmacy(CreatePharmacyDto dto)
@@ -411,5 +421,20 @@ public sealed class AuthService : IAuthService
             true,
             "Account created successfully.",
             201);
+    }
+
+    private async Task CleanupLicensePhotoAsync(string? storageKey)
+    {
+        if (string.IsNullOrWhiteSpace(storageKey))
+            return;
+
+        try
+        {
+            await _imageStorage.DeleteAsync(storageKey, CancellationToken.None);
+        }
+        catch
+        {
+            // Cleanup must not hide the original registration failure.
+        }
     }
 }
