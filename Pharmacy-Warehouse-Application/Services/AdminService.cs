@@ -21,6 +21,7 @@ public sealed class AdminService : IAdminService
     private readonly ICancellableRepository<Pharmacy> _pharmacies;
     private readonly ICancellableRepository<Warehouse> _warehouses;
     private readonly ICancellableRepository<Admin> _admins;
+    private readonly ICancellableRepository<AdminAuditLog> _auditLogs;
     private readonly IMapper _mapper;
     private readonly ICurrentUserService _currentUser;
     private readonly IIdentityUserService _identityUsers;
@@ -29,12 +30,13 @@ public sealed class AdminService : IAdminService
     private readonly ICancellableUnitOfWork _unitOfWork;
 
     public AdminService(ICancellableRepository<Pharmacy> pharmacies, ICancellableRepository<Warehouse> warehouses,
-        ICancellableRepository<Admin> admins, IMapper mapper, ICurrentUserService currentUser, IIdentityUserService identityUsers,
+        ICancellableRepository<Admin> admins, ICancellableRepository<AdminAuditLog> auditLogs, IMapper mapper, ICurrentUserService currentUser, IIdentityUserService identityUsers,
         INotificationRepository notifications, IPrescriptionRequestRepository prescriptionRequests, ICancellableUnitOfWork unitOfWork)
     {
         _pharmacies = pharmacies;
         _warehouses = warehouses;
         _admins = admins;
+        _auditLogs = auditLogs;
         _mapper = mapper;
         _currentUser = currentUser;
         _identityUsers = identityUsers;
@@ -63,6 +65,79 @@ public sealed class AdminService : IAdminService
         };
 
         return ServiceResult<AdminSummaryDto>.Success(summary, "Admin summary retrieved successfully.");
+    }
+
+    public async Task<ServiceResult<PagedResponse<AuditLogItemDto>>> GetAuditLogsAsync(AuditLogQuery query, CancellationToken cancellationToken = default)
+    {
+        if (query is null)
+            return ServiceResult<PagedResponse<AuditLogItemDto>>.Failure("Query parameters are required.", StatusCodes.Status400BadRequest);
+
+        var validationErrors = ValidateAuditLogQuery(query);
+        if (validationErrors.Count > 0)
+            return ServiceResult<PagedResponse<AuditLogItemDto>>.Failure("Validation failed.", StatusCodes.Status400BadRequest, validationErrors);
+
+        var logsQuery = _auditLogs.Query();
+        if (query.ActorId is { } actorId)
+            logsQuery = logsQuery.Where(log => log.ActorAdminId == actorId);
+
+        if (query.EntityId is { } entityId)
+            logsQuery = logsQuery.Where(log => log.EntityId == entityId);
+
+        if (!string.IsNullOrWhiteSpace(query.EntityType))
+        {
+            var entityType = query.EntityType.Trim();
+            logsQuery = logsQuery.Where(log => log.EntityType == entityType);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Action))
+        {
+            var action = query.Action.Trim();
+            logsQuery = logsQuery.Where(log => log.Action == action);
+        }
+
+        if (query.From is { } from)
+        {
+            var fromUtc = from.UtcDateTime;
+            logsQuery = logsQuery.Where(log => log.CreatedAt >= fromUtc);
+        }
+
+        if (query.To is { } to)
+        {
+            var toUtc = to.UtcDateTime;
+            logsQuery = logsQuery.Where(log => log.CreatedAt <= toUtc);
+        }
+
+        var totalCount = await _auditLogs.CountAsync(logsQuery, cancellationToken);
+        var skip = (int)Math.Min((long)(query.PageNumber - 1) * query.PageSize, int.MaxValue);
+        var itemsQuery = logsQuery
+            .OrderByDescending(log => log.CreatedAt)
+            .ThenByDescending(log => log.Id)
+            .Skip(skip)
+            .Take(query.PageSize)
+            .Select(log => new AuditLogItemDto
+            {
+                Id = log.Id,
+                ActorAdminId = log.ActorAdminId,
+                Action = log.Action,
+                EntityType = log.EntityType,
+                EntityId = log.EntityId,
+                BeforeStatus = log.BeforeStatus,
+                AfterStatus = log.AfterStatus,
+                Reason = log.Reason,
+                IpAddress = log.IpAddress,
+                CreatedAt = log.CreatedAt
+            });
+        var items = await _auditLogs.ToListAsync(itemsQuery, cancellationToken);
+
+        var page = new PagedResponse<AuditLogItemDto>
+        {
+            Items = items,
+            PageNumber = query.PageNumber,
+            PageSize = query.PageSize,
+            TotalCount = totalCount
+        };
+
+        return ServiceResult<PagedResponse<AuditLogItemDto>>.Success(page, "Audit logs retrieved successfully.");
     }
 
     public async Task<ServiceResult<PagedResponse<AdminAccountDto>>> GetAdminsAsync(AdminAccountListQuery query, CancellationToken cancellationToken = default)
@@ -605,6 +680,27 @@ public sealed class AdminService : IAdminService
         IsActive = pharmacy.IsActive,
         DeactivationReason = pharmacy.DeactivationReason
     };
+
+    private static Dictionary<string, string[]> ValidateAuditLogQuery(AuditLogQuery query)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (query.PageNumber < 1)
+            errors["pageNumber"] = ["Page number must be at least 1."];
+
+        if (query.PageSize is < 1 or > 100)
+            errors["pageSize"] = ["Page size must be between 1 and 100."];
+
+        if (query.From is { } from && query.To is { } to && from > to)
+            errors["to"] = ["The to date must be later than or equal to the from date."];
+
+        if (query.EntityType?.Length > 100)
+            errors["entityType"] = ["Entity type cannot exceed 100 characters."];
+
+        if (query.Action?.Length > 100)
+            errors["action"] = ["Action cannot exceed 100 characters."];
+
+        return errors;
+    }
 
     private static Dictionary<string, string[]> ValidateAdminAccountListQuery(AdminAccountListQuery query)
     {

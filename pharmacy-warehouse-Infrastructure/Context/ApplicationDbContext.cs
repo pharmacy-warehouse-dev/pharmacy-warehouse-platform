@@ -15,6 +15,7 @@ public sealed class ApplicationDbContext
     }
 
     public DbSet<Admin> Admins => Set<Admin>();
+    public DbSet<AdminAuditLog> AdminAuditLogs => Set<AdminAuditLog>();
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<Pharmacy> Pharmacies => Set<Pharmacy>();
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
@@ -53,6 +54,7 @@ public sealed class ApplicationDbContext
 
         ConfigureUser(modelBuilder);
         ConfigureAdmin(modelBuilder);
+        ConfigureAdminAuditLog(modelBuilder);
         ConfigurePatient(modelBuilder);
         ConfigurePharmacy(modelBuilder);
         ConfigureWarehouse(modelBuilder);
@@ -165,6 +167,31 @@ public sealed class ApplicationDbContext
             .HasForeignKey(x => x.ReviewedByAdminId)
             .OnDelete(DeleteBehavior.SetNull);
        // entity.HasCheckConstraint("CK_AspNetUsers_AdminRole", "\"Role\" IN (1, 2, 3)");
+    }
+
+    private static void ConfigureAdminAuditLog(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<AdminAuditLog>();
+        entity.ToTable("AdminAuditLogs");
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.ActorAdminId).IsRequired();
+        entity.Property(x => x.Action).HasMaxLength(100).IsRequired();
+        entity.Property(x => x.EntityType).HasMaxLength(100).IsRequired();
+        entity.Property(x => x.EntityId).IsRequired();
+        entity.Property(x => x.BeforeStatus).HasMaxLength(100).IsRequired(false);
+        entity.Property(x => x.AfterStatus).HasMaxLength(100).IsRequired(false);
+        entity.Property(x => x.Reason).HasMaxLength(1000).IsRequired(false);
+        entity.Property(x => x.IpAddress).HasMaxLength(45).IsRequired(false);
+        entity.Property(x => x.CreatedAt).HasColumnType("timestamp with time zone").IsRequired();
+        entity.HasIndex(x => x.CreatedAt);
+        entity.HasIndex(x => new { x.ActorAdminId, x.CreatedAt });
+        entity.HasIndex(x => new { x.EntityType, x.EntityId, x.CreatedAt });
+        entity.HasIndex(x => new { x.Action, x.CreatedAt });
+        entity.HasOne<Admin>()
+            .WithMany()
+            .HasForeignKey(x => x.ActorAdminId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 
     private static void ConfigurePatient(ModelBuilder modelBuilder)

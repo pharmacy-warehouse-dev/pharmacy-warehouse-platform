@@ -31,6 +31,21 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [HttpGet("audit-logs")]
+    [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
+    [ProducesResponseType(typeof(ApiResponse<PagedResponse<AuditLogItemDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetAuditLogs([FromQuery] AuditLogQuery query, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        var result = await _adminService.GetAuditLogsAsync(query, cancellationToken);
+        return ToActionResult(result);
+    }
+
     [HttpGet("admins")]
     [ProducesResponseType(typeof(ApiResponse<PagedResponse<AdminAccountDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]

@@ -8,6 +8,8 @@ public interface IAdminService
 {
     Task<ServiceResult<AdminSummaryDto>> GetSummaryAsync(CancellationToken cancellationToken = default);
 
+    Task<ServiceResult<PagedResponse<AuditLogItemDto>>> GetAuditLogsAsync(AuditLogQuery query, CancellationToken cancellationToken = default);
+
     Task<ServiceResult<PagedResponse<AdminAccountDto>>> GetAdminsAsync(AdminAccountListQuery query, CancellationToken cancellationToken = default);
 
     Task<ServiceResult<AdminAccountDetailsDto>> GetAdminDetailsAsync(Guid id, CancellationToken cancellationToken = default);
