@@ -18,7 +18,7 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.11")
+                .HasAnnotation("ProductVersion", "8.0.22")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "postgis");
@@ -154,6 +154,59 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.AdminAuditLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("ActorAdminId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AfterStatus")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("BeforeStatus")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("Action", "CreatedAt");
+
+                    b.HasIndex("ActorAdminId", "CreatedAt");
+
+                    b.HasIndex("EntityType", "EntityId", "CreatedAt");
+
+                    b.ToTable("AdminAuditLogs", (string)null);
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.ConnectionEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -211,6 +264,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("ProcessingUntil")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset?>("SentAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -222,9 +278,7 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId", "SentAt");
-
-                    b.HasIndex("Type", "SentAt", "NextAttemptAt");
+                    b.HasIndex("UserId", "CreatedAt");
 
                     b.ToTable("Notifications", (string)null);
                 });
@@ -577,6 +631,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("PublicId"));
 
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");
 
@@ -635,6 +692,43 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.UseTphMappingStrategy();
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.UserDeviceToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTime>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Platform")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "IsActive", "Platform");
+
+                    b.ToTable("UserDeviceTokens", (string)null);
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehouseConnection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -684,12 +778,6 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTimeOffset?>("ApprovedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("ApprovedByAdminId")
-                        .HasColumnType("uuid");
-
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -704,6 +792,16 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("geometry(Polygon,4326)");
 
+                    b.Property<string>("RejectionReason")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedByAdminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ReviewedByAdmin");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -712,7 +810,7 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ApprovedByAdminId");
+                    b.HasIndex("ReviewedByAdminId");
 
                     b.HasIndex("WarehouseId");
 
@@ -726,10 +824,23 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                 {
                     b.HasBaseType("pharmacy_warehouse_Domain.Models.User");
 
+                    b.Property<string>("DeactivationReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid?>("ReviewedByAdminId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Role")
                         .HasColumnType("integer");
 
-                    b.ToTable(t =>
+                    b.HasIndex("ReviewedByAdminId");
+
+                    b.ToTable("AspNetUsers", t =>
                         {
                             t.HasCheckConstraint("CK_AspNetUsers_AccountType", "\"AccountType\" IN (1, 2, 3, 4)");
 
@@ -744,6 +855,15 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                             t.HasCheckConstraint("CK_AspNetUsers_WarehouseCommissionPercentage", "\"CommissionPercentage\" BETWEEN 0 AND 100");
 
                             t.HasCheckConstraint("CK_AspNetUsers_WarehouseMinOrderAmount", "\"MinOrderAmount\" >= 0");
+
+                            t.Property("DeactivationReason")
+                                .HasColumnName("Admin_DeactivationReason");
+
+                            t.Property("RejectionReason")
+                                .HasColumnName("Admin_RejectionReason");
+
+                            t.Property("ReviewedByAdminId")
+                                .HasColumnName("Admin_ReviewedByAdminId");
                         });
 
                     b.HasDiscriminator().HasValue("Admin");
@@ -808,6 +928,10 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Pharmacy", b =>
                 {
                     b.HasBaseType("pharmacy_warehouse_Domain.Models.User");
+
+                    b.Property<string>("DeactivationReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<string>("DistrictOrMarkaz")
                         .HasMaxLength(150)
@@ -906,10 +1030,17 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)");
 
+                    b.Property<Guid?>("CreatedByAdminId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("CreditPurchaseEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
+
+                    b.Property<string>("DeactivationReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<string>("Governorate")
                         .IsRequired()
@@ -940,6 +1071,13 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid?>("ReviewedByAdminId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("SearchVisible")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -949,6 +1087,10 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
+
+                    b.HasIndex("CreatedByAdminId");
+
+                    b.HasIndex("ReviewedByAdminId");
 
                     b.ToTable("AspNetUsers", t =>
                         {
@@ -966,6 +1108,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_AspNetUsers_WarehouseMinOrderAmount", "\"MinOrderAmount\" >= 0");
 
+                            t.Property("DeactivationReason")
+                                .HasColumnName("Warehouse_DeactivationReason");
+
                             t.Property("Governorate")
                                 .HasColumnName("Warehouse_Governorate");
 
@@ -980,6 +1125,12 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                             t.Property("OwnerPhone")
                                 .HasColumnName("Warehouse_OwnerPhone");
+
+                            t.Property("RejectionReason")
+                                .HasColumnName("Warehouse_RejectionReason");
+
+                            t.Property("ReviewedByAdminId")
+                                .HasColumnName("Warehouse_ReviewedByAdminId");
 
                             t.Property("WhatsappPhone")
                                 .HasColumnName("Warehouse_WhatsappPhone");
@@ -1036,6 +1187,15 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.AdminAuditLog", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Admin", null)
+                        .WithMany()
+                        .HasForeignKey("ActorAdminId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
@@ -1132,6 +1292,17 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.UserDeviceToken", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehouseConnection", b =>
                 {
                     b.HasOne("pharmacy_warehouse_Domain.Models.Warehouse", "Warehouse")
@@ -1145,9 +1316,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehouseServiceArea", b =>
                 {
-                    b.HasOne("pharmacy_warehouse_Domain.Models.User", "ApprovedByAdmin")
+                    b.HasOne("pharmacy_warehouse_Domain.Models.User", "ReviewedByAdmin")
                         .WithMany()
-                        .HasForeignKey("ApprovedByAdminId")
+                        .HasForeignKey("ReviewedByAdminId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("pharmacy_warehouse_Domain.Models.Warehouse", "Warehouse")
@@ -1156,9 +1327,19 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("ApprovedByAdmin");
+                    b.Navigation("ReviewedByAdmin");
 
                     b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Admin", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Admin", "ReviewedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByAdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ReviewedByAdmin");
                 });
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Pharmacy", b =>
@@ -1174,6 +1355,23 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("ParentPharmacy");
+
+                    b.Navigation("ReviewedByAdmin");
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Warehouse", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Admin", "CreatedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("CreatedByAdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Admin", "ReviewedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByAdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CreatedByAdmin");
 
                     b.Navigation("ReviewedByAdmin");
                 });

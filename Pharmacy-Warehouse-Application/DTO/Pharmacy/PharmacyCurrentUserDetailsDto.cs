@@ -14,8 +14,10 @@ public sealed class PharmacyCurrentUserDetailsDto
     public string LicensePhoto { get; init; } = string.Empty;
     public GeoPointDto Location { get; init; } = new();
     public string? RejectionReason { get; init; }
+    public string? DeactivationReason { get; init; }
     public bool IsActive { get; init; }
     public bool IsOwner { get; init; }
     public Guid? ParentPharmacyId { get; init; }
     public Guid? ReviewedByAdminId { get; init; }
+    public DateTime? ReviewedAt { get; init; }
 }

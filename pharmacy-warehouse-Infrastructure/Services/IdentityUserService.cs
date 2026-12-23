@@ -28,6 +28,47 @@ public sealed class IdentityUserService : IIdentityUserService
         return _userManager.FindByIdAsync(userId.ToString());
     }
 
+    public Task<User?> FindByEmailAsync(string email)
+    {
+        return _userManager.FindByEmailAsync(email.Trim());
+    }
+
+    public Task<User?> FindByPhoneAsync(string phoneNumber)
+    {
+        var normalizedPhoneNumber = phoneNumber.Trim();
+        return _userManager.Users
+            .FirstOrDefaultAsync(user => user.PhoneNumber == normalizedPhoneNumber);
+    }
+
+    public async Task<UserProfileUpdateResult> ResetPasswordAsync(User user, string newPassword)
+    {
+        IdentityResult identityResult;
+        if (await _userManager.HasPasswordAsync(user))
+        {
+            var resetToken = await _userManager.GeneratePasswordResetTokenAsync(user);
+            identityResult = await _userManager.ResetPasswordAsync(user, resetToken, newPassword);
+        }
+        else
+        {
+            identityResult = await _userManager.AddPasswordAsync(user, newPassword);
+        }
+
+        if (!identityResult.Succeeded)
+        {
+            var errors = identityResult.Errors
+                .GroupBy(error => GetIdentityErrorField(error.Code))
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Select(error => error.Description).ToArray());
+
+            return UserProfileUpdateResult.Failed(
+                IdentityUserOperationFailure.Validation,
+                errors);
+        }
+
+        return UserProfileUpdateResult.Success();
+    }
+
     public Task<bool> CheckPasswordAsync(User user, string password)
     {
         return _userManager.CheckPasswordAsync(user, password);

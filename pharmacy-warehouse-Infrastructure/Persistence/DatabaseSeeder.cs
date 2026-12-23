@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using pharmacy_warehouse_Domain.Enums.UserEnums;
@@ -11,6 +12,13 @@ public static class DatabaseSeeder
 {
     private const string SeedReviewerEmail = "seed.reviewer@example.test";
     private const string SeedPatientEmail = "patient.test@example.com";
+
+    private static readonly SeedAdmin[] DemoAdmins =
+    [
+        new("super.admin@example.test", "+201000000091", "Demo", "Super Admin", AdminRole.SuperAdmin),
+        new("operations.admin@example.test", "+201000000092", "Demo", "Operations Admin", AdminRole.OperationsAdmin),
+        new(SeedReviewerEmail, "+201000000099", "Seed", "Reviewer", AdminRole.SupportAdmin)
+    ];
 
     private static readonly SeedPharmacy[] DemoPharmacies =
     [
@@ -111,7 +119,8 @@ public static class DatabaseSeeder
         IServiceProvider services,
         bool seedDemoPharmacies,
         string? demoPharmacyPassword,
-        string? demoPatientPassword)
+        string? demoPatientPassword,
+        string? demoAdminPassword = null)
     {
         var roleManager = services.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
         var userManager = services.GetRequiredService<UserManager<User>>();
@@ -121,6 +130,17 @@ public static class DatabaseSeeder
 
         if (!seedDemoPharmacies)
             return;
+
+        if (string.IsNullOrWhiteSpace(demoAdminPassword))
+        {
+            services.GetRequiredService<ILoggerFactory>()
+                .CreateLogger(nameof(DatabaseSeeder))
+                .LogWarning("Demo admin accounts were not seeded. Set SeedData:AdminPassword to a development-only password to enable them.");
+        }
+        else
+        {
+            await SeedDemoAdminsAsync(userManager, demoAdminPassword);
+        }
 
         if (string.IsNullOrWhiteSpace(demoPharmacyPassword))
         {
@@ -144,6 +164,150 @@ public static class DatabaseSeeder
         else
         {
             await SeedDemoPatientAsync(userManager, demoPatientPassword);
+        }
+    }
+    /// <summary>
+    /// Creates the first production SuperAdmin only when explicitly enabled.
+    /// Set Bootstrap:Enabled=true and provide the Bootstrap credentials
+    /// through deployment secrets. Disable it after successful bootstrap.
+    /// </summary>
+    public static async Task BootstrapFirstSuperAdminAsync(
+        IServiceProvider services,
+        IConfiguration configuration,
+        CancellationToken cancellationToken = default)
+    {
+        if (!configuration.GetValue<bool>("Bootstrap:Enabled"))
+            return;
+
+        var dbContext =
+            services.GetRequiredService<ApplicationDbContext>();
+
+        var userManager =
+            services.GetRequiredService<UserManager<User>>();
+
+        // Do not bootstrap another SuperAdmin if one already exists,
+        // even if that account is currently inactive or rejected.
+        var superAdminExists = await dbContext.Admins
+            .AnyAsync(
+                admin => admin.Role == AdminRole.SuperAdmin,
+                cancellationToken);
+
+        if (superAdminExists)
+            return;
+
+        var email = configuration["Bootstrap:Email"];
+        var phoneNumber = configuration["Bootstrap:PhoneNumber"];
+        var firstName = configuration["Bootstrap:FirstName"];
+        var lastName = configuration["Bootstrap:LastName"];
+        var password = configuration["Bootstrap:Password"];
+
+        if (string.IsNullOrWhiteSpace(email) ||
+            string.IsNullOrWhiteSpace(phoneNumber) ||
+            string.IsNullOrWhiteSpace(firstName) ||
+            string.IsNullOrWhiteSpace(lastName) ||
+            string.IsNullOrWhiteSpace(password))
+        {
+            throw new InvalidOperationException(
+                "Bootstrap SuperAdmin configuration is incomplete. " +
+                "Configure Bootstrap:Email, PhoneNumber, FirstName, " +
+                "LastName and Password.");
+        }
+
+        await using var transaction =
+            await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        // Check again inside the transaction before creating the account.
+        superAdminExists = await dbContext.Admins
+            .AnyAsync(
+                admin => admin.Role == AdminRole.SuperAdmin,
+                cancellationToken);
+
+        if (superAdminExists)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return;
+        }
+
+        var admin = new Admin(
+            email,
+            phoneNumber,
+            firstName,
+            lastName,
+            AdminRole.SuperAdmin);
+
+        admin.ApproveRegistration();
+        admin.Activate();
+
+        var result = await userManager.CreateAsync(admin, password);
+
+        if (!result.Succeeded)
+        {
+            var errors = string.Join(
+                "; ",
+                result.Errors.Select(error => error.Description));
+
+            throw new InvalidOperationException(
+                $"Failed to bootstrap the first SuperAdmin: {errors}");
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+    private static async Task SeedDemoAdminsAsync(UserManager<User> userManager, string password)
+    {
+        foreach (var seed in DemoAdmins)
+        {
+            var existingUser = await userManager.FindByEmailAsync(seed.Email);
+            if (existingUser is not null)
+            {
+                if (existingUser is not Admin existingAdmin)
+                    throw new InvalidOperationException($"Cannot seed admin '{seed.Email}' because that email belongs to another account type.");
+
+                if (existingAdmin.Role != seed.Role)
+                    throw new InvalidOperationException($"Cannot seed admin '{seed.Email}' because it already has the '{existingAdmin.Role}' role instead of '{seed.Role}'.");
+
+                var changed = false;
+                if (existingAdmin.ApprovalStatus == ApprovalState.Rejected)
+                {
+                    existingAdmin.Resubmit(existingAdmin.Role);
+                    changed = true;
+                }
+                if (existingAdmin.ApprovalStatus == ApprovalState.Pending)
+                {
+                    existingAdmin.ApproveRegistration();
+                    changed = true;
+                }
+                else if (existingAdmin.ApprovalStatus != ApprovalState.Approved)
+                {
+                    throw new InvalidOperationException($"Cannot seed admin '{seed.Email}' because its account is not approved.");
+                }
+
+                if (!existingAdmin.IsActiveUser)
+                {
+                    existingAdmin.Activate();
+                    changed = true;
+                }
+
+                if (changed)
+                {
+                    var updateResult = await userManager.UpdateAsync(existingAdmin);
+                    EnsureSucceeded(updateResult, $"updating seeded admin '{seed.Email}'");
+                }
+
+                if (!await userManager.HasPasswordAsync(existingAdmin))
+                {
+                    var passwordResult = await userManager.AddPasswordAsync(existingAdmin, password);
+                    EnsureSucceeded(passwordResult, $"setting a password for seeded admin '{seed.Email}'");
+                }
+
+                continue;
+            }
+
+            var admin = new Admin(seed.Email, seed.PhoneNumber, seed.FirstName, seed.LastName, seed.Role);
+            admin.ApproveRegistration();
+            admin.Activate();
+
+            var createResult = await userManager.CreateAsync(admin, password);
+            EnsureSucceeded(createResult, $"creating seeded admin '{seed.Email}'");
         }
     }
 
@@ -178,6 +342,7 @@ public static class DatabaseSeeder
         {
             reviewer = new Admin(SeedReviewerEmail, "+201000000099", "Seed", "Reviewer", AdminRole.SupportAdmin);
             reviewer.ApproveRegistration();
+            reviewer.Activate();
 
             var reviewerResult = await userManager.CreateAsync(reviewer);
             EnsureSucceeded(reviewerResult, $"creating seed reviewer '{SeedReviewerEmail}'");
@@ -207,7 +372,13 @@ public static class DatabaseSeeder
             EnsureSucceeded(result, $"creating demo pharmacy '{seed.Email}'");
         }
     }
+    public static async Task SeedRolesOnlyAsync(IServiceProvider services)
+    {
+        var roleManager =
+            services.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
 
+        await SeedRolesAsync(roleManager);
+    }
     private static async Task SeedDemoPatientAsync(UserManager<User> userManager, string password)
     {
         var existingUser = await userManager.FindByEmailAsync(SeedPatientEmail);
@@ -262,6 +433,8 @@ public static class DatabaseSeeder
             throw new InvalidOperationException($"Failed while {operation}: {errors}");
         }
     }
+
+    private sealed record SeedAdmin(string Email, string PhoneNumber, string FirstName, string LastName, AdminRole Role);
 
     private sealed record SeedPharmacy(
         string Email,

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Pharmacy_Warehouse_Application.DTO.notifications;
 using Pharmacy_Warehouse_Application.DTO.shared;
 using Pharmacy_Warehouse_Application.Interfaces.notification;
+using pharmacy_warehouse_platform.Authorization;
 
 namespace pharmacy_warehouse_platform.Controllers
 {
@@ -34,6 +35,7 @@ namespace pharmacy_warehouse_platform.Controllers
             return ToActionResult(result);
         }
         [HttpGet]
+        [AllowPendingAccount]
         [ProducesResponseType(
       typeof(ApiResponse<
           PagedResponse<NotificationResponseDto>>),
@@ -64,6 +66,7 @@ namespace pharmacy_warehouse_platform.Controllers
         }
 
         [HttpPost("{id:guid}/read")]
+        [AllowPendingAccount]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]

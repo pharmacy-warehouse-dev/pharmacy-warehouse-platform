@@ -1,5 +1,6 @@
 ﻿using NetTopologySuite;
 using NetTopologySuite.Geometries;
+using pharmacy_warehouse_Domain.Enums.UserEnums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace pharmacy_warehouse_Domain.Models
 {
-    public class WarehouseServiceArea 
+    public class WarehouseServiceArea
     {
         private WarehouseServiceArea()
         {
@@ -46,33 +47,87 @@ namespace pharmacy_warehouse_Domain.Models
 
         public Polygon Polygon { get; private set; } = null!;
 
-        public Guid? ApprovedByAdminId { get; private set; }
+        public Guid? ReviewedByAdminId { get; private set; }
 
-        public DateTimeOffset? ApprovedAt { get; private set; }
+        public DateTimeOffset? ReviewedAt { get; private set; }
 
         public bool IsActive { get; private set; }
 
         public Warehouse Warehouse { get; private set; } = null!;
+        public string? RejectionReason { get; private set; }
 
-        public User? ApprovedByAdmin { get; private set; }
+        public User? ReviewedByAdmin { get; private set; }
         public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
         public DateTime? UpdatedAt { get; private set; }
 
-        protected void MarkAsUpdated() => UpdatedAt = DateTime.UtcNow;
-        public void Approve(Guid approvedByAdminId)
+        public void Approve(
+              Warehouse warehouse,
+              Guid reviewedByAdminId)
         {
-            if (approvedByAdminId == Guid.Empty)
-                throw new ArgumentException(
-                    "Approved admin id is required.",
-                    nameof(approvedByAdminId));
+            EnsureWarehouse(warehouse);
+            EnsureWarehouseActive(warehouse);
+            EnsureNotReviewed();
+            EnsureAdminId(reviewedByAdminId);
+            EnsureValidPolygon();
 
-            if (Polygon is null || Polygon.IsEmpty)
-                throw new InvalidOperationException(
-                    "A valid polygon is required before approval.");
+            ReviewedByAdminId = reviewedByAdminId;
+            ReviewedAt = DateTimeOffset.UtcNow;
 
-            ApprovedByAdminId = approvedByAdminId;
-            ApprovedAt = DateTimeOffset.UtcNow;
+            RejectionReason = null;
             IsActive = true;
+
+            MarkAsUpdated();
+        }
+
+        public void Reject(
+            Warehouse warehouse,
+            Guid reviewedByAdminId,
+            string reason)
+        {
+            EnsureWarehouse(warehouse);
+            EnsureNotReviewed();
+            EnsureAdminId(reviewedByAdminId);
+
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ArgumentException(
+                    "A rejection reason is required.", nameof(reason));
+
+            var normalizedReason = reason.Trim();
+
+            if (normalizedReason.Length > 1000)
+                throw new ArgumentException(
+                    "Rejection reason cannot exceed 1000 characters.",
+                    nameof(reason));
+
+            ReviewedByAdminId = reviewedByAdminId;
+            ReviewedAt = DateTimeOffset.UtcNow;
+
+            RejectionReason = normalizedReason;
+            IsActive = false;
+
+            MarkAsUpdated();
+        }
+
+        // Resubmission applies to ServiceArea only.
+        // It does not change Warehouse approval status.
+        public void ResubmitForReview(Warehouse warehouse)
+        {
+            EnsureWarehouse(warehouse);
+
+            if (!ReviewedAt.HasValue ||
+                string.IsNullOrWhiteSpace(RejectionReason))
+            {
+                throw new InvalidOperationException(
+                    "Only a rejected service area can be resubmitted.");
+            }
+
+            EnsureValidPolygon();
+
+            ReviewedByAdminId = null;
+            ReviewedAt = null;
+            RejectionReason = null;
+            IsActive = false;
+
             MarkAsUpdated();
         }
 
@@ -80,43 +135,188 @@ namespace pharmacy_warehouse_Domain.Models
         {
             if (!IsActive)
                 throw new InvalidOperationException(
-                    "warehouse service area is already inactive.");
+                    "The service area is already inactive.");
+
             IsActive = false;
             MarkAsUpdated();
         }
 
-      
+        public void Reactivate()
+        {
+            if (!IsApproved())
+                throw new InvalidOperationException(
+                    "Only an approved service area can be reactivated.");
+
+            if (IsActive)
+                throw new InvalidOperationException(
+                    "The service area is already active.");
+
+            EnsureValidPolygon();
+
+            IsActive = true;
+            MarkAsUpdated();
+        }
+
         public void ReplacePolygon(
-        IEnumerable<(double Latitude, double Longitude)> points)
+            IEnumerable<(double Latitude, double Longitude)> points)
         {
             if (IsActive)
                 throw new InvalidOperationException(
-                    "Deactivate the service area before replacing the polygon.");
+                    "Deactivate the service area before replacing its polygon.");
 
             Polygon = CreatePolygon(points);
 
-            ApprovedByAdminId = null;
-            ApprovedAt = null;
+            // Any geometry change invalidates previous review.
+            ReviewedByAdminId = null;
+            ReviewedAt = null;
+            RejectionReason = null;
+
             IsActive = false;
-            UpdatedAt = DateTime.UtcNow;
+
+            MarkAsUpdated();
         }
 
-      
+        public bool IsApproved()
+        {
+            return ReviewedAt.HasValue &&
+                   ReviewedByAdminId.HasValue &&
+                   ReviewedByAdminId.Value != Guid.Empty &&
+                   string.IsNullOrWhiteSpace(RejectionReason) &&
+                   Polygon is not null &&
+                   !Polygon.IsEmpty &&
+                   Polygon.IsValid &&
+                   Polygon.SRID == 4326;
+        }
 
-       
+        public bool IsApprovedAndActive()
+        {
+            return IsActive && IsApproved();
+        }
 
-        public bool CoversLocation(double latitude, double longitude)
+        public bool CanBeActivated()
+        {
+            return !IsActive && IsApproved();
+        }
+
+        public bool CoversLocation(
+            double latitude,
+            double longitude)
         {
             ValidateCoordinates(latitude, longitude);
+
+            if (!IsApprovedAndActive())
+                return false;
 
             var point = new Point(longitude, latitude)
             {
                 SRID = 4326
             };
 
-            return IsActive && Polygon.Covers(point);
+            return Polygon.Covers(point);
         }
 
+        public bool CoversLocation(Point location)
+        {
+            ArgumentNullException.ThrowIfNull(location);
+
+            if (location.IsEmpty || location.SRID != 4326)
+                throw new ArgumentException(
+                    "A non-empty WGS84 point is required.",
+                    nameof(location));
+
+            if (!IsApprovedAndActive())
+                return false;
+
+            return Polygon.Covers(location);
+        }
+
+        private void EnsureWarehouse(Warehouse warehouse)
+        {
+            ArgumentNullException.ThrowIfNull(warehouse);
+
+            if (warehouse.Id != WarehouseId)
+                throw new InvalidOperationException(
+                    "The provided warehouse does not own this service area.");
+        }
+
+        private void EnsureWarehouseActive(Warehouse warehouse)
+        {
+            if (!warehouse.IsActive)
+                throw new InvalidOperationException(
+                    "Cannot approve a service area for an inactive warehouse.");
+        }
+
+        private void EnsureNotReviewed()
+        {
+            if (ReviewedAt.HasValue)
+                throw new InvalidOperationException(
+                    "This service area has already been reviewed.");
+        }
+
+        private void EnsureValidPolygon()
+        {
+            if (Polygon is null ||
+                Polygon.IsEmpty ||
+                !Polygon.IsValid ||
+                Polygon.SRID != 4326)
+            {
+                throw new InvalidOperationException(
+                    "A valid WGS84 polygon is required.");
+            }
+        }
+
+        private static void EnsureAdminId(Guid adminId)
+        {
+            if (adminId == Guid.Empty)
+                throw new ArgumentException(
+                    "Admin id is required.", nameof(adminId));
+        }
+
+        private void MarkAsUpdated()
+        {
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        private static Polygon ValidateAndNormalizePolygon(Polygon polygon)
+        {
+            ArgumentNullException.ThrowIfNull(polygon);
+
+            if (polygon.IsEmpty ||
+                !polygon.IsValid ||
+                polygon.SRID != 4326)
+            {
+                throw new ArgumentException(
+                    "A valid WGS84 polygon is required.",
+                    nameof(polygon));
+            }
+
+            return polygon;
+        }
+        public static WarehouseServiceArea CreateWarehouseServiceArea(
+    Guid id,
+    Warehouse warehouse,
+    IEnumerable<(double Latitude, double Longitude)> points)
+        {
+            ArgumentNullException.ThrowIfNull(warehouse);
+
+            if (warehouse.Id == Guid.Empty)
+                throw new ArgumentException(
+                    "Warehouse id is required.",
+                    nameof(warehouse));
+
+            if (!warehouse.IsActive)
+                throw new InvalidOperationException(
+                    "Cannot create a service area for an inactive warehouse.");
+
+            var polygon = CreatePolygon(points);
+
+            var serviceArea = new WarehouseServiceArea(
+                id,
+                warehouse.Id,
+                polygon);
+
+            return serviceArea;
+        }
         private static Polygon CreatePolygon(
             IEnumerable<(double Latitude, double Longitude)> points)
         {
@@ -124,39 +324,42 @@ namespace pharmacy_warehouse_Domain.Models
 
             var inputPoints = points.ToList();
 
-             if (inputPoints.Count < 3)
+            if (inputPoints.Count < 3)
                 throw new ArgumentException(
                     "A polygon requires at least three points.",
                     nameof(points));
 
             foreach (var point in inputPoints)
-                ValidateCoordinates(point.Latitude, point.Longitude);
+            {
+                ValidateCoordinates(
+                    point.Latitude,
+                    point.Longitude);
+            }
 
             var coordinates = inputPoints
-                .Select(point =>
-                    new Coordinate(
-                        point.Longitude,
-                        point.Latitude))
+                .Select(point => new Coordinate(
+                    point.Longitude,
+                    point.Latitude))
                 .ToList();
 
-             if (!coordinates[0].Equals2D(coordinates[^1]))
+            if (!coordinates[0].Equals2D(coordinates[^1]))
                 coordinates.Add(coordinates[0]);
 
             if (coordinates.Count < 4)
                 throw new ArgumentException(
-                    "A polygon ring must contain at least four coordinates.",
+                    "A polygon ring requires at least four coordinates.",
                     nameof(points));
 
-            var geometryFactory = NtsGeometryServices
-                .Instance
-                .CreateGeometryFactory(srid: 4326);
+            var geometryFactory =
+                NtsGeometryServices.Instance.CreateGeometryFactory(
+                    srid: 4326);
 
-            var linearRing = geometryFactory
-                .CreateLinearRing(coordinates.ToArray());
+            var ring = geometryFactory.CreateLinearRing(
+                coordinates.ToArray());
 
-            var polygon = geometryFactory.CreatePolygon(linearRing);
+            var polygon = geometryFactory.CreatePolygon(ring);
 
-            if (!polygon.IsValid)
+            if (polygon.IsEmpty || !polygon.IsValid)
                 throw new ArgumentException(
                     "The supplied points do not form a valid polygon.",
                     nameof(points));
@@ -171,29 +374,16 @@ namespace pharmacy_warehouse_Domain.Models
             if (!double.IsFinite(latitude) ||
                 latitude is < -90 or > 90)
             {
-                throw new ArgumentOutOfRangeException(nameof(latitude));
+                throw new ArgumentOutOfRangeException(
+                    nameof(latitude));
             }
 
             if (!double.IsFinite(longitude) ||
                 longitude is < -180 or > 180)
             {
-                throw new ArgumentOutOfRangeException(nameof(longitude));
+                throw new ArgumentOutOfRangeException(
+                    nameof(longitude));
             }
-        }
-
-        public bool CanBeActivated()
-        {
-            return !IsActive
-                && Polygon is not null
-                && !Polygon.IsEmpty
-                && Polygon.IsValid;
-        }
-        public bool CoversLocation(Point location)
-        {
-            if (!IsActive)
-                return false;
-
-            return Polygon.Contains(location);
         }
     }
 }

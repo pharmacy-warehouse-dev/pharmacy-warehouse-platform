@@ -9,6 +9,12 @@ public interface IIdentityUserService
 
     Task<User?> FindByIdAsync(Guid userId);
 
+    Task<User?> FindByEmailAsync(string email);
+
+    Task<User?> FindByPhoneAsync(string phoneNumber);
+
+    Task<UserProfileUpdateResult> ResetPasswordAsync(User user, string newPassword);
+
     Task<bool> CheckPasswordAsync(User user, string password);
 
     Task<UserCreationResult> CreateAsync(User user, string password);

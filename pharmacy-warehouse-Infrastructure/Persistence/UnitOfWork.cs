@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pharmacy_Warehouse_Application.Common;
@@ -63,6 +64,71 @@ public sealed class UnitOfWork : ICancellableUnitOfWork
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
         await operation(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+    }
+    public Task<T> ExecuteInTransactionAsync<T>(
+    Func<CancellationToken, Task<T>> operation,
+    Func<T, bool> shouldCommit,
+    CancellationToken cancellationToken = default) =>
+        ExecuteInTransactionAsync(operation, shouldCommit, IsolationLevel.ReadCommitted, cancellationToken);
+
+    public Task<T> ExecuteInSerializableTransactionAsync<T>(
+    Func<CancellationToken, Task<T>> operation,
+    Func<T, bool> shouldCommit,
+    CancellationToken cancellationToken = default) =>
+        ExecuteInTransactionAsync(operation, shouldCommit, IsolationLevel.Serializable, cancellationToken);
+
+    private async Task<T> ExecuteInTransactionAsync<T>(
+    Func<CancellationToken, Task<T>> operation,
+    Func<T, bool> shouldCommit,
+    IsolationLevel isolationLevel,
+    CancellationToken cancellationToken)
+    {
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync(isolationLevel, cancellationToken);
+
+        try
+        {
+            var result = await operation(cancellationToken);
+
+            if (!shouldCommit(result))
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+                return result;
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+
+            return result;
+        }
+        catch (Exception exception)
+        {
+            try
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+            }
+            catch (Exception rollbackException)
+            {
+                _logger.LogError(
+                    rollbackException,
+                    "Failed to rollback database transaction.");
+            }
+
+            if (IsSerializationFailure(exception))
+                throw new ConcurrencyConflictException(exception);
+
+            throw;
+        }
+    }
+
+    private static bool IsSerializationFailure(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
+                return true;
+        }
+
+        return false;
     }
 
     public void Dispose()

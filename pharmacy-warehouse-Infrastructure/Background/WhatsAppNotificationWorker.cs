@@ -122,17 +122,18 @@ namespace pharmacy_warehouse_Infrastructure.Background
 
                 try
                 {
-                    if (notification.User is not Warehouse warehouse)
+                    if (notification.User is Warehouse warehouse)
                     {
-                        throw new InvalidOperationException(
-                            "Notification owner is not a Warehouse.");
+                        await whatsappClient.SendWarehouseAccountStatusAsync(warehouse.WhatsappPhone, notification.Message, cancellationToken);
                     }
-
-                    await whatsappClient
-                        .SendWarehouseDisconnectedAsync(
-                            warehouse.WhatsappPhone,
-                            notification.Message,
-                            cancellationToken);
+                    else if (notification.User is Pharmacy pharmacy)
+                    {
+                        await whatsappClient.SendPharmacyAccountStatusAsync(pharmacy.WhatsappPhone, notification.Message, cancellationToken);
+                    }
+                    else
+                    {
+                        throw new InvalidOperationException("WhatsApp notification owner must be a Warehouse or Pharmacy.");
+                    }
 
                     notification.MarkAsSent(
                         DateTimeOffset.UtcNow);

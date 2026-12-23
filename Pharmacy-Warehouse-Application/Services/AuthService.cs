@@ -9,8 +9,10 @@ using Pharmacy_Warehouse_Application.DTO.shared;
 using Pharmacy_Warehouse_Application.Enums;
 using Pharmacy_Warehouse_Application.Interfaces.Authentication;
 using Pharmacy_Warehouse_Application.Interfaces.currentuser;
+using Pharmacy_Warehouse_Application.Interfaces.imagestorage;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.Security;
+using pharmacy_warehouse_Domain.Enums.UserEnums;
 using pharmacy_warehouse_Domain.Models;
 
 namespace Pharmacy_Warehouse_Application.Services;
@@ -22,17 +24,20 @@ public sealed class AuthService : IAuthService
     private readonly IMapper _mapper;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ITokenService _tokenService;
+    private readonly IImageStorageService _imageStorage;
 
     public AuthService(IIdentityUserService identityUsers, ICurrentUserService currentUser,
         IMapper mapper,
         IUnitOfWork unitOfWork,
-        ITokenService tokenService)
+        ITokenService tokenService,
+        IImageStorageService imageStorage)
     {
         _identityUsers = identityUsers;
         _currentUser = currentUser;
         _mapper = mapper;
         _unitOfWork = unitOfWork;
         _tokenService = tokenService;
+        _imageStorage = imageStorage;
     }
 
     public Task<ServiceResult<bool>> RegisterPatient(CreatePatientDto dto)
@@ -101,21 +106,45 @@ public sealed class AuthService : IAuthService
         return await SavePatientChangesAsync(patient, "Patient location updated successfully.");
     }
 
-    public Task<ServiceResult<bool>> RegisterWarehouse(CreateWarehouseDto dto)
+    public async Task<ServiceResult<bool>> RegisterWarehouse(CreateWarehouseDto dto, CancellationToken cancellationToken = default)
     {
-        return RegisterAsync(
-            dto.User,
-            user => new Warehouse(
-                user.Email!,
-                user.PhoneNumber,
-                user.FirstName,
-                user.LastName,
-                dto.Name!,
-                dto.LicensePhoto,
-                dto.Governorate,
-                dto.Address,
-                dto.OwnerPhone!,
-                dto.WhatsappPhone!));
+        if (dto?.LicensePhoto is null)
+            return ServiceResult<bool>.Failure("Warehouse license photo is required.", 400);
+
+        string? licensePhotoKey = null;
+        try
+        {
+            try
+            {
+                licensePhotoKey = await _imageStorage.UploadPrescriptionAsync(dto.LicensePhoto, cancellationToken);
+            }
+            catch (InvalidDataException exception)
+            {
+                return ServiceResult<bool>.Failure(
+                    "License photo validation failed.", 400,
+                    new Dictionary<string, string[]> { ["licensePhoto"] = [exception.Message] });
+            }
+            var existingWarehouse = await FindRejectedWarehouseAsync(dto.User);
+            var previousLicensePhotoKey = existingWarehouse?.LicensePhoto;
+
+            var result = await RegisterAsync(
+                dto.User,
+                user => new Warehouse(user.Email!, user.PhoneNumber, user.FirstName, user.LastName, dto.Name!, licensePhotoKey, dto.Governorate, dto.Address, dto.OwnerPhone!, dto.WhatsappPhone!),
+                warehouse => warehouse.Resubmit(dto.Name!, licensePhotoKey, dto.Governorate, dto.Address, dto.OwnerPhone!, dto.WhatsappPhone!));
+
+            if (!result.Succeeded)
+                await CleanupLicensePhotoAsync(licensePhotoKey);
+            else if (!string.IsNullOrWhiteSpace(previousLicensePhotoKey) &&
+                     !string.Equals(previousLicensePhotoKey, licensePhotoKey, StringComparison.Ordinal))
+                await CleanupLicensePhotoAsync(previousLicensePhotoKey);
+
+            return result;
+        }
+        catch
+        {
+            await CleanupLicensePhotoAsync(licensePhotoKey);
+            throw;
+        }
     }
 
     public Task<ServiceResult<bool>> RegisterPharmacy(CreatePharmacyDto dto)
@@ -138,7 +167,18 @@ public sealed class AuthService : IAuthService
                 dto.Location.Latitude!.Value,
                 dto.Location.Longitude!.Value,
                 isOwner: true,
-                parentPharmacyId: null));
+                parentPharmacyId: null),
+            pharmacy => pharmacy.Resubmit(
+                dto.Name!,
+                dto.OwnerPhone!,
+                dto.PurchasingManagerPhone!,
+                dto.WhatsappPhone!,
+                dto.Governorate,
+                dto.DistrictOrMarkaz,
+                dto.Street,
+                dto.LicensePhoto,
+                dto.Location.Latitude!.Value,
+                dto.Location.Longitude!.Value));
     }
 
     public Task<ServiceResult<bool>> RegisterAdmin(CreateAdminDto dto)
@@ -161,7 +201,8 @@ public sealed class AuthService : IAuthService
                 user.PhoneNumber,
                 user.FirstName,
                 user.LastName,
-                dto.Role));
+                dto.Role),
+            admin => admin.Resubmit(dto.Role));
     }
 
     public async Task<ServiceResult<CurrentUserResponseDto>> GetMe(Guid userId)
@@ -217,7 +258,9 @@ public sealed class AuthService : IAuthService
                     IsOwner = pharmacy.IsOwner,
                     ParentPharmacyId = pharmacy.ParentPharmacyId,
                     ReviewedByAdminId = pharmacy.ReviewedByAdminId,
-                    RejectionReason = pharmacy.RejectionReason
+                    ReviewedAt = pharmacy.ReviewedAt,
+                    RejectionReason = pharmacy.RejectionReason,
+                    DeactivationReason = pharmacy.DeactivationReason
                 };
                 break;
 
@@ -235,14 +278,20 @@ public sealed class AuthService : IAuthService
                     CanReceiveOrders = warehouse.CanReceiveOrders,
                     CreditPurchaseEnabled = warehouse.CreditPurchaseEnabled,
                     CommissionPercentage = warehouse.CommissionPercentage,
-                    MinOrderAmount = warehouse.MinOrderAmount
+                    MinOrderAmount = warehouse.MinOrderAmount,
+                    RejectionReason = warehouse.RejectionReason,
+                    DeactivationReason = warehouse.DeactivationReason
                 };
                 break;
 
             case Admin admin:
                 response.Admin = new AdminCurrentUserDetailsDto
                 {
-                    Role = admin.Role
+                    Role = admin.Role,
+                    ReviewedByAdminId = admin.ReviewedByAdminId,
+                    RejectionReason = admin.RejectionReason,
+                    DeactivationReason = admin.DeactivationReason,
+                    ReviewedAt = admin.ReviewedAt
                 };
                 break;
 
@@ -271,14 +320,15 @@ public sealed class AuthService : IAuthService
                 });
         }
 
-        if (!user.IsAccountActive())
+        var accountAccessFailure = GetAccountAccessFailure(user);
+        if (accountAccessFailure is not null)
         {
             return ServiceResult<LoginResponseDto>.Failure(
-                "The account is pending approval or inactive.",
+                accountAccessFailure,
                 403,
                 new Dictionary<string, string[]>
                 {
-                    ["account"] = ["The account is pending approval or inactive."]
+                    ["account"] = [accountAccessFailure]
                 });
         }
 
@@ -316,14 +366,26 @@ public sealed class AuthService : IAuthService
         }
 
         var user = await _identityUsers.FindByIdAsync(refreshToken.UserId);
-        if (user is null || !user.IsAccountActive())
+        if (user is null)
         {
             return ServiceResult<RefreshTokenResponseDto>.Failure(
-                "The account associated with this refresh token is unavailable.",
+                "The account associated with this refresh token was not found.",
                 401,
                 new Dictionary<string, string[]>
                 {
-                    ["refreshToken"] = ["The account associated with this refresh token is unavailable."]
+                    ["refreshToken"] = ["The account associated with this refresh token was not found."]
+                });
+        }
+
+        var accountAccessFailure = GetAccountAccessFailure(user);
+        if (accountAccessFailure is not null)
+        {
+            return ServiceResult<RefreshTokenResponseDto>.Failure(
+                accountAccessFailure,
+                403,
+                new Dictionary<string, string[]>
+                {
+                    ["account"] = [accountAccessFailure]
                 });
         }
 
@@ -367,6 +429,26 @@ public sealed class AuthService : IAuthService
         return _currentUser.IsAuthenticated && userId != Guid.Empty;
     }
 
+    private static string? GetAccountAccessFailure(User user)
+    {
+        if (user.ApprovalStatus == ApprovalState.Rejected)
+            return "This account was rejected and cannot sign in. Contact support for assistance.";
+
+        if (user.ApprovalStatus == ApprovalState.Pending)
+            return null;
+
+        if (user.ApprovalStatus != ApprovalState.Approved)
+            return "This account cannot sign in because its approval status is unavailable.";
+
+        var accountIsInactive = !user.IsAccountActive()
+            || user is Pharmacy pharmacy && !pharmacy.IsActive
+            || user is Warehouse warehouse && !warehouse.IsActive;
+
+        return accountIsInactive
+            ? "This account is inactive and cannot sign in. Contact an administrator to reactivate it."
+            : null;
+    }
+
     private async Task<ServiceResult<bool>> SavePatientChangesAsync(Patient patient, string successMessage)
     {
         var updateResult = await _identityUsers.UpdateAsync(patient);
@@ -385,11 +467,95 @@ public sealed class AuthService : IAuthService
         return ServiceResult<bool>.Success(true, successMessage);
     }
 
+    private async Task<Warehouse?> FindRejectedWarehouseAsync(UserRequestDto userDto)
+    {
+        var emailMatch = await _identityUsers.FindByEmailAsync(userDto.Email!);
+        var phoneMatch = await _identityUsers.FindByPhoneAsync(userDto.PhoneNumber);
+        var match = emailMatch ?? phoneMatch;
+
+        return match is Warehouse warehouse &&
+               warehouse.ApprovalStatus == ApprovalState.Rejected &&
+               (emailMatch is null || phoneMatch is null || emailMatch.Id == phoneMatch.Id)
+            ? warehouse
+            : null;
+    }
+
     private async Task<ServiceResult<bool>> RegisterAsync<TUser>(
         UserRequestDto userDto,
-        Func<UserRequestDto, TUser> createUser)
+        Func<UserRequestDto, TUser> createUser,
+        Action<TUser>? resubmitUser = null)
         where TUser : User
     {
+        var emailMatch = await _identityUsers.FindByEmailAsync(userDto.Email!);
+        var phoneMatch = await _identityUsers.FindByPhoneAsync(userDto.PhoneNumber);
+
+        if (emailMatch is not null && phoneMatch is not null && emailMatch.Id != phoneMatch.Id)
+        {
+            return ServiceResult<bool>.Failure(
+                "Email is already in use.",
+                409,
+                new Dictionary<string, string[]>
+                {
+                    ["email"] = ["Email is already in use."]
+                });
+        }
+
+        var existingUser = emailMatch ?? phoneMatch;
+        if (existingUser is not null)
+        {
+            var duplicateField = emailMatch is not null ? "email" : "phoneNumber";
+            var duplicateMessage = emailMatch is not null
+                ? "Email is already in use."
+                : "Phone number is already in use.";
+
+            if (resubmitUser is null ||
+                existingUser is not TUser rejectedUser ||
+                rejectedUser.ApprovalStatus != ApprovalState.Rejected)
+            {
+                return ServiceResult<bool>.Failure(
+                    duplicateMessage,
+                    409,
+                    new Dictionary<string, string[]>
+                    {
+                        [duplicateField] = [duplicateMessage]
+                    });
+            }
+
+            rejectedUser.ChangeName(userDto.FirstName, userDto.LastName);
+            rejectedUser.ChangeContactInfo(userDto.Email!, userDto.PhoneNumber);
+            resubmitUser(rejectedUser);
+
+            var passwordResult = await _identityUsers.ResetPasswordAsync(rejectedUser, userDto.Password);
+            if (!passwordResult.Succeeded)
+            {
+                return ServiceResult<bool>.Failure(
+                    "Account creation failed.",
+                    400,
+                    passwordResult.Errors);
+            }
+
+            var updateResult = await _identityUsers.UpdateAsync(rejectedUser);
+            if (!updateResult.Succeeded)
+            {
+                var (updateMessage, updateStatusCode) = updateResult.Failure switch
+                {
+                    IdentityUserOperationFailure.DuplicateEmail => ("Email is already in use.", 409),
+                    IdentityUserOperationFailure.DuplicatePhone => ("Phone number is already in use.", 409),
+                    _ => ("Account creation failed.", 400)
+                };
+
+                return ServiceResult<bool>.Failure(updateMessage, updateStatusCode, updateResult.Errors);
+            }
+
+            await _unitOfWork.RefreshTokens.RevokeAllForUserAsync(rejectedUser.Id);
+            await _unitOfWork.SaveChangesAsync();
+
+            return ServiceResult<bool>.Success(
+                true,
+                "Account resubmitted successfully.",
+                201);
+        }
+
         var user = createUser(userDto);
         var creationResult = await _identityUsers.CreateAsync(user, userDto.Password);
 
@@ -409,5 +575,20 @@ public sealed class AuthService : IAuthService
             true,
             "Account created successfully.",
             201);
+    }
+
+    private async Task CleanupLicensePhotoAsync(string? storageKey)
+    {
+        if (string.IsNullOrWhiteSpace(storageKey))
+            return;
+
+        try
+        {
+            await _imageStorage.DeleteAsync(storageKey, CancellationToken.None);
+        }
+        catch
+        {
+            // Cleanup must not hide the original registration failure.
+        }
     }
 }

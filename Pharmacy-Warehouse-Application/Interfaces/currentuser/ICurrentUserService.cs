@@ -11,5 +11,7 @@ namespace Pharmacy_Warehouse_Application.Interfaces.currentuser
         Guid? UserId { get; }
 
         bool IsAuthenticated { get; }
+
+        string? IpAddress { get; }
     }
 }

@@ -11,8 +11,8 @@ namespace Pharmacy_Warehouse_Application.DTO.WarehouseServiceArea
         public Guid Id { get; init; }
         public Guid WarehouseId { get; init; }
         public List<List<GeoCoordinateDto>> Rings { get; init; } = new();
-        public Guid? ApprovedByAdminId { get; init; }
-        public DateTimeOffset? ApprovedAt { get; init; }
+        public Guid? ReviewedByAdminId { get; init; }
+        public DateTimeOffset? ReviewedAt { get; init; }
         public bool IsActive { get; init; }
         public DateTime CreatedAt { get; init; }
         public DateTime? UpdatedAt { get; init; }

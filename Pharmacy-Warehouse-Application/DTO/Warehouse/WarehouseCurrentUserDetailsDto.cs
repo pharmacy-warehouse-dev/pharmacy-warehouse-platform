@@ -14,4 +14,6 @@ public sealed class WarehouseCurrentUserDetailsDto
     public bool CreditPurchaseEnabled { get; init; }
     public decimal CommissionPercentage { get; init; }
     public decimal MinOrderAmount { get; init; }
+    public string? RejectionReason { get; init; }
+    public string? DeactivationReason { get; init; }
 }

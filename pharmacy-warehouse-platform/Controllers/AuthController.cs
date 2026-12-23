@@ -9,6 +9,7 @@ using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using Pharmacy_Warehouse_Application.DTO.Warehouse;
 using Pharmacy_Warehouse_Application.Interfaces.Authentication;
 using pharmacy_warehouse_Domain.Enums.UserEnums;
+using pharmacy_warehouse_platform.Authorization;
 
 namespace pharmacy_warehouse_platform.Controllers
 {
@@ -25,6 +26,7 @@ namespace pharmacy_warehouse_platform.Controllers
         }
 
         [Authorize]
+        [AllowPendingAccount]
         [HttpGet("me")]
         [ProducesResponseType(typeof(ApiResponse<CurrentUserResponseDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -72,15 +74,16 @@ namespace pharmacy_warehouse_platform.Controllers
 
         [AllowAnonymous]
         [HttpPost("warehouse-register")]
+        [Consumes("multipart/form-data")]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status201Created)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
-        public async Task<IActionResult> RegisterWarehouse([FromBody] CreateWarehouseDto dto)
+        public async Task<IActionResult> RegisterWarehouse([FromForm] CreateWarehouseDto dto, CancellationToken cancellationToken)
         {
             if (!ModelState.IsValid)
                 return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
 
-            var result = await _authService.RegisterWarehouse(dto);
+            var result = await _authService.RegisterWarehouse(dto, cancellationToken);
             if (!result.Succeeded)
                 return StatusCode(result.StatusCode, ApiResponse.Failure(result.StatusCode, result.Message, result.Errors));
 
@@ -127,6 +130,7 @@ namespace pharmacy_warehouse_platform.Controllers
         [ProducesResponseType(typeof(ApiResponse<LoginResponseDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> Login([FromBody] LoginRequestDto dto)
         {
             if (!ModelState.IsValid)
@@ -152,6 +156,7 @@ namespace pharmacy_warehouse_platform.Controllers
         [ProducesResponseType(typeof(ApiResponse<RefreshTokenResponseDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> Refresh([FromBody] RefreshTokenRequestDto dto)
         {
             if (!ModelState.IsValid)

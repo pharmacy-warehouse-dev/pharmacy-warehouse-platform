@@ -15,6 +15,7 @@ public sealed class ApplicationDbContext
     }
 
     public DbSet<Admin> Admins => Set<Admin>();
+    public DbSet<AdminAuditLog> AdminAuditLogs => Set<AdminAuditLog>();
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<Pharmacy> Pharmacies => Set<Pharmacy>();
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
@@ -53,6 +54,7 @@ public sealed class ApplicationDbContext
 
         ConfigureUser(modelBuilder);
         ConfigureAdmin(modelBuilder);
+        ConfigureAdminAuditLog(modelBuilder);
         ConfigurePatient(modelBuilder);
         ConfigurePharmacy(modelBuilder);
         ConfigureWarehouse(modelBuilder);
@@ -148,6 +150,7 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.IsActiveUser).IsRequired().HasDefaultValue(true);
         entity.Property(x => x.CreatedAt).IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
         entity.Property(x => x.UpdatedAt).IsRequired(false);
+        entity.Property(x => x.ReviewedAt).IsRequired(false);
        // entity.HasCheckConstraint("CK_AspNetUsers_AccountType", "\"AccountType\" IN (1, 2, 3, 4)");
     }
 
@@ -155,7 +158,40 @@ public sealed class ApplicationDbContext
     {
         var entity = modelBuilder.Entity<Admin>();
         entity.Property(x => x.Role).HasConversion<int>().IsRequired();
+        entity.Property(x => x.ReviewedByAdminId).IsRequired(false);
+        entity.Property(x => x.RejectionReason).HasMaxLength(1000).IsRequired(false);
+        entity.Property(x => x.DeactivationReason).HasMaxLength(1000).IsRequired(false);
+        entity.HasIndex(x => x.ReviewedByAdminId);
+        entity.HasOne(x => x.ReviewedByAdmin)
+            .WithMany()
+            .HasForeignKey(x => x.ReviewedByAdminId)
+            .OnDelete(DeleteBehavior.SetNull);
        // entity.HasCheckConstraint("CK_AspNetUsers_AdminRole", "\"Role\" IN (1, 2, 3)");
+    }
+
+    private static void ConfigureAdminAuditLog(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<AdminAuditLog>();
+        entity.ToTable("AdminAuditLogs");
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.ActorAdminId).IsRequired();
+        entity.Property(x => x.Action).HasMaxLength(100).IsRequired();
+        entity.Property(x => x.EntityType).HasMaxLength(100).IsRequired();
+        entity.Property(x => x.EntityId).IsRequired();
+        entity.Property(x => x.BeforeStatus).HasMaxLength(100).IsRequired(false);
+        entity.Property(x => x.AfterStatus).HasMaxLength(100).IsRequired(false);
+        entity.Property(x => x.Reason).HasMaxLength(1000).IsRequired(false);
+        entity.Property(x => x.IpAddress).HasMaxLength(45).IsRequired(false);
+        entity.Property(x => x.CreatedAt).HasColumnType("timestamp with time zone").IsRequired();
+        entity.HasIndex(x => x.CreatedAt);
+        entity.HasIndex(x => new { x.ActorAdminId, x.CreatedAt });
+        entity.HasIndex(x => new { x.EntityType, x.EntityId, x.CreatedAt });
+        entity.HasIndex(x => new { x.Action, x.CreatedAt });
+        entity.HasOne<Admin>()
+            .WithMany()
+            .HasForeignKey(x => x.ActorAdminId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 
     private static void ConfigurePatient(ModelBuilder modelBuilder)
@@ -183,6 +219,7 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.LocationPin).HasColumnType("geometry(Point,4326)").IsRequired(false);
         entity.Property(x => x.LicensePhoto).HasMaxLength(2048).IsRequired(false);
         entity.Property(x => x.RejectionReason).HasMaxLength(1000).IsRequired(false);
+        entity.Property(x => x.DeactivationReason).HasMaxLength(1000).IsRequired(false);
         entity.Property(x => x.IsActive).IsRequired().HasDefaultValue(false);
         entity.Property(x => x.IsOwner).IsRequired().HasDefaultValue(true);
 
@@ -213,7 +250,21 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.CreditPurchaseEnabled).IsRequired().HasDefaultValue(false);
         entity.Property(x => x.CommissionPercentage).HasPrecision(5, 2).IsRequired();
         entity.Property(x => x.MinOrderAmount).HasPrecision(18, 2).IsRequired();
-      
+        entity.Property(x => x.ReviewedByAdminId).IsRequired(false);
+        entity.Property(x => x.RejectionReason).HasMaxLength(1000).IsRequired(false);
+        entity.Property(x => x.DeactivationReason).HasMaxLength(1000).IsRequired(false);
+        entity.HasIndex(x => x.ReviewedByAdminId);
+        entity.HasOne(x => x.ReviewedByAdmin)
+            .WithMany()
+            .HasForeignKey(x => x.ReviewedByAdminId)
+            .OnDelete(DeleteBehavior.SetNull);
+        entity.Property(x => x.CreatedByAdminId).IsRequired(false);
+        entity.HasIndex(x => x.CreatedByAdminId);
+        entity.HasOne(x => x.CreatedByAdmin)
+            .WithMany()
+            .HasForeignKey(x => x.CreatedByAdminId)
+            .OnDelete(DeleteBehavior.SetNull);
+
     }
 
     private static void ConfigureWarehouseServiceArea(ModelBuilder modelBuilder)
@@ -229,7 +280,8 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.Id).ValueGeneratedNever();
         entity.Property(x => x.WarehouseId).IsRequired();
         entity.Property(x => x.Polygon).HasColumnType("geometry(Polygon,4326)").IsRequired();
-        entity.Property(x => x.ApprovedAt).IsRequired(false);
+        entity.Property(x => x.ReviewedAt).IsRequired(false);
+        entity.Property(x => x.ReviewedByAdminId).HasColumnName("ReviewedByAdmin").IsRequired(false);
         entity.Property(x => x.IsActive).IsRequired().HasDefaultValue(false);
         entity.Property(x => x.CreatedAt).IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
         entity.Property(x => x.UpdatedAt).IsRequired(false);
@@ -239,9 +291,9 @@ public sealed class ApplicationDbContext
             .WithMany(x => x.ServiceAreas)
             .HasForeignKey(x => x.WarehouseId)
             .OnDelete(DeleteBehavior.Cascade);
-        entity.HasOne(x => x.ApprovedByAdmin)
+        entity.HasOne(x => x.ReviewedByAdmin)
             .WithMany()
-            .HasForeignKey(x => x.ApprovedByAdminId)
+            .HasForeignKey(x => x.ReviewedByAdminId)
             .OnDelete(DeleteBehavior.SetNull);
       
     }

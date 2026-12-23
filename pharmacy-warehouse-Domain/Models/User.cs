@@ -56,6 +56,7 @@ namespace pharmacy_warehouse_Domain.Models
         public DateTime CreatedAt { get; private set; }
 
         public DateTime? UpdatedAt { get; protected set; }
+        public DateTime? ReviewedAt { get; private set; }
 
         public UserType AccountType { get; private set; }
 
@@ -139,6 +140,8 @@ namespace pharmacy_warehouse_Domain.Models
                     "Only pending registrations can be approved.");
 
             ApprovalStatus = ApprovalState.Approved;
+            ReviewedAt = DateTime.UtcNow;
+            ConcurrencyStamp = Guid.NewGuid().ToString();
             UpdatedAt = DateTime.UtcNow;
         }
 
@@ -151,6 +154,23 @@ namespace pharmacy_warehouse_Domain.Models
                     "Only pending registrations can be rejected.");
 
             ApprovalStatus = ApprovalState.Rejected;
+            ReviewedAt = DateTime.UtcNow;
+            ConcurrencyStamp = Guid.NewGuid().ToString();
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        protected void ResubmitRegistration(bool isActiveUser)
+        {
+            EnsureApprovalRequiredAccount();
+
+            if (ApprovalStatus != ApprovalState.Rejected)
+                throw new InvalidOperationException(
+                    "Only rejected registrations can be resubmitted.");
+
+            ApprovalStatus = ApprovalState.Pending;
+            ReviewedAt = null;
+            IsActiveUser = isActiveUser;
+            ConcurrencyStamp = Guid.NewGuid().ToString();
             UpdatedAt = DateTime.UtcNow;
         }
 
