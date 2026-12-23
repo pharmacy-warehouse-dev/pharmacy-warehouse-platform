@@ -1030,6 +1030,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)");
 
+                    b.Property<Guid?>("CreatedByAdminId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("CreditPurchaseEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -1085,6 +1088,8 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.HasIndex("CreatedByAdminId");
+
                     b.HasIndex("ReviewedByAdminId");
 
                     b.ToTable("AspNetUsers", t =>
@@ -1102,6 +1107,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                             t.HasCheckConstraint("CK_AspNetUsers_WarehouseCommissionPercentage", "\"CommissionPercentage\" BETWEEN 0 AND 100");
 
                             t.HasCheckConstraint("CK_AspNetUsers_WarehouseMinOrderAmount", "\"MinOrderAmount\" >= 0");
+
+                            t.Property("CreatedByAdminId")
+                                .HasColumnName("Warehouse_CreatedByAdminId");
 
                             t.Property("DeactivationReason")
                                 .HasColumnName("Warehouse_DeactivationReason");
@@ -1378,10 +1386,17 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Warehouse", b =>
                 {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Admin", "CreatedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("CreatedByAdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("pharmacy_warehouse_Domain.Models.Admin", "ReviewedByAdmin")
                         .WithMany()
                         .HasForeignKey("ReviewedByAdminId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CreatedByAdmin");
 
                     b.Navigation("ReviewedByAdmin");
 

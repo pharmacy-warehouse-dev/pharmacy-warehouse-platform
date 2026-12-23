@@ -64,11 +64,15 @@ namespace pharmacy_warehouse_Domain.Models
 
         public decimal MinOrderAmount { get; private set; }
 
+        public Guid? CreatedByAdminId { get; private set; }
+
         public Guid? ReviewedByAdminId { get; private set; }
 
         public string? RejectionReason { get; private set; }
 
         public string? DeactivationReason { get; private set; }
+
+        public Admin? CreatedByAdmin { get; private set; }
 
         public Admin? ReviewedByAdmin { get; private set; }
  
@@ -122,6 +126,7 @@ namespace pharmacy_warehouse_Domain.Models
             ApproveRegistration();
 
             IsActive = true;
+            CreatedByAdminId = adminId;
             ReviewedByAdminId = adminId;
             RejectionReason = null;
             UpdatedAt = DateTime.UtcNow;

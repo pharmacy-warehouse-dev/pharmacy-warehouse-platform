@@ -278,7 +278,9 @@ public sealed class AuthService : IAuthService
                     CanReceiveOrders = warehouse.CanReceiveOrders,
                     CreditPurchaseEnabled = warehouse.CreditPurchaseEnabled,
                     CommissionPercentage = warehouse.CommissionPercentage,
-                    MinOrderAmount = warehouse.MinOrderAmount
+                    MinOrderAmount = warehouse.MinOrderAmount,
+                    RejectionReason = warehouse.RejectionReason,
+                    DeactivationReason = warehouse.DeactivationReason
                 };
                 break;
 
@@ -544,6 +546,9 @@ public sealed class AuthService : IAuthService
 
                 return ServiceResult<bool>.Failure(updateMessage, updateStatusCode, updateResult.Errors);
             }
+
+            await _unitOfWork.RefreshTokens.RevokeAllForUserAsync(rejectedUser.Id);
+            await _unitOfWork.SaveChangesAsync();
 
             return ServiceResult<bool>.Success(
                 true,

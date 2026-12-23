@@ -138,10 +138,14 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
                             CanReceiveOrders = warehouse.CanReceiveOrders,
                             CreditPurchaseEnabled = warehouse.CreditPurchaseEnabled,
                             CommissionPercentage = warehouse.CommissionPercentage,
-                            MinOrderAmount = warehouse.MinOrderAmount
+                            MinOrderAmount = warehouse.MinOrderAmount,
+                            RejectionReason = warehouse.RejectionReason,
+                            DeactivationReason = warehouse.DeactivationReason
                         },
+                        CreatedByAdminId = warehouse.CreatedByAdminId,
                         ReviewedByAdminId = warehouse.ReviewedByAdminId,
                         RejectionReason = warehouse.RejectionReason,
+                        DeactivationReason = warehouse.DeactivationReason,
                         ReviewedAt = warehouse.ReviewedAt
                     })
                     .FirstOrDefaultAsync(cancellationToken);

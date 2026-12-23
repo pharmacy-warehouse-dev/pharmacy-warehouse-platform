@@ -28,10 +28,11 @@ public sealed class AdminService : IAdminService
     private readonly INotificationRepository _notifications;
     private readonly IPrescriptionRequestRepository _prescriptionRequests;
     private readonly ICancellableUnitOfWork _unitOfWork;
+    private readonly IRefreshTokenRepository _refreshTokens;
 
     public AdminService(ICancellableRepository<Pharmacy> pharmacies, ICancellableRepository<Warehouse> warehouses,
         ICancellableRepository<Admin> admins, ICancellableRepository<AdminAuditLog> auditLogs, IMapper mapper, ICurrentUserService currentUser, IIdentityUserService identityUsers,
-        INotificationRepository notifications, IPrescriptionRequestRepository prescriptionRequests, ICancellableUnitOfWork unitOfWork)
+        INotificationRepository notifications, IPrescriptionRequestRepository prescriptionRequests, ICancellableUnitOfWork unitOfWork, IRefreshTokenRepository refreshTokens)
     {
         _pharmacies = pharmacies;
         _warehouses = warehouses;
@@ -43,6 +44,7 @@ public sealed class AdminService : IAdminService
         _notifications = notifications;
         _prescriptionRequests = prescriptionRequests;
         _unitOfWork = unitOfWork;
+        _refreshTokens = refreshTokens;
     }
 
     public async Task<ServiceResult<AdminSummaryDto>> GetSummaryAsync(CancellationToken cancellationToken = default)
@@ -351,6 +353,7 @@ public sealed class AdminService : IAdminService
         {
             var previousStatus = admin.IsActiveUser ? "Active" : "Inactive";
             admin.Deactivate(request.Reason.Trim());
+            await _refreshTokens.RevokeAllForUserAsync(admin.Id, cancellationToken);
             await RecordAuditAsync(actingAdminId, "AdminDeactivated", "Admin", admin.Id, previousStatus, "Inactive", request.Reason.Trim(), cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
         }
@@ -520,6 +523,7 @@ public sealed class AdminService : IAdminService
             if (deactivate)
             {
                 pharmacy.Deactivate(deactivationReason!);
+                await _refreshTokens.RevokeAllForUserAsync(pharmacy.Id, cancellationToken);
                 await _prescriptionRequests.CancelPendingOffersForPharmacyAsync(pharmacy.Id, cancellationToken);
                 notificationMessage = $"Your pharmacy account '{pharmacy.Name}' has been deactivated. Reason: {deactivationReason}";
             }
@@ -568,7 +572,10 @@ public sealed class AdminService : IAdminService
             if (rejectionReason is null)
                 pharmacy.Approve(adminId);
             else
+            {
                 pharmacy.Reject(adminId, rejectionReason);
+                await _refreshTokens.RevokeAllForUserAsync(pharmacy.Id, cancellationToken);
+            }
 
             await RecordAuditAsync(adminId, rejectionReason is null ? "PharmacyApproved" : "PharmacyRejected", "Pharmacy", pharmacy.Id, previousStatus, pharmacy.ApprovalStatus.ToString(), rejectionReason, cancellationToken);
             var notification = Notification.CreateWhatsApp(pharmacy.Id, notificationMessage, DateTimeOffset.UtcNow);
@@ -610,7 +617,10 @@ public sealed class AdminService : IAdminService
             if (rejectionReason is null)
                 admin.Approve(actingAdminId);
             else
+            {
                 admin.Reject(actingAdminId, rejectionReason);
+                await _refreshTokens.RevokeAllForUserAsync(admin.Id, cancellationToken);
+            }
 
             await RecordAuditAsync(actingAdminId, rejectionReason is null ? "AdminApproved" : "AdminRejected", "Admin", admin.Id, previousStatus, admin.ApprovalStatus.ToString(), rejectionReason, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);

@@ -14,6 +14,7 @@ namespace Pharmacy_Warehouse_Application.DTO.Warehouse
         public Guid? CreatedByAdminId { get; init; }
         public Guid? ReviewedByAdminId { get; init; }
         public string? RejectionReason { get; init; }
+        public string? DeactivationReason { get; init; }
         public DateTime? ReviewedAt { get; init; }
     }
 }

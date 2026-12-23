@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using pharmacy_warehouse_Domain.Models;
 
@@ -13,5 +14,17 @@ public sealed class RefreshTokenRepository : Repository<RefreshToken>, IRefreshT
     public Task<RefreshToken?> GetByTokenAsync(string token)
     {
         return FirstOrDefaultAsync(refreshToken => refreshToken.Token == token);
+    }
+
+    public async Task RevokeAllForUserAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        var activeTokens = await DbSet
+            .Where(refreshToken => refreshToken.UserId == userId && !refreshToken.IsRevoked)
+            .ToListAsync(cancellationToken);
+
+        foreach (var refreshToken in activeTokens)
+            refreshToken.IsRevoked = true;
     }
 }

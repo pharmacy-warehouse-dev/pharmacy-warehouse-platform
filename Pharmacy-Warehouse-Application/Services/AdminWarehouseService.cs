@@ -31,6 +31,7 @@ namespace Pharmacy_Warehouse_Application.Services
         private readonly ICurrentUserService _currentUser;
         private readonly ICancellableUnitOfWork _unitOfWork;
         private readonly ICancellableRepository<AdminAuditLog> _auditLogs;
+        private readonly IRefreshTokenRepository _refreshTokens;
 
         public AdminWarehouseService(
             IAdminWarehouseRepository repository,
@@ -38,7 +39,8 @@ namespace Pharmacy_Warehouse_Application.Services
             ICurrentUserService currentUser,
             IImageStorageService imageStorage,
             ICancellableUnitOfWork unitOfWork,
-            ICancellableRepository<AdminAuditLog> auditLogs)
+            ICancellableRepository<AdminAuditLog> auditLogs,
+            IRefreshTokenRepository refreshTokens)
         {
             _repository = repository;
             _identityUsers = identityUsers;
@@ -46,6 +48,7 @@ namespace Pharmacy_Warehouse_Application.Services
             _imageStorage = imageStorage;
             _unitOfWork = unitOfWork;
             _auditLogs = auditLogs;
+            _refreshTokens = refreshTokens;
         }
 
         public async Task<ServiceResult<PagedResponse<AdminWarehouseListItemDto>>> GetAllAsync(
@@ -261,6 +264,7 @@ namespace Pharmacy_Warehouse_Application.Services
             {
                 var previousStatus = warehouse.ApprovalStatus.ToString();
                 warehouse.Reject(access.AdminId!.Value, dto.Reason);
+                await _refreshTokens.RevokeAllForUserAsync(warehouse.Id, cancellationToken);
                 await RecordAuditAsync(access.AdminId!.Value, "WarehouseRejected", "Warehouse", warehouse.Id, previousStatus, warehouse.ApprovalStatus.ToString(), dto.Reason.Trim(), cancellationToken);
             }
             catch (InvalidOperationException exception)
@@ -309,6 +313,7 @@ namespace Pharmacy_Warehouse_Application.Services
             {
                 var previousStatus = warehouse.IsActive ? "Active" : "Inactive";
                 warehouse.Deactivate(dto.Reason);
+                await _refreshTokens.RevokeAllForUserAsync(warehouse.Id, cancellationToken);
                 await RecordAuditAsync(access.AdminId!.Value, "WarehouseDeactivated", "Warehouse", warehouse.Id, previousStatus, "Inactive", dto.Reason.Trim(), cancellationToken);
             }
             catch (InvalidOperationException exception)

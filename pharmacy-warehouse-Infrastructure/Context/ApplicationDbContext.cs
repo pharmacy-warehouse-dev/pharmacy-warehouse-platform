@@ -258,7 +258,13 @@ public sealed class ApplicationDbContext
             .WithMany()
             .HasForeignKey(x => x.ReviewedByAdminId)
             .OnDelete(DeleteBehavior.SetNull);
-      
+        entity.Property(x => x.CreatedByAdminId).IsRequired(false);
+        entity.HasIndex(x => x.CreatedByAdminId);
+        entity.HasOne(x => x.CreatedByAdmin)
+            .WithMany()
+            .HasForeignKey(x => x.CreatedByAdminId)
+            .OnDelete(DeleteBehavior.SetNull);
+
     }
 
     private static void ConfigureWarehouseServiceArea(ModelBuilder modelBuilder)
