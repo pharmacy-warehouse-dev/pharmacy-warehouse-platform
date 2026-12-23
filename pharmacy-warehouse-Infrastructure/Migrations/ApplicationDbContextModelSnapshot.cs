@@ -18,7 +18,7 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.11")
+                .HasAnnotation("ProductVersion", "8.0.22")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "postgis");
@@ -1359,6 +1359,23 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Navigation("ReviewedByAdmin");
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Warehouse", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Admin", "CreatedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("CreatedByAdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Admin", "ReviewedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByAdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CreatedByAdmin");
+
+                    b.Navigation("ReviewedByAdmin");
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.PrescriptionRequest", b =>
                 {
                     b.Navigation("Recipients");
@@ -1383,20 +1400,6 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Warehouse", b =>
                 {
-                    b.HasOne("pharmacy_warehouse_Domain.Models.Admin", "CreatedByAdmin")
-                        .WithMany()
-                        .HasForeignKey("CreatedByAdminId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("pharmacy_warehouse_Domain.Models.Admin", "ReviewedByAdmin")
-                        .WithMany()
-                        .HasForeignKey("ReviewedByAdminId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("CreatedByAdmin");
-
-                    b.Navigation("ReviewedByAdmin");
-
                     b.Navigation("ServiceAreas");
                 });
 #pragma warning restore 612, 618

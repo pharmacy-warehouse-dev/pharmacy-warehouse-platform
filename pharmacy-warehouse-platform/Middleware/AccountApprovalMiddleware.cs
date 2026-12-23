@@ -12,20 +12,20 @@ namespace pharmacy_warehouse_platform.Middleware;
 
 public sealed class AccountApprovalMiddleware
 {
-    private readonly IRefreshTokenRepository refreshTokenRepository;
-    private readonly RequestDelegate _next;
-    private readonly ICancellableUnitOfWork unitOfWork;
+     private readonly RequestDelegate _next;
+  //  private readonly ICancellableUnitOfWork unitOfWork;
 
-    public AccountApprovalMiddleware(ICancellableUnitOfWork _unitOfWork,RequestDelegate next,IRefreshTokenRepository _refreshTokenRepository)
+    public AccountApprovalMiddleware(RequestDelegate next)
     {
         _next = next;
-        refreshTokenRepository = _refreshTokenRepository;
-        unitOfWork = _unitOfWork;
+       
     }
 
     public async Task InvokeAsync(
-        HttpContext context,
-        IIdentityUserService identityUsers)
+         HttpContext context,
+    IIdentityUserService identityUsers,
+    ICancellableUnitOfWork unitOfWork
+ )
     {
         var endpoint = context.GetEndpoint();
 
@@ -67,11 +67,7 @@ public sealed class AccountApprovalMiddleware
         if (user is Admin admin &&
             !HasCurrentAdminRoleClaim(context.User, admin.Role))
         {
-            await refreshTokenRepository.RevokeAllForUserAsync(
-            admin.Id,
-            context.RequestAborted);
-
-            await unitOfWork.SaveChangesAsync(context.RequestAborted);
+ 
             await WriteFailureAsync(
                 context,
                 StatusCodes.Status401Unauthorized,
