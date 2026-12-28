@@ -154,6 +154,35 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.ActiveIngredient", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique();
+
+                    b.ToTable("ActiveIngredients", (string)null);
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.AdminAuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -231,6 +260,97 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.HasIndex("WarehouseConnectionId", "OccurredAt");
 
                     b.ToTable("ConnectionEvents", (string)null);
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Drug", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Barcode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<decimal>("DiscountPercentage")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<DateOnly?>("ExpiryDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("NormalizedNameAr")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("NormalizedNameEn")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Barcode")
+                        .IsUnique()
+                        .HasFilter("\"Barcode\" IS NOT NULL");
+
+                    b.HasIndex("NormalizedNameAr");
+
+                    b.HasIndex("NormalizedNameEn");
+
+                    b.ToTable("Drugs", (string)null);
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.DrugActiveIngredient", b =>
+                {
+                    b.Property<Guid>("DrugId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActiveIngredientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("DrugId", "ActiveIngredientId");
+
+                    b.HasIndex("ActiveIngredientId");
+
+                    b.ToTable("DrugActiveIngredients", (string)null);
                 });
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Notification", b =>
@@ -553,6 +673,109 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.ToTable("RefreshTokens");
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.SyncLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AgentVersion")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("AttemptNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CreatedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DeletedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Direction")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("ExternalReference")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<int>("FailedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<bool>("IsFullSync")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Mode")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ReceivedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("RetryOfSyncLogId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SchemaMappingVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("SkippedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SourceCursorAfter")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("SourceCursorBefore")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Trigger")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UpdatedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("WarehouseConnectionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RetryOfSyncLogId");
+
+                    b.HasIndex("WarehouseConnectionId");
+
+                    b.HasIndex("WarehouseId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("WarehouseId", "Direction", "StartedAt");
+
+                    b.ToTable("SyncLogs", (string)null);
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -771,6 +994,95 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.HasIndex("Status", "LastHeartbeatAt");
 
                     b.ToTable("WarehouseConnections", (string)null);
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehouseItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Barcode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<decimal>("DiscountPercentage")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<DateOnly?>("ExpiryDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("LastSyncLogId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("LastSyncedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("ListPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("NormalizedNameAr")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("NormalizedNameEn")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<decimal>("QuantityOnHand")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<DateTimeOffset?>("SourceUpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UnitName")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiryDate");
+
+                    b.HasIndex("LastSyncLogId");
+
+                    b.HasIndex("NormalizedNameAr");
+
+                    b.HasIndex("NormalizedNameEn");
+
+                    b.HasIndex("WarehouseId", "Barcode")
+                        .IsUnique();
+
+                    b.ToTable("WarehouseItems", (string)null);
                 });
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehouseServiceArea", b =>
@@ -1210,6 +1522,25 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Navigation("WarehouseConnection");
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.DrugActiveIngredient", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.ActiveIngredient", "ActiveIngredient")
+                        .WithMany("DrugActiveIngredients")
+                        .HasForeignKey("ActiveIngredientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Drug", "Drug")
+                        .WithMany("DrugActiveIngredients")
+                        .HasForeignKey("DrugId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ActiveIngredient");
+
+                    b.Navigation("Drug");
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Notification", b =>
                 {
                     b.HasOne("pharmacy_warehouse_Domain.Models.User", "User")
@@ -1292,6 +1623,31 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.SyncLog", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.SyncLog", "RetryOfSyncLog")
+                        .WithMany()
+                        .HasForeignKey("RetryOfSyncLogId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.WarehouseConnection", "WarehouseConnection")
+                        .WithMany()
+                        .HasForeignKey("WarehouseConnectionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("RetryOfSyncLog");
+
+                    b.Navigation("Warehouse");
+
+                    b.Navigation("WarehouseConnection");
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.UserDeviceToken", b =>
                 {
                     b.HasOne("pharmacy_warehouse_Domain.Models.User", "User")
@@ -1310,6 +1666,24 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .HasForeignKey("WarehouseId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehouseItem", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.SyncLog", "LastSyncLog")
+                        .WithMany()
+                        .HasForeignKey("LastSyncLogId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("LastSyncLog");
 
                     b.Navigation("Warehouse");
                 });
@@ -1374,6 +1748,16 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Navigation("CreatedByAdmin");
 
                     b.Navigation("ReviewedByAdmin");
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.ActiveIngredient", b =>
+                {
+                    b.Navigation("DrugActiveIngredients");
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Drug", b =>
+                {
+                    b.Navigation("DrugActiveIngredients");
                 });
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.PrescriptionRequest", b =>

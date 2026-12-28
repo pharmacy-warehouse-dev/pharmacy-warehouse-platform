@@ -46,7 +46,14 @@ public sealed class ApplicationDbContext
 
     public DbSet<PrescriptionImageCleanupJob> PrescriptionImageCleanupJobs =>
         Set<PrescriptionImageCleanupJob>();
+    public DbSet<Drug> Drugs => Set<Drug>();
+    public DbSet<ActiveIngredient> ActiveIngredients => Set<ActiveIngredient>();
 
+    public DbSet<DrugActiveIngredient> DrugActiveIngredients =>
+        Set<DrugActiveIngredient>();
+
+    public DbSet<WarehouseItem> WarehouseItems => Set<WarehouseItem>();
+    public DbSet<SyncLog> SyncLogs => Set<SyncLog>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -65,6 +72,11 @@ public sealed class ApplicationDbContext
         ConfigureUserDeviceToken(modelBuilder);
         ConfigurePrescriptionRequests(modelBuilder);
         ConfigurePrescriptionImageCleanupJobs(modelBuilder);
+        ConfigureDrug(modelBuilder);
+        ConfigureActiveIngredient(modelBuilder);
+        ConfigureDrugActiveIngredient(modelBuilder);
+        ConfigureWarehouseItem(modelBuilder);
+        ConfigureSyncLog(modelBuilder);
     }
 
     private static void ConfigureUser(ModelBuilder modelBuilder)
@@ -580,4 +592,171 @@ public sealed class ApplicationDbContext
         entity.Property<uint>("xmin").IsRowVersion();
     }
 
+    private static void ConfigureDrug(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<Drug>();
+
+        entity.ToTable("Drugs");
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.NameAr).HasMaxLength(300).IsRequired();
+        entity.Property(x => x.NameEn).HasMaxLength(300).IsRequired(false);
+        entity.Property(x => x.Description).HasMaxLength(4000).IsRequired(false);
+        entity.Property(x => x.NormalizedNameAr).HasMaxLength(300).IsRequired();
+        entity.Property(x => x.NormalizedNameEn).HasMaxLength(300).IsRequired();
+        // Optional for platform drugs; unique when present.
+        entity.Property(x => x.Barcode).HasMaxLength(64).IsRequired(false);
+        entity.Property(x => x.Quantity).HasPrecision(18, 3).IsRequired();
+        entity.Property(x => x.ExpiryDate).IsRequired(false);
+        entity.Property(x => x.Price).HasPrecision(18, 2).IsRequired();
+        entity.Property(x => x.DiscountPercentage).HasPrecision(5, 2).IsRequired();
+        entity.Property(x => x.IsActive).IsRequired();
+        entity.Property(x => x.CreatedAt).IsRequired();
+        entity.Property(x => x.UpdatedAt).IsRequired(false);
+
+        entity.HasIndex(x => x.NormalizedNameAr);
+        entity.HasIndex(x => x.NormalizedNameEn);
+        entity.HasIndex(x => x.Barcode)
+            .IsUnique()
+            .HasFilter("\"Barcode\" IS NOT NULL");
+    }
+
+    private static void ConfigureActiveIngredient(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<ActiveIngredient>();
+
+        entity.ToTable("ActiveIngredients");
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.Name).HasMaxLength(300).IsRequired();
+        entity.Property(x => x.NormalizedName).HasMaxLength(300).IsRequired();
+        entity.Property(x => x.CreatedAt).IsRequired();
+        entity.Property(x => x.UpdatedAt).IsRequired(false);
+
+        entity.HasIndex(x => x.NormalizedName).IsUnique();
+    }
+
+    private static void ConfigureDrugActiveIngredient(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<DrugActiveIngredient>();
+
+        entity.ToTable("DrugActiveIngredients");
+        entity.HasKey(x => new { x.DrugId, x.ActiveIngredientId });
+        entity.Property(x => x.Note).HasMaxLength(1000).IsRequired(false);
+        entity.Property(x => x.CreatedAt).IsRequired();
+
+        entity.HasOne(x => x.Drug)
+            .WithMany(x => x.DrugActiveIngredients)
+            .HasForeignKey(x => x.DrugId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        entity.HasOne(x => x.ActiveIngredient)
+            .WithMany(x => x.DrugActiveIngredients)
+            .HasForeignKey(x => x.ActiveIngredientId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void ConfigureWarehouseItem(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<WarehouseItem>();
+
+        entity.ToTable("WarehouseItems");
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.WarehouseId).IsRequired();
+        entity.Property(x => x.NameAr).HasMaxLength(300).IsRequired();
+        entity.Property(x => x.NameEn).HasMaxLength(300).IsRequired(false);
+        entity.Property(x => x.NormalizedNameAr).HasMaxLength(300).IsRequired();
+        entity.Property(x => x.NormalizedNameEn).HasMaxLength(300).IsRequired();
+        entity.Property(x => x.Description).HasMaxLength(4000).IsRequired(false);
+
+        // The barcode belongs to the warehouse and is the item's
+        // identity inside it, so it is required and unique per warehouse.
+        entity.Property(x => x.Barcode).HasMaxLength(64).IsRequired();
+        entity.Property(x => x.UnitName).HasMaxLength(64).IsRequired(false);
+        entity.Property(x => x.QuantityOnHand).HasPrecision(18, 3).IsRequired();
+        entity.Property(x => x.ExpiryDate).IsRequired(false);
+        entity.Property(x => x.ListPrice).HasPrecision(18, 2).IsRequired();
+        entity.Property(x => x.DiscountPercentage).HasPrecision(5, 2).IsRequired();
+        entity.Property(x => x.Status).HasConversion<int>().IsRequired();
+        entity.Property(x => x.LastSyncLogId).IsRequired(false);
+        entity.Property(x => x.LastSyncedAt).IsRequired(false);
+        entity.Property(x => x.SourceUpdatedAt).IsRequired(false);
+        entity.Property(x => x.CreatedAt).IsRequired();
+        entity.Property(x => x.UpdatedAt).IsRequired(false);
+
+        entity.HasIndex(x => new { x.WarehouseId, x.Barcode }).IsUnique();
+        entity.HasIndex(x => x.NormalizedNameAr);
+        entity.HasIndex(x => x.NormalizedNameEn);
+        entity.HasIndex(x => x.ExpiryDate);
+
+        entity.HasOne(x => x.Warehouse)
+            .WithMany()
+            .HasForeignKey(x => x.WarehouseId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        entity.HasOne(x => x.LastSyncLog)
+            .WithMany()
+            .HasForeignKey(x => x.LastSyncLogId)
+            .OnDelete(DeleteBehavior.SetNull);
+    }
+
+    private static void ConfigureSyncLog(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<SyncLog>();
+
+        entity.ToTable("SyncLogs");
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.WarehouseId).IsRequired();
+        entity.Property(x => x.WarehouseConnectionId).IsRequired(false);
+        entity.Property(x => x.Direction).HasConversion<int>().IsRequired();
+        entity.Property(x => x.Trigger).HasConversion<int>().IsRequired();
+        entity.Property(x => x.Mode).HasConversion<int>().IsRequired();
+        entity.Property(x => x.Status).HasConversion<int>().IsRequired();
+        entity.Property(x => x.IdempotencyKey).HasMaxLength(128).IsRequired();
+        entity.Property(x => x.AgentVersion).HasMaxLength(64).IsRequired();
+        entity.Property(x => x.SchemaMappingVersion).HasMaxLength(64).IsRequired(false);
+        entity.Property(x => x.ExternalReference).HasMaxLength(128).IsRequired(false);
+        entity.Property(x => x.RetryOfSyncLogId).IsRequired(false);
+        entity.Property(x => x.AttemptNumber).IsRequired();
+        entity.Property(x => x.ReceivedCount).IsRequired();
+        entity.Property(x => x.CreatedCount).IsRequired();
+        entity.Property(x => x.UpdatedCount).IsRequired();
+        entity.Property(x => x.DeletedCount).IsRequired();
+        entity.Property(x => x.SkippedCount).IsRequired();
+        entity.Property(x => x.FailedCount).IsRequired();
+        entity.Property(x => x.IsFullSync).IsRequired();
+        entity.Property(x => x.SourceCursorBefore).HasMaxLength(512).IsRequired(false);
+        entity.Property(x => x.SourceCursorAfter).HasMaxLength(512).IsRequired(false);
+        entity.Property(x => x.ErrorMessage).HasMaxLength(2000).IsRequired(false);
+        entity.Property(x => x.StartedAt).IsRequired();
+        entity.Property(x => x.CompletedAt).IsRequired(false);
+        entity.Property(x => x.CreatedAt).IsRequired();
+
+        // Computed in the domain, never stored.
+        entity.Ignore(x => x.ProcessedCount);
+        entity.Ignore(x => x.Duration);
+        entity.Ignore(x => x.IsFinished);
+
+        entity.HasIndex(x => new { x.WarehouseId, x.IdempotencyKey }).IsUnique();
+        entity.HasIndex(x => new { x.WarehouseId, x.Direction, x.StartedAt });
+
+        entity.HasOne(x => x.Warehouse)
+            .WithMany()
+            .HasForeignKey(x => x.WarehouseId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        entity.HasOne(x => x.WarehouseConnection)
+            .WithMany()
+            .HasForeignKey(x => x.WarehouseConnectionId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        entity.HasOne(x => x.RetryOfSyncLog)
+            .WithMany()
+            .HasForeignKey(x => x.RetryOfSyncLogId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
 }
+
+
