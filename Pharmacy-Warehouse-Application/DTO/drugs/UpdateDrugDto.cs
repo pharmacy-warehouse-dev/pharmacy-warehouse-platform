@@ -21,8 +21,7 @@ namespace Pharmacy_Warehouse_Application.DTO.drugs
         [StringLength(4000)]
         public string? Description { get; init; }
 
-        [Range(typeof(decimal), "0", "999999999")]
-        public decimal Quantity { get; init; }
+     
 
         public DateOnly? ExpiryDate { get; init; }
 

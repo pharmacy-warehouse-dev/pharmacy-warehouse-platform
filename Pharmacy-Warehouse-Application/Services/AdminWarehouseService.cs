@@ -334,6 +334,7 @@ namespace Pharmacy_Warehouse_Application.Services
             {
                 var previousStatus = warehouse.IsActive ? "Active" : "Inactive";
                 warehouse.Deactivate(dto.Reason);
+                SetWarehouseItemsAvailability(warehouse, isActive: false);
                 await _refreshTokens.RevokeAllForUserAsync(warehouse.Id, cancellationToken);
                 await RecordAuditAsync(access.AdminId!.Value, "WarehouseDeactivated", "Warehouse", warehouse.Id, previousStatus, "Inactive", dto.Reason.Trim(), cancellationToken);
             }
@@ -354,6 +355,9 @@ namespace Pharmacy_Warehouse_Application.Services
             return ServiceResult<bool>.Success(true, "Warehouse deactivated successfully.");
         }
 
+
+       
+      
         public async Task<ServiceResult<bool>> ReactivateAsync(
             Guid id,
             CancellationToken cancellationToken = default)
@@ -369,7 +373,9 @@ namespace Pharmacy_Warehouse_Application.Services
             try
             {
                 var previousStatus = warehouse.IsActive ? "Active" : "Inactive";
-                warehouse.Reactivate();
+                warehouse.Reactivate(); 
+                SetWarehouseItemsAvailability(warehouse, isActive: true);
+
                 await RecordAuditAsync(access.AdminId!.Value, "WarehouseReactivated", "Warehouse", warehouse.Id, previousStatus, "Active", null, cancellationToken);
             }
             catch (InvalidOperationException exception)
@@ -384,7 +390,23 @@ namespace Pharmacy_Warehouse_Application.Services
             await _repository.SaveChangesWithWhatsAppNotificationAsync(notification, cancellationToken);
             return ServiceResult<bool>.Success(true, "Warehouse reactivated successfully.");
         }
-
+        // Deactivating a warehouse hides all its items; reactivating
+        // brings them back. Items deleted from the warehouse system
+        // keep their DeletedFromSource status either way. Items are
+        // loaded by GetByIdForUpdateAsync (Include), and the changes
+        // are saved with the warehouse in the same SaveChanges.
+        private static void SetWarehouseItemsAvailability(
+            Warehouse warehouse,
+            bool isActive)
+        {
+            foreach (var item in warehouse.Items)
+            {
+                if (isActive)
+                    item.Activate();
+                else
+                    item.Deactivate();
+            }
+        }
         private Task RecordAuditAsync(Guid actorAdminId, string action, string entityType, Guid entityId, string? beforeStatus, string? afterStatus, string? reason, CancellationToken cancellationToken) =>
             _auditLogs.AddAsync(AdminAuditLog.Create(actorAdminId, action, entityType, entityId, beforeStatus, afterStatus, reason, _currentUser.IpAddress), cancellationToken);
 

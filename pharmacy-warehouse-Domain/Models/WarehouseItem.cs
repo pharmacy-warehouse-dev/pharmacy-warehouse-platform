@@ -229,6 +229,15 @@ namespace pharmacy_warehouse_Domain.Models
             UpdatedAt = DateTime.UtcNow;
         }
 
+        // Back to Active. An item deleted from the warehouse system
+        // stays deleted; only the next sync can bring it back.
+        public void Activate()
+        {
+            if (Status == WarehouseItemStatus.Inactive)
+                Status = WarehouseItemStatus.Active;
+
+            UpdatedAt = DateTime.UtcNow;
+        }
         // Barcode search: exact match, because a scanned barcode is
         // an identity, not a fuzzy term.
         public bool MatchesBarcode(string? barcode)

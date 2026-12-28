@@ -606,8 +606,7 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.NormalizedNameEn).HasMaxLength(300).IsRequired();
         // Optional for platform drugs; unique when present.
         entity.Property(x => x.Barcode).HasMaxLength(64).IsRequired(false);
-        entity.Property(x => x.Quantity).HasPrecision(18, 3).IsRequired();
-        entity.Property(x => x.ExpiryDate).IsRequired(false);
+         entity.Property(x => x.ExpiryDate).IsRequired(false);
         entity.Property(x => x.Price).HasPrecision(18, 2).IsRequired();
         entity.Property(x => x.DiscountPercentage).HasPrecision(5, 2).IsRequired();
         entity.Property(x => x.IsActive).IsRequired();

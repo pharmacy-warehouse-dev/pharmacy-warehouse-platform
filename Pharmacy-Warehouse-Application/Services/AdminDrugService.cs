@@ -90,7 +90,7 @@ namespace Pharmacy_Warehouse_Application.Services
                     {
                         var drug = Drug.Create(
                             request.NameAr, request.NameEn, request.Barcode,
-                            request.Description, request.Quantity,
+                            request.Description, 
                             request.ExpiryDate, request.Price,
                             request.DiscountPercentage);
                         await _repository.AddDrugAsync(drug, ct);
@@ -148,7 +148,7 @@ namespace Pharmacy_Warehouse_Application.Services
                     {
                         drug.UpdateDetails(
                             request.NameAr, request.NameEn, request.Barcode,
-                            request.Description, request.Quantity,
+                            request.Description, 
                             request.ExpiryDate, request.Price,
                             request.DiscountPercentage);
                         await SyncIngredientsAsync(
@@ -304,8 +304,7 @@ namespace Pharmacy_Warehouse_Application.Services
                 NameEn = drug.NameEn,
                 Barcode = drug.Barcode,
                 Description = drug.Description,
-                Quantity = drug.Quantity,
-                ExpiryDate = drug.ExpiryDate,
+                 ExpiryDate = drug.ExpiryDate,
                 Price = drug.Price,
                 DiscountPercentage = drug.DiscountPercentage,
                 NetPrice = drug.GetNetPrice(),

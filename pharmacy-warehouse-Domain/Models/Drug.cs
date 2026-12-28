@@ -24,7 +24,7 @@ namespace pharmacy_warehouse_Domain.Models
             string? nameEn,
             string? barcode,
             string? description,
-            decimal quantity,
+            
             DateOnly? expiryDate,
             decimal price,
             decimal discountPercentage)
@@ -33,7 +33,7 @@ namespace pharmacy_warehouse_Domain.Models
             IsActive = true;
             CreatedAt = DateTime.UtcNow;
             ApplyValues(nameAr, nameEn, barcode, description,
-                quantity, expiryDate, price, discountPercentage);
+                  expiryDate, price, discountPercentage);
         }
 
         public Guid Id { get; private set; }
@@ -75,25 +75,23 @@ namespace pharmacy_warehouse_Domain.Models
             string? nameEn = null,
             string? barcode = null,
             string? description = null,
-            decimal quantity = 0,
-            DateOnly? expiryDate = null,
+             DateOnly? expiryDate = null,
             decimal price = 0,
             decimal discountPercentage = 0)
             => new(nameAr, nameEn, barcode, description,
-                quantity, expiryDate, price, discountPercentage);
+                  expiryDate, price, discountPercentage);
 
         public void UpdateDetails(
             string nameAr,
             string? nameEn,
             string? barcode,
             string? description,
-            decimal quantity,
-            DateOnly? expiryDate,
+             DateOnly? expiryDate,
             decimal price,
             decimal discountPercentage)
         {
             ApplyValues(nameAr, nameEn, barcode, description,
-                quantity, expiryDate, price, discountPercentage);
+                 expiryDate, price, discountPercentage);
             UpdatedAt = DateTime.UtcNow;
         }
 
@@ -174,14 +172,11 @@ namespace pharmacy_warehouse_Domain.Models
             string? nameEn,
             string? barcode,
             string? description,
-            decimal quantity,
-            DateOnly? expiryDate,
+             DateOnly? expiryDate,
             decimal price,
             decimal discountPercentage)
         {
-            if (quantity < 0)
-                throw new ArgumentOutOfRangeException(
-                    nameof(quantity), "Quantity cannot be negative.");
+          
 
             if (price < 0)
                 throw new ArgumentOutOfRangeException(
@@ -198,8 +193,7 @@ namespace pharmacy_warehouse_Domain.Models
             NormalizedNameEn = ActiveIngredient.Normalize(NameEn);
             Barcode = NormalizeOptional(barcode, 64, nameof(barcode));
             Description = NormalizeOptional(description, 4000, nameof(description));
-            Quantity = quantity;
-            ExpiryDate = expiryDate;
+             ExpiryDate = expiryDate;
             Price = price;
             DiscountPercentage = discountPercentage;
         }

@@ -13,8 +13,7 @@ namespace Pharmacy_Warehouse_Application.DTO.drugs
         public string? NameEn { get; init; }
         public string? Barcode { get; init; }
         public string? Description { get; init; }
-        public decimal Quantity { get; init; }
-        public DateOnly? ExpiryDate { get; init; }
+         public DateOnly? ExpiryDate { get; init; }
         public decimal Price { get; init; }
         public decimal DiscountPercentage { get; init; }
         public decimal NetPrice { get; init; }
