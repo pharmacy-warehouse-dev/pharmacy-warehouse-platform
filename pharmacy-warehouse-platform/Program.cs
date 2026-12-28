@@ -12,6 +12,7 @@ using Pharmacy_Warehouse_Application.Interfaces.currentuser;
 using Pharmacy_Warehouse_Application.Interfaces.imagestorage;
 using Pharmacy_Warehouse_Application.Interfaces.notification;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
+using Pharmacy_Warehouse_Application.Interfaces.pharmacy;
 using Pharmacy_Warehouse_Application.Interfaces.prescription;
 using Pharmacy_Warehouse_Application.Interfaces.Security;
 using Pharmacy_Warehouse_Application.Interfaces.whatsappclient;
@@ -113,6 +114,7 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddScoped<
                 IPharmacyPrescriptionRequestService,
                 PharmacyPrescriptionRequestService>();
+            builder.Services.AddScoped<IPharmacyBranchService, PharmacyBranchService>();
             builder.Services.AddScoped<
                 IPrescriptionRequestExpirationService,
                 PrescriptionRequestExpirationService>();
