@@ -106,9 +106,7 @@ public sealed class ApplicationDbContext
                     "AND \"LocationPin\" IS NOT NULL " +
                     "AND ST_SRID(\"LocationPin\") = 4326 " +
                     "AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 " +
-                    "AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90 " +
-                    "AND ((\"IsOwner\" = TRUE AND \"ParentPharmacyId\" IS NULL) OR " +
-                    "(\"IsOwner\" = FALSE AND \"ParentPharmacyId\" IS NOT NULL)))");
+                    "AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90)");
 
                 table.HasCheckConstraint(
                     "CK_AspNetUsers_WarehouseCommissionPercentage",
@@ -223,13 +221,7 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.RejectionReason).HasMaxLength(1000).IsRequired(false);
         entity.Property(x => x.DeactivationReason).HasMaxLength(1000).IsRequired(false);
         entity.Property(x => x.IsActive).IsRequired().HasDefaultValue(false);
-        entity.Property(x => x.IsOwner).IsRequired().HasDefaultValue(true);
 
-        entity.HasIndex(x => x.ParentPharmacyId);
-        entity.HasOne(x => x.ParentPharmacy)
-            .WithMany(x => x.Branches)
-            .HasForeignKey(x => x.ParentPharmacyId)
-            .OnDelete(DeleteBehavior.Restrict);
         entity.HasOne(x => x.ReviewedByAdmin)
             .WithMany()
             .HasForeignKey(x => x.ReviewedByAdminId)

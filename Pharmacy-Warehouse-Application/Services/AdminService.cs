@@ -758,8 +758,6 @@ public sealed class AdminService : IAdminService
             Location = new GeoPointDto { Latitude = pharmacy.LocationPin.Y, Longitude = pharmacy.LocationPin.X },
             RejectionReason = pharmacy.RejectionReason,
             IsActive = pharmacy.IsActive,
-            IsOwner = pharmacy.IsOwner,
-            ParentPharmacyId = pharmacy.ParentPharmacyId,
             ReviewedByAdminId = pharmacy.ReviewedByAdminId,
             ReviewedAt = pharmacy.ReviewedAt,
             DeactivationReason = pharmacy.DeactivationReason

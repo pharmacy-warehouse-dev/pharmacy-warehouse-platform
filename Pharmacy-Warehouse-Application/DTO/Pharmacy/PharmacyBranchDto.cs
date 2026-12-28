@@ -11,4 +11,6 @@ public sealed class PharmacyBranchDto : PharmacyProfileDto
     public DateTime? ReviewedAt { get; init; }
     public string? RejectionReason { get; init; }
     public string? DeactivationReason { get; init; }
+    public DateTime CreatedAt { get; init; }
+    public DateTime UpdatedAt { get; init; }
 }
