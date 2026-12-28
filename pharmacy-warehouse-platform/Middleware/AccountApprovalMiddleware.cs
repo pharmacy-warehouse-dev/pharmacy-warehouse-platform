@@ -24,7 +24,9 @@ public sealed class AccountApprovalMiddleware
     public async Task InvokeAsync(
          HttpContext context,
     IIdentityUserService identityUsers,
-    ICancellableUnitOfWork unitOfWork
+    ICancellableUnitOfWork unitOfWork,
+    ICancellableRepository<Pharmacy> pharmacyRepository,
+    ICancellableRepository<PharmacyBranch> branchRepository
  )
     {
         var endpoint = context.GetEndpoint();
@@ -84,6 +86,37 @@ public sealed class AccountApprovalMiddleware
                 "Pharmacy role changed. Refresh your access token and try again.");
 
             return;
+        }
+
+        if (user is PharmacyEmployee employee &&
+            endpoint.Metadata.GetMetadata<AllowPendingAccountAttribute>() is null)
+        {
+            var parentPharmacy = await pharmacyRepository.GetByIdAsync(employee.ParentPharmacyId, context.RequestAborted);
+            var branch = await branchRepository.FirstOrDefaultAsync(
+                candidate => candidate.Id == employee.BranchId && candidate.ParentPharmacyId == employee.ParentPharmacyId,
+                context.RequestAborted);
+
+            if (parentPharmacy is null || branch is null)
+            {
+                await WriteFailureAsync(
+                    context,
+                    StatusCodes.Status404NotFound,
+                    "Pharmacy branch was not found.");
+
+                return;
+            }
+
+            if (!parentPharmacy.CanOperate() || !branch.CanOperate())
+            {
+                await WriteFailureAsync(
+                    context,
+                    StatusCodes.Status403Forbidden,
+                    !parentPharmacy.CanOperate()
+                        ? "Your pharmacy must be active and approved to access this resource."
+                        : "Your branch must be active and approved to access this resource.");
+
+                return;
+            }
         }
 
          if (user.ApprovalStatus == ApprovalState.Pending &&

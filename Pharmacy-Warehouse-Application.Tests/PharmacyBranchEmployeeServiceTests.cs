@@ -6,7 +6,7 @@ using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using Pharmacy_Warehouse_Application.DTO.shared;
 using Pharmacy_Warehouse_Application.Enums;
 using Pharmacy_Warehouse_Application.Interfaces.Authentication;
-using Pharmacy_Warehouse_Application.Interfaces.currentuser;
+using Pharmacy_Warehouse_Application.Interfaces.pharmacy;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Services;
 using pharmacy_warehouse_Domain.Enums.UserEnums;
@@ -16,9 +16,7 @@ namespace Pharmacy_Warehouse_Application.Tests;
 
 public sealed class PharmacyBranchEmployeeServiceTests
 {
-    private readonly Mock<ICurrentUserService> _currentUser = new();
-    private readonly Mock<ICancellableRepository<Pharmacy>> _pharmacyRepository = new();
-    private readonly Mock<ICancellableRepository<PharmacyBranch>> _branchRepository = new();
+    private readonly Mock<IPharmacyAccessService> _pharmacyAccess = new();
     private readonly Mock<ICancellableRepository<PharmacyEmployee>> _employeeRepository = new();
     private readonly Mock<IIdentityUserService> _identityUsers = new();
     private readonly Mock<IRefreshTokenRepository> _refreshTokens = new();
@@ -173,11 +171,19 @@ public sealed class PharmacyBranchEmployeeServiceTests
 
     private PharmacyBranchEmployeeService CreateSut(Pharmacy pharmacy, List<PharmacyBranch> branches, List<PharmacyEmployee> employees)
     {
-        _currentUser.SetupGet(x => x.IsAuthenticated).Returns(true);
-        _currentUser.SetupGet(x => x.UserId).Returns(pharmacy.Id);
-        _pharmacyRepository.Setup(x => x.GetByIdAsync(pharmacy.Id, It.IsAny<CancellationToken>())).ReturnsAsync(pharmacy);
-        _branchRepository.Setup(x => x.FirstOrDefaultAsync(It.IsAny<Expression<Func<PharmacyBranch, bool>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Expression<Func<PharmacyBranch, bool>> predicate, CancellationToken _) => branches.FirstOrDefault(predicate.Compile()));
+        var access = new PharmacyAccessContext(pharmacy.Id, MemberRole.PharmacyAdmin, pharmacy);
+        _pharmacyAccess.Setup(x => x.GetCurrentPharmacyAdminAsync(It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(pharmacy.CanOperate()
+                ? ServiceResult<PharmacyAccessContext>.Success(access, "Pharmacy access resolved.")
+                : ServiceResult<PharmacyAccessContext>.Failure("Your pharmacy must be active and approved to access this resource.", 403));
+        _pharmacyAccess.Setup(x => x.EnsureBranchAccessAsync(It.IsAny<PharmacyAccessContext>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((PharmacyAccessContext _, Guid branchId, CancellationToken _) =>
+            {
+                var branch = branches.FirstOrDefault(candidate => candidate.Id == branchId && candidate.ParentPharmacyId == pharmacy.Id);
+                return branch is null
+                    ? ServiceResult<PharmacyBranch>.Failure("Pharmacy branch was not found.", 404)
+                    : ServiceResult<PharmacyBranch>.Success(branch, "Pharmacy branch access granted.");
+            });
         _employeeRepository.Setup(x => x.FirstOrDefaultAsync(It.IsAny<Expression<Func<PharmacyEmployee, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Expression<Func<PharmacyEmployee, bool>> predicate, CancellationToken _) => employees.FirstOrDefault(predicate.Compile()));
         _employeeRepository.Setup(x => x.Query()).Returns(() => employees.AsQueryable());
@@ -189,8 +195,8 @@ public sealed class PharmacyBranchEmployeeServiceTests
         _refreshTokens.Setup(x => x.RevokeAllForUserAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         _unitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
-        return new PharmacyBranchEmployeeService(_currentUser.Object, _pharmacyRepository.Object, _branchRepository.Object,
-            _employeeRepository.Object, _identityUsers.Object, _refreshTokens.Object, _unitOfWork.Object);
+        return new PharmacyBranchEmployeeService(_pharmacyAccess.Object, _employeeRepository.Object,
+            _identityUsers.Object, _refreshTokens.Object, _unitOfWork.Object);
     }
 
     private static Pharmacy CreatePharmacy(bool approved)

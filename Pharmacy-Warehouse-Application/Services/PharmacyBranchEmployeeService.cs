@@ -5,7 +5,6 @@ using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using Pharmacy_Warehouse_Application.DTO.shared;
 using Pharmacy_Warehouse_Application.Enums;
 using Pharmacy_Warehouse_Application.Interfaces.Authentication;
-using Pharmacy_Warehouse_Application.Interfaces.currentuser;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.pharmacy;
 using pharmacy_warehouse_Domain.Models;
@@ -14,21 +13,16 @@ namespace Pharmacy_Warehouse_Application.Services;
 
 public sealed class PharmacyBranchEmployeeService : IPharmacyBranchEmployeeService
 {
-    private readonly ICurrentUserService _currentUser;
-    private readonly ICancellableRepository<Pharmacy> _pharmacyRepository;
-    private readonly ICancellableRepository<PharmacyBranch> _branchRepository;
+    private readonly IPharmacyAccessService _pharmacyAccess;
     private readonly ICancellableRepository<PharmacyEmployee> _employeeRepository;
     private readonly IIdentityUserService _identityUsers;
     private readonly IRefreshTokenRepository _refreshTokens;
     private readonly ICancellableUnitOfWork _unitOfWork;
 
-    public PharmacyBranchEmployeeService(ICurrentUserService currentUser, ICancellableRepository<Pharmacy> pharmacyRepository,
-        ICancellableRepository<PharmacyBranch> branchRepository, ICancellableRepository<PharmacyEmployee> employeeRepository,
+    public PharmacyBranchEmployeeService(IPharmacyAccessService pharmacyAccess, ICancellableRepository<PharmacyEmployee> employeeRepository,
         IIdentityUserService identityUsers, IRefreshTokenRepository refreshTokens, ICancellableUnitOfWork unitOfWork)
     {
-        _currentUser = currentUser;
-        _pharmacyRepository = pharmacyRepository;
-        _branchRepository = branchRepository;
+        _pharmacyAccess = pharmacyAccess;
         _employeeRepository = employeeRepository;
         _identityUsers = identityUsers;
         _refreshTokens = refreshTokens;
@@ -44,13 +38,15 @@ public sealed class PharmacyBranchEmployeeService : IPharmacyBranchEmployeeServi
         if (validationErrors.Count > 0)
             return ServiceResult<PharmacyEmployeeDto>.Failure("Validation failed.", StatusCodes.Status400BadRequest, validationErrors);
 
-        var pharmacyResult = await GetCurrentOperatingPharmacyAsync(cancellationToken);
+        var pharmacyResult = await _pharmacyAccess.GetCurrentPharmacyAdminAsync(cancellationToken: cancellationToken);
         if (!pharmacyResult.Succeeded)
             return ServiceResult<PharmacyEmployeeDto>.Failure(pharmacyResult.Message, pharmacyResult.StatusCode, pharmacyResult.Errors);
 
-        var branch = await GetOwnedBranchAsync(branchId, pharmacyResult.Data!.Id, cancellationToken);
-        if (branch is null)
-            return ServiceResult<PharmacyEmployeeDto>.Failure("Pharmacy branch was not found.", StatusCodes.Status404NotFound);
+        var branchResult = await _pharmacyAccess.EnsureBranchAccessAsync(pharmacyResult.Data!, branchId, cancellationToken);
+        if (!branchResult.Succeeded)
+            return ServiceResult<PharmacyEmployeeDto>.Failure(branchResult.Message, branchResult.StatusCode, branchResult.Errors);
+
+        var branch = branchResult.Data!;
 
         if (!branch.CanOperate())
             return ServiceResult<PharmacyEmployeeDto>.Failure("Employees can be created only for an approved and active branch.", StatusCodes.Status409Conflict);
@@ -58,7 +54,7 @@ public sealed class PharmacyBranchEmployeeService : IPharmacyBranchEmployeeServi
         PharmacyEmployee employee;
         try
         {
-            employee = new PharmacyEmployee(pharmacyResult.Data.Id, branch.Id, request.Email!, request.PhoneNumber, request.FirstName, request.LastName);
+            employee = new PharmacyEmployee(pharmacyResult.Data!.Pharmacy.Id, branch.Id, request.Email!, request.PhoneNumber, request.FirstName, request.LastName);
         }
         catch (ArgumentException exception)
         {
@@ -85,16 +81,18 @@ public sealed class PharmacyBranchEmployeeService : IPharmacyBranchEmployeeServi
         if (branchId == Guid.Empty)
             return ServiceResult<IReadOnlyList<PharmacyEmployeeDto>>.Failure("Branch id is required.", StatusCodes.Status400BadRequest);
 
-        var pharmacyResult = await GetCurrentOperatingPharmacyAsync(cancellationToken);
+        var pharmacyResult = await _pharmacyAccess.GetCurrentPharmacyAdminAsync(cancellationToken: cancellationToken);
         if (!pharmacyResult.Succeeded)
             return ServiceResult<IReadOnlyList<PharmacyEmployeeDto>>.Failure(pharmacyResult.Message, pharmacyResult.StatusCode, pharmacyResult.Errors);
 
-        var branch = await GetOwnedBranchAsync(branchId, pharmacyResult.Data!.Id, cancellationToken);
-        if (branch is null)
-            return ServiceResult<IReadOnlyList<PharmacyEmployeeDto>>.Failure("Pharmacy branch was not found.", StatusCodes.Status404NotFound);
+        var branchResult = await _pharmacyAccess.EnsureBranchAccessAsync(pharmacyResult.Data!, branchId, cancellationToken);
+        if (!branchResult.Succeeded)
+            return ServiceResult<IReadOnlyList<PharmacyEmployeeDto>>.Failure(branchResult.Message, branchResult.StatusCode, branchResult.Errors);
+
+        var branch = branchResult.Data!;
 
         var employeesQuery = _employeeRepository.Query()
-            .Where(employee => employee.ParentPharmacyId == pharmacyResult.Data.Id && employee.BranchId == branch.Id)
+            .Where(employee => employee.ParentPharmacyId == pharmacyResult.Data!.Pharmacy.Id && employee.BranchId == branch.Id)
             .OrderByDescending(employee => employee.CreatedAt)
             .ThenByDescending(employee => employee.Id);
         var employees = await _employeeRepository.ToListAsync(employeesQuery, cancellationToken);
@@ -115,11 +113,11 @@ public sealed class PharmacyBranchEmployeeService : IPharmacyBranchEmployeeServi
             return ServiceResult<PharmacyEmployeeDto>.Failure("Validation failed.", StatusCodes.Status400BadRequest, errors);
         }
 
-        var pharmacyResult = await GetCurrentOperatingPharmacyAsync(cancellationToken);
+        var pharmacyResult = await _pharmacyAccess.GetCurrentPharmacyAdminAsync(cancellationToken: cancellationToken);
         if (!pharmacyResult.Succeeded)
             return ServiceResult<PharmacyEmployeeDto>.Failure(pharmacyResult.Message, pharmacyResult.StatusCode, pharmacyResult.Errors);
 
-        var employee = await _employeeRepository.FirstOrDefaultAsync(candidate => candidate.Id == employeeId && candidate.ParentPharmacyId == pharmacyResult.Data!.Id, cancellationToken);
+        var employee = await _employeeRepository.FirstOrDefaultAsync(candidate => candidate.Id == employeeId && candidate.ParentPharmacyId == pharmacyResult.Data!.Pharmacy.Id, cancellationToken);
         if (employee is null)
             return ServiceResult<PharmacyEmployeeDto>.Failure("Pharmacy branch employee was not found.", StatusCodes.Status404NotFound);
 
@@ -140,24 +138,6 @@ public sealed class PharmacyBranchEmployeeService : IPharmacyBranchEmployeeServi
 
         return ServiceResult<PharmacyEmployeeDto>.Success(MapEmployee(employee), "Pharmacy branch employee deactivated successfully.");
     }
-
-    private async Task<ServiceResult<Pharmacy>> GetCurrentOperatingPharmacyAsync(CancellationToken cancellationToken)
-    {
-        if (!_currentUser.IsAuthenticated || _currentUser.UserId is not Guid pharmacyId || pharmacyId == Guid.Empty)
-            return ServiceResult<Pharmacy>.Failure("Authentication is required.", StatusCodes.Status401Unauthorized);
-
-        var pharmacy = await _pharmacyRepository.GetByIdAsync(pharmacyId, cancellationToken);
-        if (pharmacy is null)
-            return ServiceResult<Pharmacy>.Failure("Pharmacy account was not found.", StatusCodes.Status404NotFound);
-
-        if (!pharmacy.CanOperate())
-            return ServiceResult<Pharmacy>.Failure("Your pharmacy must be active and approved to manage branch employees.", StatusCodes.Status403Forbidden);
-
-        return ServiceResult<Pharmacy>.Success(pharmacy, "Pharmacy found.");
-    }
-
-    private Task<PharmacyBranch?> GetOwnedBranchAsync(Guid branchId, Guid pharmacyId, CancellationToken cancellationToken) =>
-        _branchRepository.FirstOrDefaultAsync(branch => branch.Id == branchId && branch.ParentPharmacyId == pharmacyId, cancellationToken);
 
     private static Dictionary<string, string[]> ValidateUserRequest(UserRequestDto request)
     {

@@ -115,6 +115,7 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddScoped<
                 IPharmacyPrescriptionRequestService,
                 PharmacyPrescriptionRequestService>();
+            builder.Services.AddScoped<IPharmacyAccessService, PharmacyAccessService>();
             builder.Services.AddScoped<IPharmacyBranchService, PharmacyBranchService>();
             builder.Services.AddScoped<IPharmacyBranchEmployeeService, PharmacyBranchEmployeeService>();
             builder.Services.AddScoped<
