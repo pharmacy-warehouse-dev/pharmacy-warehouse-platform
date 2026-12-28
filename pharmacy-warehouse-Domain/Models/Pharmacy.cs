@@ -95,6 +95,9 @@ namespace pharmacy_warehouse_Domain.Models
         public ICollection<Pharmacy> Branches { get; private set; }
             = new List<Pharmacy>();
 
+        public ICollection<PharmacyBranch> BranchLocations { get; private set; }
+            = new List<PharmacyBranch>();
+
         public Admin? ReviewedByAdmin { get; private set; }
 
         public void SetAsBranch(Guid parentPharmacyId)
