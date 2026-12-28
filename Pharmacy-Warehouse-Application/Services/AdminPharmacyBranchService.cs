@@ -104,7 +104,7 @@ public sealed class AdminPharmacyBranchService : IAdminPharmacyBranchService
     public Task<ServiceResult<AdminPharmacyBranchDetailsDto>> ApproveBranchAsync(Guid id, CancellationToken cancellationToken = default) =>
         ReviewBranchAsync(id, null, cancellationToken);
 
-    public async Task<ServiceResult<AdminPharmacyBranchDetailsDto>> RejectBranchAsync(Guid id, RejectAccountDto request, CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<AdminPharmacyBranchDetailsDto>> RejectBranchAsync(Guid id, ReasonRequestDto request, CancellationToken cancellationToken = default)
     {
         var reason = request?.Reason?.Trim();
         if (string.IsNullOrWhiteSpace(reason) || reason.Length > 1000)

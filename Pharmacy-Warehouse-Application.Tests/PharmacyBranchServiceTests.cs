@@ -15,6 +15,8 @@ public sealed class PharmacyBranchServiceTests
     private readonly Mock<ICurrentUserService> _currentUser = new();
     private readonly Mock<ICancellableRepository<Pharmacy>> _pharmacyRepository = new();
     private readonly Mock<ICancellableRepository<PharmacyBranch>> _branchRepository = new();
+    private readonly Mock<ICancellableRepository<PharmacyEmployee>> _employeeRepository = new();
+    private readonly Mock<IRefreshTokenRepository> _refreshTokens = new();
     private readonly Mock<ICancellableUnitOfWork> _unitOfWork = new();
 
     [Fact]
@@ -138,13 +140,20 @@ public sealed class PharmacyBranchServiceTests
         var pharmacy = CreatePharmacy(approved: true);
         var branch = CreateBranch(pharmacy.Id, "Branch");
         branch.Approve(Guid.NewGuid());
-        var sut = CreateSut(pharmacy, [branch]);
+        var employee = new PharmacyEmployee(pharmacy.Id, branch.Id, "employee@example.com", "01000000004", "Branch", "Employee")
+        {
+            Id = Guid.NewGuid()
+        };
+        var sut = CreateSut(pharmacy, [branch], [employee]);
 
-        var result = await sut.DeactivateBranchAsync(branch.Id, new DeactivatePharmacyBranchDto { Reason = "  Closed for renovation.  " });
+        var result = await sut.DeactivateBranchAsync(branch.Id, new ReasonRequestDto { Reason = "  Closed for renovation.  " });
 
         Assert.True(result.Succeeded);
         Assert.False(result.Data!.IsActive);
         Assert.Equal("Closed for renovation.", result.Data.DeactivationReason);
+        Assert.False(employee.IsActiveUser);
+        Assert.Equal("Closed for renovation.", employee.DeactivationReason);
+        _refreshTokens.Verify(x => x.RevokeAllForUserAsync(employee.Id, It.IsAny<CancellationToken>()), Times.Once);
         _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -155,15 +164,16 @@ public sealed class PharmacyBranchServiceTests
         var branch = CreateBranch(pharmacy.Id, "Branch");
         var sut = CreateSut(pharmacy, [branch]);
 
-        var result = await sut.DeactivateBranchAsync(branch.Id, new DeactivatePharmacyBranchDto { Reason = "Closed." });
+        var result = await sut.DeactivateBranchAsync(branch.Id, new ReasonRequestDto { Reason = "Closed." });
 
         Assert.False(result.Succeeded);
         Assert.Equal(409, result.StatusCode);
         _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    private PharmacyBranchService CreateSut(Pharmacy pharmacy, List<PharmacyBranch> branches)
+    private PharmacyBranchService CreateSut(Pharmacy pharmacy, List<PharmacyBranch> branches, List<PharmacyEmployee>? employees = null)
     {
+        employees ??= [];
         _currentUser.SetupGet(x => x.IsAuthenticated).Returns(true);
         _currentUser.SetupGet(x => x.UserId).Returns(pharmacy.Id);
         _pharmacyRepository.Setup(x => x.GetByIdAsync(pharmacy.Id, It.IsAny<CancellationToken>())).ReturnsAsync(pharmacy);
@@ -175,9 +185,14 @@ public sealed class PharmacyBranchServiceTests
         _branchRepository.Setup(x => x.Query()).Returns(() => branches.AsQueryable());
         _branchRepository.Setup(x => x.ToListAsync(It.IsAny<IQueryable<PharmacyBranch>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IQueryable<PharmacyBranch> query, CancellationToken _) => query.ToList());
+        _employeeRepository.Setup(x => x.Query()).Returns(() => employees.AsQueryable());
+        _employeeRepository.Setup(x => x.ToListAsync(It.IsAny<IQueryable<PharmacyEmployee>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IQueryable<PharmacyEmployee> query, CancellationToken _) => query.ToList());
+        _refreshTokens.Setup(x => x.RevokeAllForUserAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         _unitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
-        return new PharmacyBranchService(_currentUser.Object, _pharmacyRepository.Object, _branchRepository.Object, _unitOfWork.Object);
+        return new PharmacyBranchService(_currentUser.Object, _pharmacyRepository.Object, _branchRepository.Object,
+            _employeeRepository.Object, _refreshTokens.Object, _unitOfWork.Object);
     }
 
     private static Pharmacy CreatePharmacy(bool approved)

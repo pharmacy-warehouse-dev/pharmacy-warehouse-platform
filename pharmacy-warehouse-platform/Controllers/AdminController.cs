@@ -112,7 +112,7 @@ public sealed class AdminController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> RejectAdmin(Guid id, [FromBody] RejectAccountDto request, CancellationToken cancellationToken)
+    public async Task<IActionResult> RejectAdmin(Guid id, [FromBody] ReasonRequestDto request, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
             return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
@@ -148,7 +148,7 @@ public sealed class AdminController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> DeactivateAdmin(Guid id, [FromBody] DeactivateAccountDto request, CancellationToken cancellationToken)
+    public async Task<IActionResult> DeactivateAdmin(Guid id, [FromBody] ReasonRequestDto request, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
             return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
@@ -217,7 +217,7 @@ public sealed class AdminController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> RejectPharmacy(Guid id, [FromBody] RejectAccountDto request, CancellationToken cancellationToken)
+    public async Task<IActionResult> RejectPharmacy(Guid id, [FromBody] ReasonRequestDto request, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
             return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
@@ -235,7 +235,7 @@ public sealed class AdminController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> DeactivatePharmacy(Guid id, [FromBody] DeactivateAccountDto request, CancellationToken cancellationToken)
+    public async Task<IActionResult> DeactivatePharmacy(Guid id, [FromBody] ReasonRequestDto request, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
             return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
@@ -304,7 +304,7 @@ public sealed class AdminController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> RejectPharmacyBranch(Guid id, [FromBody] RejectAccountDto request, CancellationToken cancellationToken)
+    public async Task<IActionResult> RejectPharmacyBranch(Guid id, [FromBody] ReasonRequestDto request, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
             return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));

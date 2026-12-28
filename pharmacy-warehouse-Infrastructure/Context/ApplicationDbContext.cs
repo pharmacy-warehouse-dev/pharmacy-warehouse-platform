@@ -19,6 +19,7 @@ public sealed class ApplicationDbContext
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<Pharmacy> Pharmacies => Set<Pharmacy>();
     public DbSet<PharmacyBranch> PharmacyBranches => Set<PharmacyBranch>();
+    public DbSet<PharmacyEmployee> PharmacyEmployees => Set<PharmacyEmployee>();
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
     public DbSet<WarehouseServiceArea> WarehouseServiceAreas => Set<WarehouseServiceArea>();
     public DbSet<RefreshToken> RefreshTokens {get; set;}
@@ -59,6 +60,7 @@ public sealed class ApplicationDbContext
         ConfigurePatient(modelBuilder);
         ConfigurePharmacy(modelBuilder);
         ConfigurePharmacyBranch(modelBuilder);
+        ConfigurePharmacyEmployee(modelBuilder);
         ConfigureWarehouse(modelBuilder);
         ConfigureWarehouseServiceArea(modelBuilder);
         ConfigureWarehouseConnection(modelBuilder);
@@ -109,6 +111,12 @@ public sealed class ApplicationDbContext
                     "AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90)");
 
                 table.HasCheckConstraint(
+                    "CK_AspNetUsers_PharmacyEmployeeRequiredFields",
+                    "\"UserType\" <> 'PharmacyEmployee' OR (" +
+                    "\"ParentPharmacyId\" IS NOT NULL AND \"ParentPharmacyId\" <> '00000000-0000-0000-0000-000000000000' " +
+                    "AND \"BranchId\" IS NOT NULL AND \"BranchId\" <> '00000000-0000-0000-0000-000000000000')");
+
+                table.HasCheckConstraint(
                     "CK_AspNetUsers_WarehouseCommissionPercentage",
                     "\"CommissionPercentage\" BETWEEN 0 AND 100");
 
@@ -122,6 +130,7 @@ public sealed class ApplicationDbContext
             .HasValue<User>("User")
             .HasValue<Patient>("Patient")
             .HasValue<Pharmacy>("Pharmacy")
+            .HasValue<PharmacyEmployee>("PharmacyEmployee")
             .HasValue<Warehouse>("Warehouse")
             .HasValue<Admin>("Admin");
 
@@ -266,6 +275,24 @@ public sealed class ApplicationDbContext
             .WithMany()
             .HasForeignKey(branch => branch.ReviewedByAdminId)
             .OnDelete(DeleteBehavior.SetNull);
+    }
+
+    private static void ConfigurePharmacyEmployee(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<PharmacyEmployee>();
+        entity.Property(employee => employee.ParentPharmacyId);
+        entity.Property(employee => employee.BranchId);
+        entity.Property(employee => employee.DeactivationReason).HasMaxLength(1000).IsRequired(false);
+        entity.HasIndex(employee => employee.ParentPharmacyId);
+        entity.HasIndex(employee => employee.BranchId);
+        entity.HasOne(employee => employee.ParentPharmacy)
+            .WithMany()
+            .HasForeignKey(employee => employee.ParentPharmacyId)
+            .OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(employee => employee.Branch)
+            .WithMany()
+            .HasForeignKey(employee => employee.BranchId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 
     private static void ConfigureWarehouse(ModelBuilder modelBuilder)

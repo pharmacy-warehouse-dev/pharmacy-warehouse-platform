@@ -260,6 +260,16 @@ public sealed class AuthService : IAuthService
                 };
                 break;
 
+            case PharmacyEmployee employee:
+                response.PharmacyEmployee = new PharmacyEmployeeCurrentUserDetailsDto
+                {
+                    Role = MemberRole.BranchEmployee,
+                    ParentPharmacyId = employee.ParentPharmacyId,
+                    BranchId = employee.BranchId,
+                    DeactivationReason = employee.DeactivationReason
+                };
+                break;
+
             case Warehouse warehouse:
                 response.Warehouse = new WarehouseCurrentUserDetailsDto
                 {

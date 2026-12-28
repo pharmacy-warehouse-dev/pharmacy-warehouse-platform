@@ -17,6 +17,9 @@ public sealed class CurrentUserResponseDto
     public PharmacyCurrentUserDetailsDto? Pharmacy { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PharmacyEmployeeCurrentUserDetailsDto? PharmacyEmployee { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WarehouseCurrentUserDetailsDto? Warehouse { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

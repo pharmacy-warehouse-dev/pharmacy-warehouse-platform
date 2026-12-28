@@ -1,5 +1,6 @@
 using Moq;
 using Pharmacy_Warehouse_Application.DTO.Admin;
+using Pharmacy_Warehouse_Application.DTO.shared;
 using Pharmacy_Warehouse_Application.Interfaces.currentuser;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Services;
@@ -140,7 +141,7 @@ public sealed class AdminPharmacyBranchServiceTests
         var branch = CreateBranch(pharmacy.Id, "Branch");
         var sut = CreateSut(admin, pharmacy, [branch]);
 
-        var result = await sut.RejectBranchAsync(branch.Id, new RejectAccountDto { Reason = "  License photo is unclear.  " });
+        var result = await sut.RejectBranchAsync(branch.Id, new ReasonRequestDto { Reason = "  License photo is unclear.  " });
 
         Assert.True(result.Succeeded);
         Assert.Equal(ApprovalState.Rejected, result.Data!.ApprovalStatus);
@@ -162,7 +163,7 @@ public sealed class AdminPharmacyBranchServiceTests
         var branch = CreateBranch(pharmacy.Id, "Branch");
         var sut = CreateSut(admin, pharmacy, [branch]);
 
-        var result = await sut.RejectBranchAsync(branch.Id, new RejectAccountDto { Reason = "   " });
+        var result = await sut.RejectBranchAsync(branch.Id, new ReasonRequestDto { Reason = "   " });
 
         Assert.False(result.Succeeded);
         Assert.Equal(400, result.StatusCode);

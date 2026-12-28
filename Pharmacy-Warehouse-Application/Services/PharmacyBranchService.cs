@@ -15,14 +15,19 @@ namespace Pharmacy_Warehouse_Application.Services
         private readonly ICurrentUserService _currentUser;
         private readonly ICancellableRepository<Pharmacy> _pharmacyRepository;
         private readonly ICancellableRepository<PharmacyBranch> _branchRepository;
+        private readonly ICancellableRepository<PharmacyEmployee> _employeeRepository;
+        private readonly IRefreshTokenRepository _refreshTokens;
         private readonly ICancellableUnitOfWork _unitOfWork;
 
         public PharmacyBranchService(ICurrentUserService currentUser, ICancellableRepository<Pharmacy> pharmacyRepository,
-            ICancellableRepository<PharmacyBranch> branchRepository, ICancellableUnitOfWork unitOfWork)
+            ICancellableRepository<PharmacyBranch> branchRepository, ICancellableRepository<PharmacyEmployee> employeeRepository,
+            IRefreshTokenRepository refreshTokens, ICancellableUnitOfWork unitOfWork)
         {
             _currentUser = currentUser;
             _pharmacyRepository = pharmacyRepository;
             _branchRepository = branchRepository;
+            _employeeRepository = employeeRepository;
+            _refreshTokens = refreshTokens;
             _unitOfWork = unitOfWork;
         }
 
@@ -112,7 +117,7 @@ namespace Pharmacy_Warehouse_Application.Services
             }
         }
 
-        public async Task<ServiceResult<PharmacyBranchDto>> DeactivateBranchAsync(Guid branchId, DeactivatePharmacyBranchDto request, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<PharmacyBranchDto>> DeactivateBranchAsync(Guid branchId, ReasonRequestDto request, CancellationToken cancellationToken = default)
         {
             if (branchId == Guid.Empty)
                 return ServiceResult<PharmacyBranchDto>.Failure("Branch id is required.", StatusCodes.Status400BadRequest);
@@ -135,6 +140,15 @@ namespace Pharmacy_Warehouse_Application.Services
             try
             {
                 branch.Deactivate(reason);
+                var employeesQuery = _employeeRepository.Query()
+                    .Where(employee => employee.BranchId == branch.Id && employee.IsActiveUser);
+                var employees = await _employeeRepository.ToListAsync(employeesQuery, cancellationToken);
+                foreach (var employee in employees)
+                {
+                    employee.Deactivate(reason);
+                    await _refreshTokens.RevokeAllForUserAsync(employee.Id, cancellationToken);
+                }
+
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
                 return ServiceResult<PharmacyBranchDto>.Success(MapBranch(branch), "Pharmacy branch deactivated successfully.");
             }

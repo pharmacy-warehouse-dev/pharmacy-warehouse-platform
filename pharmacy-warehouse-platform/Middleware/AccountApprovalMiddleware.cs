@@ -76,6 +76,16 @@ public sealed class AccountApprovalMiddleware
             return;
         }
 
+        if (!HasCurrentMemberRoleClaims(context.User, user))
+        {
+            await WriteFailureAsync(
+                context,
+                StatusCodes.Status401Unauthorized,
+                "Pharmacy role changed. Refresh your access token and try again.");
+
+            return;
+        }
+
          if (user.ApprovalStatus == ApprovalState.Pending &&
             endpoint.Metadata.GetMetadata<AllowPendingAccountAttribute>() is not null)
          {
@@ -119,6 +129,25 @@ public sealed class AccountApprovalMiddleware
                    ignoreCase: true,
                    out var tokenRole) &&
                tokenRole == currentRole;
+    }
+
+    private static bool HasCurrentMemberRoleClaims(ClaimsPrincipal principal, User user)
+    {
+        var memberRoles = principal
+            .FindAll(ClaimTypes.Role)
+            .Select(claim => claim.Value)
+            .Where(value => Enum.TryParse<MemberRole>(value, ignoreCase: true, out _))
+            .ToArray();
+
+        return user switch
+        {
+            Pharmacy => memberRoles.Length == 1 && string.Equals(memberRoles[0], nameof(MemberRole.PharmacyAdmin), StringComparison.OrdinalIgnoreCase),
+            PharmacyEmployee employee => memberRoles.Length == 1
+                && string.Equals(memberRoles[0], nameof(MemberRole.BranchEmployee), StringComparison.OrdinalIgnoreCase)
+                && string.Equals(principal.FindFirstValue("parentPharmacyId"), employee.ParentPharmacyId.ToString(), StringComparison.OrdinalIgnoreCase)
+                && string.Equals(principal.FindFirstValue("branchId"), employee.BranchId.ToString(), StringComparison.OrdinalIgnoreCase),
+            _ => memberRoles.Length == 0
+        };
     }
 
     private static string? GetAccessFailure(User user)

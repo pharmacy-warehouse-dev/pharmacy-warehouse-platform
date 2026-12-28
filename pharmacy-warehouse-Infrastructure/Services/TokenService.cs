@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Pharmacy_Warehouse_Application.Common;
 using Pharmacy_Warehouse_Application.Interfaces.Security;
+using pharmacy_warehouse_Domain.Enums.UserEnums;
 using pharmacy_warehouse_Domain.Models;
 using pharmacy_warehouse_Infrastructure.Options;
 
@@ -56,6 +57,18 @@ public sealed class TokenService : ITokenService
         if (user is Admin admin)
         {
             claims.Add(new Claim(ClaimTypes.Role, admin.Role.ToString()));
+        }
+
+        if (user is Pharmacy)
+        {
+            claims.Add(new Claim(ClaimTypes.Role, nameof(MemberRole.PharmacyAdmin)));
+        }
+
+        if (user is PharmacyEmployee employee)
+        {
+            claims.Add(new Claim(ClaimTypes.Role, nameof(MemberRole.BranchEmployee)));
+            claims.Add(new Claim("parentPharmacyId", employee.ParentPharmacyId.ToString()));
+            claims.Add(new Claim("branchId", employee.BranchId.ToString()));
         }
 
         if (!string.IsNullOrWhiteSpace(user.UserName))
