@@ -1341,6 +1341,11 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                 {
                     b.HasBaseType("pharmacy_warehouse_Domain.Models.User");
 
+                    b.Property<bool>("CreditEligible")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("DeactivationReason")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");

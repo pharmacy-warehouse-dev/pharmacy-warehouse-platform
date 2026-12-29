@@ -242,6 +242,7 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.RejectionReason).HasMaxLength(1000).IsRequired(false);
         entity.Property(x => x.DeactivationReason).HasMaxLength(1000).IsRequired(false);
         entity.Property(x => x.IsActive).IsRequired().HasDefaultValue(false);
+        entity.Property(x => x.CreditEligible).IsRequired().HasDefaultValue(false);
 
         entity.HasOne(x => x.ReviewedByAdmin)
             .WithMany()

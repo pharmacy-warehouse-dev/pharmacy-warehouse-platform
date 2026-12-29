@@ -19,13 +19,15 @@ public sealed class PharmaciesController : ControllerBase
     private readonly IPharmacyPrescriptionRequestService _prescriptionRequestService;
     private readonly IPharmacyBranchService _branchService;
     private readonly IPharmacyBranchEmployeeService _employeeService;
+    private readonly IPharmacyWarehouseService _warehouseService;
 
     public PharmaciesController(IPharmacyPrescriptionRequestService prescriptionRequestService, IPharmacyBranchService branchService,
-        IPharmacyBranchEmployeeService employeeService)
+        IPharmacyBranchEmployeeService employeeService, IPharmacyWarehouseService warehouseService)
     {
         _prescriptionRequestService = prescriptionRequestService;
         _branchService = branchService;
         _employeeService = employeeService;
+        _warehouseService = warehouseService;
     }
 
     [HttpGet("requests")]
@@ -81,6 +83,16 @@ public sealed class PharmaciesController : ControllerBase
             return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
 
         return ToActionResult(await _prescriptionRequestService.UpdateOfferAsync(id, offer, cancellationToken));
+    }
+
+    [HttpGet("warehouses")]
+    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<PharmacyWarehouseDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetCoveringWarehouses(CancellationToken cancellationToken)
+    {
+        return ToActionResult(await _warehouseService.GetCoveringWarehousesAsync(cancellationToken));
     }
 
     [HttpPost("branches")]
