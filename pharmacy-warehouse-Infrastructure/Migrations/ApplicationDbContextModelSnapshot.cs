@@ -311,9 +311,6 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
-                    b.Property<decimal>("Quantity")
-                        .HasColumnType("numeric");
-
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1164,9 +1161,6 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<Guid>("WarehouseId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("WarehouseId1")
-                        .HasColumnType("uuid");
-
                     b.HasKey("Id");
 
                     b.HasIndex("ExpiryDate");
@@ -1176,8 +1170,6 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.HasIndex("NormalizedNameAr");
 
                     b.HasIndex("NormalizedNameEn");
-
-                    b.HasIndex("WarehouseId1");
 
                     b.HasIndex("WarehouseId", "Barcode")
                         .IsUnique();
@@ -1205,7 +1197,8 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .HasColumnType("geometry(Polygon,4326)");
 
                     b.Property<string>("RejectionReason")
-                        .HasColumnType("text");
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<DateTimeOffset?>("ReviewedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1224,7 +1217,10 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                     b.HasIndex("ReviewedByAdminId");
 
-                    b.HasIndex("WarehouseId");
+                    b.HasIndex("WarehouseId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_WarehouseServiceAreas_WarehouseId_Active")
+                        .HasFilter("\"IsActive\" = true");
 
                     b.ToTable("WarehouseServiceAreas", null, t =>
                         {
@@ -1837,14 +1833,10 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("pharmacy_warehouse_Domain.Models.Warehouse", "Warehouse")
-                        .WithMany()
+                        .WithMany("Items")
                         .HasForeignKey("WarehouseId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-
-                    b.HasOne("pharmacy_warehouse_Domain.Models.Warehouse", null)
-                        .WithMany("Items")
-                        .HasForeignKey("WarehouseId1");
 
                     b.Navigation("LastSyncLog");
 

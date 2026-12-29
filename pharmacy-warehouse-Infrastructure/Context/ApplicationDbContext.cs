@@ -355,9 +355,15 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.ReviewedAt).IsRequired(false);
         entity.Property(x => x.ReviewedByAdminId).HasColumnName("ReviewedByAdmin").IsRequired(false);
         entity.Property(x => x.IsActive).IsRequired().HasDefaultValue(false);
+        entity.Property(x => x.RejectionReason).HasMaxLength(1000).IsRequired(false);
         entity.Property(x => x.CreatedAt).IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
         entity.Property(x => x.UpdatedAt).IsRequired(false);
         entity.HasIndex(x => x.WarehouseId);
+        // One active service area per warehouse.
+        entity.HasIndex(x => x.WarehouseId)
+            .IsUnique()
+            .HasFilter("\"IsActive\" = true")
+            .HasDatabaseName("IX_WarehouseServiceAreas_WarehouseId_Active");
 
         entity.HasOne(x => x.Warehouse)
             .WithMany(x => x.ServiceAreas)
@@ -750,7 +756,7 @@ public sealed class ApplicationDbContext
         entity.HasIndex(x => x.ExpiryDate);
 
         entity.HasOne(x => x.Warehouse)
-            .WithMany()
+            .WithMany(x => x.Items)
             .HasForeignKey(x => x.WarehouseId)
             .OnDelete(DeleteBehavior.Restrict);
 
