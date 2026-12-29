@@ -283,6 +283,100 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.ToTable("Notifications", (string)null);
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.PharmacyBranch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ApprovalStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeactivationReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("DistrictOrMarkaz")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("Governorate")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("LicensePhoto")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<Point>("LocationPin")
+                        .IsRequired()
+                        .HasColumnType("geometry(Point,4326)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("OwnerPhone")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("ParentPharmacyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PurchasingManagerPhone")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedByAdminId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Street")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("WhatsappPhone")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentPharmacyId");
+
+                    b.HasIndex("ReviewedByAdminId");
+
+                    b.ToTable("PharmacyBranches", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PharmacyBranches_ApprovalStatus", "\"ApprovalStatus\" IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_PharmacyBranches_LocationPin", "ST_SRID(\"LocationPin\") = 4326 AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90");
+                        });
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.PrescriptionImageCleanupJob", b =>
                 {
                     b.Property<Guid>("Id")
@@ -650,8 +744,8 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                     b.Property<string>("UserType")
                         .IsRequired()
-                        .HasMaxLength(13)
-                        .HasColumnType("character varying(13)");
+                        .HasMaxLength(21)
+                        .HasColumnType("character varying(21)");
 
                     b.HasKey("Id");
 
@@ -680,7 +774,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_AspNetUsers_PatientRequiredFields", "\"UserType\" <> 'Patient' OR (\"Patient_WhatsappPhone\" IS NOT NULL AND length(trim(\"Patient_WhatsappPhone\")) > 0 AND \"Patient_Governorate\" IS NOT NULL AND length(trim(\"Patient_Governorate\")) > 0 AND \"District\" IS NOT NULL AND length(trim(\"District\")) > 0 AND \"Patient_Street\" IS NOT NULL AND length(trim(\"Patient_Street\")) > 0 AND \"Landmark\" IS NOT NULL AND length(trim(\"Landmark\")) > 0 AND \"GpsLocation\" IS NOT NULL AND ST_SRID(\"GpsLocation\") = 4326 AND ST_X(\"GpsLocation\") BETWEEN -180 AND 180 AND ST_Y(\"GpsLocation\") BETWEEN -90 AND 90)");
 
-                            t.HasCheckConstraint("CK_AspNetUsers_PharmacyRequiredFields", "\"UserType\" <> 'Pharmacy' OR (\"Name\" IS NOT NULL AND length(trim(\"Name\")) > 0 AND \"OwnerPhone\" IS NOT NULL AND length(trim(\"OwnerPhone\")) > 0 AND \"PurchasingManagerPhone\" IS NOT NULL AND length(trim(\"PurchasingManagerPhone\")) > 0 AND \"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 AND \"DistrictOrMarkaz\" IS NOT NULL AND length(trim(\"DistrictOrMarkaz\")) > 0 AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 AND \"LicensePhoto\" IS NOT NULL AND length(trim(\"LicensePhoto\")) > 0 AND \"LocationPin\" IS NOT NULL AND ST_SRID(\"LocationPin\") = 4326 AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90 AND ((\"IsOwner\" = TRUE AND \"ParentPharmacyId\" IS NULL) OR (\"IsOwner\" = FALSE AND \"ParentPharmacyId\" IS NOT NULL)))");
+                            t.HasCheckConstraint("CK_AspNetUsers_PharmacyEmployeeRequiredFields", "\"UserType\" <> 'PharmacyEmployee' OR (\"ParentPharmacyId\" IS NOT NULL AND \"ParentPharmacyId\" <> '00000000-0000-0000-0000-000000000000' AND \"BranchId\" IS NOT NULL AND \"BranchId\" <> '00000000-0000-0000-0000-000000000000')");
+
+                            t.HasCheckConstraint("CK_AspNetUsers_PharmacyRequiredFields", "\"UserType\" <> 'Pharmacy' OR (\"Name\" IS NOT NULL AND length(trim(\"Name\")) > 0 AND \"OwnerPhone\" IS NOT NULL AND length(trim(\"OwnerPhone\")) > 0 AND \"PurchasingManagerPhone\" IS NOT NULL AND length(trim(\"PurchasingManagerPhone\")) > 0 AND \"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 AND \"DistrictOrMarkaz\" IS NOT NULL AND length(trim(\"DistrictOrMarkaz\")) > 0 AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 AND \"LicensePhoto\" IS NOT NULL AND length(trim(\"LicensePhoto\")) > 0 AND \"LocationPin\" IS NOT NULL AND ST_SRID(\"LocationPin\") = 4326 AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90)");
 
                             t.HasCheckConstraint("CK_AspNetUsers_WarehouseCommissionPercentage", "\"CommissionPercentage\" BETWEEN 0 AND 100");
 
@@ -850,7 +946,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_AspNetUsers_PatientRequiredFields", "\"UserType\" <> 'Patient' OR (\"Patient_WhatsappPhone\" IS NOT NULL AND length(trim(\"Patient_WhatsappPhone\")) > 0 AND \"Patient_Governorate\" IS NOT NULL AND length(trim(\"Patient_Governorate\")) > 0 AND \"District\" IS NOT NULL AND length(trim(\"District\")) > 0 AND \"Patient_Street\" IS NOT NULL AND length(trim(\"Patient_Street\")) > 0 AND \"Landmark\" IS NOT NULL AND length(trim(\"Landmark\")) > 0 AND \"GpsLocation\" IS NOT NULL AND ST_SRID(\"GpsLocation\") = 4326 AND ST_X(\"GpsLocation\") BETWEEN -180 AND 180 AND ST_Y(\"GpsLocation\") BETWEEN -90 AND 90)");
 
-                            t.HasCheckConstraint("CK_AspNetUsers_PharmacyRequiredFields", "\"UserType\" <> 'Pharmacy' OR (\"Name\" IS NOT NULL AND length(trim(\"Name\")) > 0 AND \"OwnerPhone\" IS NOT NULL AND length(trim(\"OwnerPhone\")) > 0 AND \"PurchasingManagerPhone\" IS NOT NULL AND length(trim(\"PurchasingManagerPhone\")) > 0 AND \"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 AND \"DistrictOrMarkaz\" IS NOT NULL AND length(trim(\"DistrictOrMarkaz\")) > 0 AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 AND \"LicensePhoto\" IS NOT NULL AND length(trim(\"LicensePhoto\")) > 0 AND \"LocationPin\" IS NOT NULL AND ST_SRID(\"LocationPin\") = 4326 AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90 AND ((\"IsOwner\" = TRUE AND \"ParentPharmacyId\" IS NULL) OR (\"IsOwner\" = FALSE AND \"ParentPharmacyId\" IS NOT NULL)))");
+                            t.HasCheckConstraint("CK_AspNetUsers_PharmacyEmployeeRequiredFields", "\"UserType\" <> 'PharmacyEmployee' OR (\"ParentPharmacyId\" IS NOT NULL AND \"ParentPharmacyId\" <> '00000000-0000-0000-0000-000000000000' AND \"BranchId\" IS NOT NULL AND \"BranchId\" <> '00000000-0000-0000-0000-000000000000')");
+
+                            t.HasCheckConstraint("CK_AspNetUsers_PharmacyRequiredFields", "\"UserType\" <> 'Pharmacy' OR (\"Name\" IS NOT NULL AND length(trim(\"Name\")) > 0 AND \"OwnerPhone\" IS NOT NULL AND length(trim(\"OwnerPhone\")) > 0 AND \"PurchasingManagerPhone\" IS NOT NULL AND length(trim(\"PurchasingManagerPhone\")) > 0 AND \"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 AND \"DistrictOrMarkaz\" IS NOT NULL AND length(trim(\"DistrictOrMarkaz\")) > 0 AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 AND \"LicensePhoto\" IS NOT NULL AND length(trim(\"LicensePhoto\")) > 0 AND \"LocationPin\" IS NOT NULL AND ST_SRID(\"LocationPin\") = 4326 AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90)");
 
                             t.HasCheckConstraint("CK_AspNetUsers_WarehouseCommissionPercentage", "\"CommissionPercentage\" BETWEEN 0 AND 100");
 
@@ -906,7 +1004,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_AspNetUsers_PatientRequiredFields", "\"UserType\" <> 'Patient' OR (\"Patient_WhatsappPhone\" IS NOT NULL AND length(trim(\"Patient_WhatsappPhone\")) > 0 AND \"Patient_Governorate\" IS NOT NULL AND length(trim(\"Patient_Governorate\")) > 0 AND \"District\" IS NOT NULL AND length(trim(\"District\")) > 0 AND \"Patient_Street\" IS NOT NULL AND length(trim(\"Patient_Street\")) > 0 AND \"Landmark\" IS NOT NULL AND length(trim(\"Landmark\")) > 0 AND \"GpsLocation\" IS NOT NULL AND ST_SRID(\"GpsLocation\") = 4326 AND ST_X(\"GpsLocation\") BETWEEN -180 AND 180 AND ST_Y(\"GpsLocation\") BETWEEN -90 AND 90)");
 
-                            t.HasCheckConstraint("CK_AspNetUsers_PharmacyRequiredFields", "\"UserType\" <> 'Pharmacy' OR (\"Name\" IS NOT NULL AND length(trim(\"Name\")) > 0 AND \"OwnerPhone\" IS NOT NULL AND length(trim(\"OwnerPhone\")) > 0 AND \"PurchasingManagerPhone\" IS NOT NULL AND length(trim(\"PurchasingManagerPhone\")) > 0 AND \"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 AND \"DistrictOrMarkaz\" IS NOT NULL AND length(trim(\"DistrictOrMarkaz\")) > 0 AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 AND \"LicensePhoto\" IS NOT NULL AND length(trim(\"LicensePhoto\")) > 0 AND \"LocationPin\" IS NOT NULL AND ST_SRID(\"LocationPin\") = 4326 AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90 AND ((\"IsOwner\" = TRUE AND \"ParentPharmacyId\" IS NULL) OR (\"IsOwner\" = FALSE AND \"ParentPharmacyId\" IS NOT NULL)))");
+                            t.HasCheckConstraint("CK_AspNetUsers_PharmacyEmployeeRequiredFields", "\"UserType\" <> 'PharmacyEmployee' OR (\"ParentPharmacyId\" IS NOT NULL AND \"ParentPharmacyId\" <> '00000000-0000-0000-0000-000000000000' AND \"BranchId\" IS NOT NULL AND \"BranchId\" <> '00000000-0000-0000-0000-000000000000')");
+
+                            t.HasCheckConstraint("CK_AspNetUsers_PharmacyRequiredFields", "\"UserType\" <> 'Pharmacy' OR (\"Name\" IS NOT NULL AND length(trim(\"Name\")) > 0 AND \"OwnerPhone\" IS NOT NULL AND length(trim(\"OwnerPhone\")) > 0 AND \"PurchasingManagerPhone\" IS NOT NULL AND length(trim(\"PurchasingManagerPhone\")) > 0 AND \"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 AND \"DistrictOrMarkaz\" IS NOT NULL AND length(trim(\"DistrictOrMarkaz\")) > 0 AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 AND \"LicensePhoto\" IS NOT NULL AND length(trim(\"LicensePhoto\")) > 0 AND \"LocationPin\" IS NOT NULL AND ST_SRID(\"LocationPin\") = 4326 AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90)");
 
                             t.HasCheckConstraint("CK_AspNetUsers_WarehouseCommissionPercentage", "\"CommissionPercentage\" BETWEEN 0 AND 100");
 
@@ -946,11 +1046,6 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
-                    b.Property<bool>("IsOwner")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true);
-
                     b.Property<string>("LicensePhoto")
                         .HasMaxLength(2048)
                         .HasColumnType("character varying(2048)");
@@ -965,9 +1060,6 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<string>("OwnerPhone")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
-
-                    b.Property<Guid?>("ParentPharmacyId")
-                        .HasColumnType("uuid");
 
                     b.Property<string>("PurchasingManagerPhone")
                         .HasMaxLength(32)
@@ -988,9 +1080,50 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
-                    b.HasIndex("ParentPharmacyId");
-
                     b.HasIndex("ReviewedByAdminId");
+
+                    b.ToTable("AspNetUsers", t =>
+                        {
+                            t.HasCheckConstraint("CK_AspNetUsers_AccountType", "\"AccountType\" IN (1, 2, 3, 4)");
+
+                            t.HasCheckConstraint("CK_AspNetUsers_AdminRole", "\"Role\" IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_AspNetUsers_ApprovalStatus", "\"ApprovalStatus\" IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_AspNetUsers_PatientRequiredFields", "\"UserType\" <> 'Patient' OR (\"Patient_WhatsappPhone\" IS NOT NULL AND length(trim(\"Patient_WhatsappPhone\")) > 0 AND \"Patient_Governorate\" IS NOT NULL AND length(trim(\"Patient_Governorate\")) > 0 AND \"District\" IS NOT NULL AND length(trim(\"District\")) > 0 AND \"Patient_Street\" IS NOT NULL AND length(trim(\"Patient_Street\")) > 0 AND \"Landmark\" IS NOT NULL AND length(trim(\"Landmark\")) > 0 AND \"GpsLocation\" IS NOT NULL AND ST_SRID(\"GpsLocation\") = 4326 AND ST_X(\"GpsLocation\") BETWEEN -180 AND 180 AND ST_Y(\"GpsLocation\") BETWEEN -90 AND 90)");
+
+                            t.HasCheckConstraint("CK_AspNetUsers_PharmacyEmployeeRequiredFields", "\"UserType\" <> 'PharmacyEmployee' OR (\"ParentPharmacyId\" IS NOT NULL AND \"ParentPharmacyId\" <> '00000000-0000-0000-0000-000000000000' AND \"BranchId\" IS NOT NULL AND \"BranchId\" <> '00000000-0000-0000-0000-000000000000')");
+
+                            t.HasCheckConstraint("CK_AspNetUsers_PharmacyRequiredFields", "\"UserType\" <> 'Pharmacy' OR (\"Name\" IS NOT NULL AND length(trim(\"Name\")) > 0 AND \"OwnerPhone\" IS NOT NULL AND length(trim(\"OwnerPhone\")) > 0 AND \"PurchasingManagerPhone\" IS NOT NULL AND length(trim(\"PurchasingManagerPhone\")) > 0 AND \"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 AND \"DistrictOrMarkaz\" IS NOT NULL AND length(trim(\"DistrictOrMarkaz\")) > 0 AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 AND \"LicensePhoto\" IS NOT NULL AND length(trim(\"LicensePhoto\")) > 0 AND \"LocationPin\" IS NOT NULL AND ST_SRID(\"LocationPin\") = 4326 AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90)");
+
+                            t.HasCheckConstraint("CK_AspNetUsers_WarehouseCommissionPercentage", "\"CommissionPercentage\" BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("CK_AspNetUsers_WarehouseMinOrderAmount", "\"MinOrderAmount\" >= 0");
+
+                            t.Property("DeactivationReason")
+                                .HasColumnName("Pharmacy_DeactivationReason");
+                        });
+
+                    b.HasDiscriminator().HasValue("Pharmacy");
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.PharmacyEmployee", b =>
+                {
+                    b.HasBaseType("pharmacy_warehouse_Domain.Models.User");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DeactivationReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("ParentPharmacyId")
+                        .HasColumnType("uuid");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("ParentPharmacyId");
 
                     b.ToTable(t =>
                         {
@@ -1002,14 +1135,16 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_AspNetUsers_PatientRequiredFields", "\"UserType\" <> 'Patient' OR (\"Patient_WhatsappPhone\" IS NOT NULL AND length(trim(\"Patient_WhatsappPhone\")) > 0 AND \"Patient_Governorate\" IS NOT NULL AND length(trim(\"Patient_Governorate\")) > 0 AND \"District\" IS NOT NULL AND length(trim(\"District\")) > 0 AND \"Patient_Street\" IS NOT NULL AND length(trim(\"Patient_Street\")) > 0 AND \"Landmark\" IS NOT NULL AND length(trim(\"Landmark\")) > 0 AND \"GpsLocation\" IS NOT NULL AND ST_SRID(\"GpsLocation\") = 4326 AND ST_X(\"GpsLocation\") BETWEEN -180 AND 180 AND ST_Y(\"GpsLocation\") BETWEEN -90 AND 90)");
 
-                            t.HasCheckConstraint("CK_AspNetUsers_PharmacyRequiredFields", "\"UserType\" <> 'Pharmacy' OR (\"Name\" IS NOT NULL AND length(trim(\"Name\")) > 0 AND \"OwnerPhone\" IS NOT NULL AND length(trim(\"OwnerPhone\")) > 0 AND \"PurchasingManagerPhone\" IS NOT NULL AND length(trim(\"PurchasingManagerPhone\")) > 0 AND \"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 AND \"DistrictOrMarkaz\" IS NOT NULL AND length(trim(\"DistrictOrMarkaz\")) > 0 AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 AND \"LicensePhoto\" IS NOT NULL AND length(trim(\"LicensePhoto\")) > 0 AND \"LocationPin\" IS NOT NULL AND ST_SRID(\"LocationPin\") = 4326 AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90 AND ((\"IsOwner\" = TRUE AND \"ParentPharmacyId\" IS NULL) OR (\"IsOwner\" = FALSE AND \"ParentPharmacyId\" IS NOT NULL)))");
+                            t.HasCheckConstraint("CK_AspNetUsers_PharmacyEmployeeRequiredFields", "\"UserType\" <> 'PharmacyEmployee' OR (\"ParentPharmacyId\" IS NOT NULL AND \"ParentPharmacyId\" <> '00000000-0000-0000-0000-000000000000' AND \"BranchId\" IS NOT NULL AND \"BranchId\" <> '00000000-0000-0000-0000-000000000000')");
+
+                            t.HasCheckConstraint("CK_AspNetUsers_PharmacyRequiredFields", "\"UserType\" <> 'Pharmacy' OR (\"Name\" IS NOT NULL AND length(trim(\"Name\")) > 0 AND \"OwnerPhone\" IS NOT NULL AND length(trim(\"OwnerPhone\")) > 0 AND \"PurchasingManagerPhone\" IS NOT NULL AND length(trim(\"PurchasingManagerPhone\")) > 0 AND \"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 AND \"DistrictOrMarkaz\" IS NOT NULL AND length(trim(\"DistrictOrMarkaz\")) > 0 AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 AND \"LicensePhoto\" IS NOT NULL AND length(trim(\"LicensePhoto\")) > 0 AND \"LocationPin\" IS NOT NULL AND ST_SRID(\"LocationPin\") = 4326 AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90)");
 
                             t.HasCheckConstraint("CK_AspNetUsers_WarehouseCommissionPercentage", "\"CommissionPercentage\" BETWEEN 0 AND 100");
 
                             t.HasCheckConstraint("CK_AspNetUsers_WarehouseMinOrderAmount", "\"MinOrderAmount\" >= 0");
                         });
 
-                    b.HasDiscriminator().HasValue("Pharmacy");
+                    b.HasDiscriminator().HasValue("PharmacyEmployee");
                 });
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Warehouse", b =>
@@ -1102,7 +1237,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_AspNetUsers_PatientRequiredFields", "\"UserType\" <> 'Patient' OR (\"Patient_WhatsappPhone\" IS NOT NULL AND length(trim(\"Patient_WhatsappPhone\")) > 0 AND \"Patient_Governorate\" IS NOT NULL AND length(trim(\"Patient_Governorate\")) > 0 AND \"District\" IS NOT NULL AND length(trim(\"District\")) > 0 AND \"Patient_Street\" IS NOT NULL AND length(trim(\"Patient_Street\")) > 0 AND \"Landmark\" IS NOT NULL AND length(trim(\"Landmark\")) > 0 AND \"GpsLocation\" IS NOT NULL AND ST_SRID(\"GpsLocation\") = 4326 AND ST_X(\"GpsLocation\") BETWEEN -180 AND 180 AND ST_Y(\"GpsLocation\") BETWEEN -90 AND 90)");
 
-                            t.HasCheckConstraint("CK_AspNetUsers_PharmacyRequiredFields", "\"UserType\" <> 'Pharmacy' OR (\"Name\" IS NOT NULL AND length(trim(\"Name\")) > 0 AND \"OwnerPhone\" IS NOT NULL AND length(trim(\"OwnerPhone\")) > 0 AND \"PurchasingManagerPhone\" IS NOT NULL AND length(trim(\"PurchasingManagerPhone\")) > 0 AND \"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 AND \"DistrictOrMarkaz\" IS NOT NULL AND length(trim(\"DistrictOrMarkaz\")) > 0 AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 AND \"LicensePhoto\" IS NOT NULL AND length(trim(\"LicensePhoto\")) > 0 AND \"LocationPin\" IS NOT NULL AND ST_SRID(\"LocationPin\") = 4326 AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90 AND ((\"IsOwner\" = TRUE AND \"ParentPharmacyId\" IS NULL) OR (\"IsOwner\" = FALSE AND \"ParentPharmacyId\" IS NOT NULL)))");
+                            t.HasCheckConstraint("CK_AspNetUsers_PharmacyEmployeeRequiredFields", "\"UserType\" <> 'PharmacyEmployee' OR (\"ParentPharmacyId\" IS NOT NULL AND \"ParentPharmacyId\" <> '00000000-0000-0000-0000-000000000000' AND \"BranchId\" IS NOT NULL AND \"BranchId\" <> '00000000-0000-0000-0000-000000000000')");
+
+                            t.HasCheckConstraint("CK_AspNetUsers_PharmacyRequiredFields", "\"UserType\" <> 'Pharmacy' OR (\"Name\" IS NOT NULL AND length(trim(\"Name\")) > 0 AND \"OwnerPhone\" IS NOT NULL AND length(trim(\"OwnerPhone\")) > 0 AND \"PurchasingManagerPhone\" IS NOT NULL AND length(trim(\"PurchasingManagerPhone\")) > 0 AND \"WhatsappPhone\" IS NOT NULL AND length(trim(\"WhatsappPhone\")) > 0 AND \"Governorate\" IS NOT NULL AND length(trim(\"Governorate\")) > 0 AND \"DistrictOrMarkaz\" IS NOT NULL AND length(trim(\"DistrictOrMarkaz\")) > 0 AND \"Street\" IS NOT NULL AND length(trim(\"Street\")) > 0 AND \"LicensePhoto\" IS NOT NULL AND length(trim(\"LicensePhoto\")) > 0 AND \"LocationPin\" IS NOT NULL AND ST_SRID(\"LocationPin\") = 4326 AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90)");
 
                             t.HasCheckConstraint("CK_AspNetUsers_WarehouseCommissionPercentage", "\"CommissionPercentage\" BETWEEN 0 AND 100");
 
@@ -1219,6 +1356,24 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.PharmacyBranch", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Pharmacy", "ParentPharmacy")
+                        .WithMany("BranchLocations")
+                        .HasForeignKey("ParentPharmacyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Admin", "ReviewedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByAdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ParentPharmacy");
+
+                    b.Navigation("ReviewedByAdmin");
                 });
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.PrescriptionRequest", b =>
@@ -1344,19 +1499,31 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Pharmacy", b =>
                 {
-                    b.HasOne("pharmacy_warehouse_Domain.Models.Pharmacy", "ParentPharmacy")
-                        .WithMany("Branches")
-                        .HasForeignKey("ParentPharmacyId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("pharmacy_warehouse_Domain.Models.Admin", "ReviewedByAdmin")
                         .WithMany()
                         .HasForeignKey("ReviewedByAdminId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.Navigation("ParentPharmacy");
-
                     b.Navigation("ReviewedByAdmin");
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.PharmacyEmployee", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.PharmacyBranch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Pharmacy", "ParentPharmacy")
+                        .WithMany()
+                        .HasForeignKey("ParentPharmacyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("ParentPharmacy");
                 });
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Warehouse", b =>
@@ -1395,7 +1562,7 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Pharmacy", b =>
                 {
-                    b.Navigation("Branches");
+                    b.Navigation("BranchLocations");
                 });
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Warehouse", b =>

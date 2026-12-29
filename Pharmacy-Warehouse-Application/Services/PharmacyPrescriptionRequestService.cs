@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Pharmacy_Warehouse_Application.Common;
 using Pharmacy_Warehouse_Application.DTO.Pharmacy;
-using Pharmacy_Warehouse_Application.Interfaces.currentuser;
+using Pharmacy_Warehouse_Application.Interfaces.pharmacy;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.prescription;
 using pharmacy_warehouse_Domain.Enums.prescriptionenums;
@@ -11,32 +11,28 @@ namespace Pharmacy_Warehouse_Application.Services
 {
     public sealed class PharmacyPrescriptionRequestService : IPharmacyPrescriptionRequestService
     {
-        private readonly ICurrentUserService _currentUser;
-        private readonly ICancellableRepository<Pharmacy> _pharmacyRepository;
+        private readonly IPharmacyAccessService _pharmacyAccess;
         private readonly IPrescriptionRequestRepository _requestRepository;
         private readonly ICancellableUnitOfWork _unitOfWork;
 
-        public PharmacyPrescriptionRequestService(ICurrentUserService currentUser, ICancellableRepository<Pharmacy> pharmacyRepository, IPrescriptionRequestRepository requestRepository, ICancellableUnitOfWork unitOfWork)
+        public PharmacyPrescriptionRequestService(IPharmacyAccessService pharmacyAccess, IPrescriptionRequestRepository requestRepository, ICancellableUnitOfWork unitOfWork)
         {
-            _currentUser = currentUser;
-            _pharmacyRepository = pharmacyRepository;
+            _pharmacyAccess = pharmacyAccess;
             _requestRepository = requestRepository;
             _unitOfWork = unitOfWork;
         }
 
         public async Task<ServiceResult<PharmacyRequestPageDto>> GetIncomingAsync(PharmacyRequestListQuery query, CancellationToken cancellationToken = default)
         {
-            var pharmacyResult = await GetCurrentPharmacyAsync(cancellationToken);
+            var pharmacyResult = await _pharmacyAccess.GetCurrentAsync(requireOperating: true, cancellationToken);
             if (!pharmacyResult.Succeeded)
                 return ServiceResult<PharmacyRequestPageDto>.Failure(pharmacyResult.Message, pharmacyResult.StatusCode, pharmacyResult.Errors);
 
-            if (!pharmacyResult.Data!.CanOperate())
-                return ServiceResult<PharmacyRequestPageDto>.Failure("Your pharmacy must be active and approved to view requests.", StatusCodes.Status403Forbidden);
 
             if (query.PageNumber < 1 || query.PageSize is < 1 or > 100)
                 return ServiceResult<PharmacyRequestPageDto>.Failure("Page number and page size are invalid.", StatusCodes.Status400BadRequest);
 
-            var page = await _requestRepository.GetIncomingRequestsAsync(pharmacyResult.Data.Id, query.PageNumber, query.PageSize, DateTime.UtcNow, cancellationToken);
+            var page = await _requestRepository.GetIncomingRequestsAsync(pharmacyResult.Data!.Pharmacy.Id, query.PageNumber, query.PageSize, DateTime.UtcNow, cancellationToken);
             return ServiceResult<PharmacyRequestPageDto>.Success(page, "Incoming prescription requests retrieved successfully.");
         }
 
@@ -45,14 +41,12 @@ namespace Pharmacy_Warehouse_Application.Services
             if (requestId == Guid.Empty)
                 return ServiceResult<PharmacyRequestDetailsDto>.Failure("Request id is required.", StatusCodes.Status400BadRequest);
 
-            var pharmacyResult = await GetCurrentPharmacyAsync(cancellationToken);
+            var pharmacyResult = await _pharmacyAccess.GetCurrentAsync(requireOperating: true, cancellationToken);
             if (!pharmacyResult.Succeeded)
                 return ServiceResult<PharmacyRequestDetailsDto>.Failure(pharmacyResult.Message, pharmacyResult.StatusCode, pharmacyResult.Errors);
 
-            if (!pharmacyResult.Data!.CanOperate())
-                return ServiceResult<PharmacyRequestDetailsDto>.Failure("Your pharmacy must be active and approved to view requests.", StatusCodes.Status403Forbidden);
 
-            var recipient = await _requestRepository.GetRecipientRequestAsync(requestId, pharmacyResult.Data.Id, cancellationToken);
+            var recipient = await _requestRepository.GetRecipientRequestAsync(requestId, pharmacyResult.Data!.Pharmacy.Id, cancellationToken);
             if (recipient is null)
                 return ServiceResult<PharmacyRequestDetailsDto>.Failure("This request was not broadcast to your pharmacy.", StatusCodes.Status403Forbidden);
 
@@ -95,13 +89,11 @@ namespace Pharmacy_Warehouse_Application.Services
             if (validationMessage is not null)
                 return ServiceResult<OfferDto>.Failure(validationMessage, StatusCodes.Status400BadRequest);
 
-            var pharmacyResult = await GetCurrentPharmacyAsync(cancellationToken);
+            var pharmacyResult = await _pharmacyAccess.GetCurrentAsync(requireOperating: true, cancellationToken);
             if (!pharmacyResult.Succeeded)
                 return ServiceResult<OfferDto>.Failure(pharmacyResult.Message, pharmacyResult.StatusCode, pharmacyResult.Errors);
 
-            var pharmacy = pharmacyResult.Data!;
-            if (!pharmacy.CanOperate())
-                return ServiceResult<OfferDto>.Failure("Your pharmacy must be active and approved to submit offers.", StatusCodes.Status403Forbidden);
+            var pharmacy = pharmacyResult.Data!.Pharmacy;
 
             var recipient = await _requestRepository.GetRecipientRequestForOfferAsync(requestId, pharmacy.Id, cancellationToken);
             if (recipient is null)
@@ -149,13 +141,11 @@ namespace Pharmacy_Warehouse_Application.Services
             if (validationMessage is not null)
                 return ServiceResult<OfferDto>.Failure(validationMessage, StatusCodes.Status400BadRequest);
 
-            var pharmacyResult = await GetCurrentPharmacyAsync(cancellationToken);
+            var pharmacyResult = await _pharmacyAccess.GetCurrentAsync(requireOperating: true, cancellationToken);
             if (!pharmacyResult.Succeeded)
                 return ServiceResult<OfferDto>.Failure(pharmacyResult.Message, pharmacyResult.StatusCode, pharmacyResult.Errors);
 
-            var pharmacy = pharmacyResult.Data!;
-            if (!pharmacy.CanOperate())
-                return ServiceResult<OfferDto>.Failure("Your pharmacy must be active and approved to update offers.", StatusCodes.Status403Forbidden);
+            var pharmacy = pharmacyResult.Data!.Pharmacy;
 
             var response = await _requestRepository.GetOfferForPharmacyAsync(offerId, pharmacy.Id, cancellationToken);
             if (response is null)
@@ -280,16 +270,6 @@ namespace Pharmacy_Warehouse_Application.Services
                 CreatedAt = response.CreatedAt
             };
 
-        private async Task<ServiceResult<Pharmacy>> GetCurrentPharmacyAsync(CancellationToken cancellationToken)
-        {
-            if (!_currentUser.IsAuthenticated || _currentUser.UserId is not Guid pharmacyId || pharmacyId == Guid.Empty)
-                return ServiceResult<Pharmacy>.Failure("Authentication is required.", StatusCodes.Status401Unauthorized);
-
-            var pharmacy = await _pharmacyRepository.GetByIdAsync(pharmacyId, cancellationToken);
-            return pharmacy is null
-                ? ServiceResult<Pharmacy>.Failure("Pharmacy account was not found.", StatusCodes.Status404NotFound)
-                : ServiceResult<Pharmacy>.Success(pharmacy, "Pharmacy found.");
-        }
     }
 }
 

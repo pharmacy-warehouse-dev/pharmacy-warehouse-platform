@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Pharmacy_Warehouse_Application.Common;
+using Pharmacy_Warehouse_Application.DTO.Auth;
 using Pharmacy_Warehouse_Application.DTO.Pharmacy;
+using Pharmacy_Warehouse_Application.DTO.shared;
+using Pharmacy_Warehouse_Application.Interfaces.pharmacy;
 using Pharmacy_Warehouse_Application.Interfaces.prescription;
 using pharmacy_warehouse_Domain.Enums.UserEnums;
 
@@ -14,10 +17,15 @@ namespace pharmacy_warehouse_platform.Controllers;
 public sealed class PharmaciesController : ControllerBase
 {
     private readonly IPharmacyPrescriptionRequestService _prescriptionRequestService;
+    private readonly IPharmacyBranchService _branchService;
+    private readonly IPharmacyBranchEmployeeService _employeeService;
 
-    public PharmaciesController(IPharmacyPrescriptionRequestService prescriptionRequestService)
+    public PharmaciesController(IPharmacyPrescriptionRequestService prescriptionRequestService, IPharmacyBranchService branchService,
+        IPharmacyBranchEmployeeService employeeService)
     {
         _prescriptionRequestService = prescriptionRequestService;
+        _branchService = branchService;
+        _employeeService = employeeService;
     }
 
     [HttpGet("requests")]
@@ -73,6 +81,111 @@ public sealed class PharmaciesController : ControllerBase
             return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
 
         return ToActionResult(await _prescriptionRequestService.UpdateOfferAsync(id, offer, cancellationToken));
+    }
+
+    [HttpPost("branches")]
+    [Authorize(Roles = nameof(MemberRole.PharmacyAdmin))]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<PharmacyBranchDto>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateBranch([FromBody] PharmacyProfileDto branch, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        return ToActionResult(await _branchService.CreateBranchAsync(branch, cancellationToken));
+    }
+
+    [HttpGet("branches")]
+    [Authorize(Roles = nameof(MemberRole.PharmacyAdmin))]
+    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<PharmacyBranchDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetBranches(CancellationToken cancellationToken)
+    {
+        return ToActionResult(await _branchService.GetBranchesAsync(cancellationToken));
+    }
+
+    [HttpPut("branches/{id:guid}")]
+    [Authorize(Roles = nameof(MemberRole.PharmacyAdmin))]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<PharmacyBranchDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateBranch(Guid id, [FromBody] PharmacyProfileDto branch, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        return ToActionResult(await _branchService.UpdateBranchAsync(id, branch, cancellationToken));
+    }
+
+    [HttpPost("branches/{id:guid}/deactivate")]
+    [Authorize(Roles = nameof(MemberRole.PharmacyAdmin))]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<PharmacyBranchDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeactivateBranch(Guid id, [FromBody] ReasonRequestDto request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        return ToActionResult(await _branchService.DeactivateBranchAsync(id, request, cancellationToken));
+    }
+
+    [HttpPost("branches/{id:guid}/employees")]
+    [Authorize(Roles = nameof(MemberRole.PharmacyAdmin))]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<PharmacyEmployeeDto>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateBranchEmployee(Guid id, [FromBody] UserRequestDto request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        return ToActionResult(await _employeeService.CreateEmployeeAsync(id, request, cancellationToken));
+    }
+
+    [HttpGet("branches/{id:guid}/employees")]
+    [Authorize(Roles = nameof(MemberRole.PharmacyAdmin))]
+    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<PharmacyEmployeeDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetBranchEmployees(Guid id, CancellationToken cancellationToken)
+    {
+        return ToActionResult(await _employeeService.GetEmployeesAsync(id, cancellationToken));
+    }
+
+    [HttpPost("employees/{id:guid}/deactivate")]
+    [Authorize(Roles = nameof(MemberRole.PharmacyAdmin))]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<PharmacyEmployeeDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeactivateBranchEmployee(Guid id, [FromBody] ReasonRequestDto request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        return ToActionResult(await _employeeService.DeactivateEmployeeAsync(id, request, cancellationToken));
     }
 
     private IActionResult ToActionResult<T>(ServiceResult<T> result)

@@ -165,9 +165,7 @@ public sealed class AuthService : IAuthService
                 dto.Street,
                 dto.LicensePhoto,
                 dto.Location.Latitude!.Value,
-                dto.Location.Longitude!.Value,
-                isOwner: true,
-                parentPharmacyId: null),
+                dto.Location.Longitude!.Value),
             pharmacy => pharmacy.Resubmit(
                 dto.Name!,
                 dto.OwnerPhone!,
@@ -255,12 +253,20 @@ public sealed class AuthService : IAuthService
                         Longitude = pharmacy.LocationPin.X
                     },
                     IsActive = pharmacy.IsActive,
-                    IsOwner = pharmacy.IsOwner,
-                    ParentPharmacyId = pharmacy.ParentPharmacyId,
                     ReviewedByAdminId = pharmacy.ReviewedByAdminId,
                     ReviewedAt = pharmacy.ReviewedAt,
                     RejectionReason = pharmacy.RejectionReason,
                     DeactivationReason = pharmacy.DeactivationReason
+                };
+                break;
+
+            case PharmacyEmployee employee:
+                response.PharmacyEmployee = new PharmacyEmployeeCurrentUserDetailsDto
+                {
+                    Role = MemberRole.BranchEmployee,
+                    ParentPharmacyId = employee.ParentPharmacyId,
+                    BranchId = employee.BranchId,
+                    DeactivationReason = employee.DeactivationReason
                 };
                 break;
 

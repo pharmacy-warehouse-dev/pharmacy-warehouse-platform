@@ -18,11 +18,11 @@ public interface IAdminService
 
     Task<ServiceResult<AdminAccountDetailsDto>> ApproveAdminAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<ServiceResult<AdminAccountDetailsDto>> RejectAdminAsync(Guid id, RejectAccountDto request, CancellationToken cancellationToken = default);
+    Task<ServiceResult<AdminAccountDetailsDto>> RejectAdminAsync(Guid id, ReasonRequestDto request, CancellationToken cancellationToken = default);
 
     Task<ServiceResult<AdminAccountDetailsDto>> ChangeAdminRoleAsync(Guid id, ChangeAdminRoleDto request, CancellationToken cancellationToken = default);
 
-    Task<ServiceResult<AdminAccountStatusDto>> DeactivateAdminAsync(Guid id, DeactivateAccountDto request, CancellationToken cancellationToken = default);
+    Task<ServiceResult<AdminAccountStatusDto>> DeactivateAdminAsync(Guid id, ReasonRequestDto request, CancellationToken cancellationToken = default);
 
     Task<ServiceResult<AdminAccountStatusDto>> ReactivateAdminAsync(Guid id, CancellationToken cancellationToken = default);
 
@@ -32,9 +32,9 @@ public interface IAdminService
 
     Task<ServiceResult<AdminPharmacyDetailDto>> ApprovePharmacyAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<ServiceResult<AdminPharmacyDetailDto>> RejectPharmacyAsync(Guid id, RejectAccountDto request, CancellationToken cancellationToken = default);
+    Task<ServiceResult<AdminPharmacyDetailDto>> RejectPharmacyAsync(Guid id, ReasonRequestDto request, CancellationToken cancellationToken = default);
 
-    Task<ServiceResult<AdminPharmacyStatusDto>> DeactivatePharmacyAsync(Guid id, DeactivateAccountDto request, CancellationToken cancellationToken = default);
+    Task<ServiceResult<AdminPharmacyStatusDto>> DeactivatePharmacyAsync(Guid id, ReasonRequestDto request, CancellationToken cancellationToken = default);
 
     Task<ServiceResult<AdminPharmacyStatusDto>> ReactivatePharmacyAsync(Guid id, CancellationToken cancellationToken = default);
 }

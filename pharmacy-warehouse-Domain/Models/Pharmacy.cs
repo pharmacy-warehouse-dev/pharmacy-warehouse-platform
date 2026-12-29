@@ -23,9 +23,7 @@ namespace pharmacy_warehouse_Domain.Models
             string street,
             string licensePhoto,
             double latitude,
-            double longitude,
-            bool isOwner = true,
-            Guid? parentPharmacyId = null)
+            double longitude)
             : base(
                 email,
                 phoneNumber,
@@ -33,19 +31,6 @@ namespace pharmacy_warehouse_Domain.Models
                 lastName,
                 UserType.Pharmacy)
         {
-            if (!isOwner && parentPharmacyId is null)
-                throw new ArgumentException(
-                    "A branch must have a parent pharmacy.",
-                    nameof(parentPharmacyId));
-
-            if (isOwner && parentPharmacyId is not null)
-                throw new ArgumentException(
-                    "The owner pharmacy cannot have a parent pharmacy.",
-                    nameof(parentPharmacyId));
-
-            IsOwner = isOwner;
-            ParentPharmacyId = parentPharmacyId;
-
             UpdateRegistrationData(
                 name,
                 ownerPhone,
@@ -85,40 +70,10 @@ namespace pharmacy_warehouse_Domain.Models
 
         public bool IsActive { get; private set; }
 
-        public bool IsOwner { get; private set; }
-
-
-        public Guid? ParentPharmacyId { get; private set; }
-
-        public Pharmacy? ParentPharmacy { get; private set; }
-
-        public ICollection<Pharmacy> Branches { get; private set; }
-            = new List<Pharmacy>();
+        public ICollection<PharmacyBranch> BranchLocations { get; private set; }
+            = new List<PharmacyBranch>();
 
         public Admin? ReviewedByAdmin { get; private set; }
-
-        public void SetAsBranch(Guid parentPharmacyId)
-        {
-            if (parentPharmacyId == Guid.Empty)
-                throw new ArgumentException(
-                    "Parent pharmacy id is required.",
-                    nameof(parentPharmacyId));
-
-            if (parentPharmacyId == Id)
-                throw new InvalidOperationException(
-                    "A pharmacy cannot be its own parent.");
-
-            IsOwner = false;
-            ParentPharmacyId = parentPharmacyId;
-            UpdatedAt = DateTime.UtcNow;
-        }
-
-        public void SetAsOwner()
-        {
-            IsOwner = true;
-            ParentPharmacyId = null;
-            UpdatedAt = DateTime.UtcNow;
-        }
 
         public void Approve(Guid reviewedByAdminId)
         {
