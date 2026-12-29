@@ -149,8 +149,15 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddHostedService<AgentHeartbeatMonitorWorker>();
             builder.Services.AddHostedService<WhatsAppNotificationWorker>();
             builder.Services.AddHostedService<PrescriptionRequestExpirationWorker>();
-
-
+            builder.Services.AddScoped<IAdminDrugRepository, AdminDrugRepository>();
+            builder.Services.AddScoped<IAdminDrugService, AdminDrugService>();
+            builder.Services.AddScoped<IAgentCatalogueRepository, AgentCatalogueRepository>();
+            builder.Services.AddScoped<IAgentCatalogueSyncService, AgentCatalogueSyncService>();
+            builder.Services.AddScoped<IAgentCatalogueRepository, AgentCatalogueRepository>();
+            builder.Services.AddScoped<IAgentCatalogueSyncService, AgentCatalogueSyncService>();
+            builder.Services.AddScoped<IAdminWarehouseControlService, AdminWarehouseControlService>();
+            builder.Services.AddScoped<IWarehousePortalService,WarehousePortalService>();
+            builder.Services.AddScoped<IWarehousePortalRepository, WarehousePortalRepository>();    
 
             var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>();
 
@@ -262,11 +269,11 @@ namespace pharmacy_warehouse_platform
             }
 
             // Configure the HTTP request pipeline.
-            if (app.Environment.IsDevelopment())
-            {
+            //if (app.Environment.IsDevelopment())
+            //{
                 app.UseSwagger();
                 app.UseSwaggerUI();
-            }
+            //}
 
             app.UseHttpsRedirection();
             app.UseAuthentication();

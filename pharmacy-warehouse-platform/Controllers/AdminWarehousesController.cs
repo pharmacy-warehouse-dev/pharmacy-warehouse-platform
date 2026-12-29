@@ -112,6 +112,19 @@ namespace pharmacy_warehouse_platform.Controllers
         public async Task<IActionResult> ReactivateWarehouse(Guid id, CancellationToken cancellationToken) =>
             ToActionResult(await _warehouses.ReactivateAsync(id, cancellationToken));
 
+
+
+
+
+
+
+
+
+
+
+
+
+
         private IActionResult ToActionResult<T>(ServiceResult<T> result)
         {
             if (!result.Succeeded)

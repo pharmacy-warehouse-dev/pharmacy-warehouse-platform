@@ -79,7 +79,8 @@ namespace pharmacy_warehouse_Domain.Models
         public ICollection<WarehouseServiceArea> ServiceAreas { get; private set; }
             = new List<WarehouseServiceArea>();
 
-
+        public ICollection<WarehouseItem> Items { get; private set; }
+    = new List<WarehouseItem>();
 
 
 

@@ -155,9 +155,10 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
                 Guid id,
                 CancellationToken cancellationToken = default)
             {
-                return _dbContext.Warehouses
-                    .FirstOrDefaultAsync(warehouse => warehouse.Id == id, cancellationToken);
-            }
+            return _dbContext.Warehouses
+                .Include(warehouse => warehouse.Items)
+                .FirstOrDefaultAsync(warehouse => warehouse.Id == id, cancellationToken);
+        }
 
             public async Task AddServiceAreaAsync(
                 WarehouseServiceArea serviceArea,
