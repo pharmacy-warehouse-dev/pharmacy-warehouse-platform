@@ -317,8 +317,8 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.OwnerPhone).HasMaxLength(32).IsRequired();
         entity.Property(x => x.WhatsappPhone).HasMaxLength(32).IsRequired();
         entity.Property(x => x.IsActive).IsRequired().HasDefaultValue(false);
-        entity.Property(x => x.SearchVisible).IsRequired().HasDefaultValue(true);
-        entity.Property(x => x.CanReceiveOrders).IsRequired().HasDefaultValue(true);
+        entity.Property(x => x.SearchVisible).IsRequired().HasDefaultValue(false);
+        entity.Property(x => x.CanReceiveOrders).IsRequired().HasDefaultValue(false);
         entity.Property(x => x.CreditPurchaseEnabled).IsRequired().HasDefaultValue(false);
         entity.Property(x => x.CommissionPercentage).HasPrecision(5, 2).IsRequired();
         entity.Property(x => x.MinOrderAmount).HasPrecision(18, 2).IsRequired();

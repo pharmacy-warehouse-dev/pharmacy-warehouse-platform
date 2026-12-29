@@ -312,8 +312,7 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .HasColumnType("numeric(18,2)");
 
                     b.Property<decimal>("Quantity")
-                        .HasPrecision(18, 3)
-                        .HasColumnType("numeric(18,3)");
+                        .HasColumnType("numeric");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1165,6 +1164,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<Guid>("WarehouseId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("WarehouseId1")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ExpiryDate");
@@ -1174,6 +1176,8 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.HasIndex("NormalizedNameAr");
 
                     b.HasIndex("NormalizedNameEn");
+
+                    b.HasIndex("WarehouseId1");
 
                     b.HasIndex("WarehouseId", "Barcode")
                         .IsUnique();
@@ -1471,7 +1475,7 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<bool>("CanReceiveOrders")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
-                        .HasDefaultValue(true);
+                        .HasDefaultValue(false);
 
                     b.Property<decimal>("CommissionPercentage")
                         .HasPrecision(5, 2)
@@ -1528,7 +1532,7 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<bool>("SearchVisible")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
-                        .HasDefaultValue(true);
+                        .HasDefaultValue(false);
 
                     b.Property<string>("WhatsappPhone")
                         .IsRequired()
@@ -1838,6 +1842,10 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Warehouse", null)
+                        .WithMany("Items")
+                        .HasForeignKey("WarehouseId1");
+
                     b.Navigation("LastSyncLog");
 
                     b.Navigation("Warehouse");
@@ -1951,6 +1959,8 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Warehouse", b =>
                 {
+                    b.Navigation("Items");
+
                     b.Navigation("ServiceAreas");
                 });
 #pragma warning restore 612, 618
