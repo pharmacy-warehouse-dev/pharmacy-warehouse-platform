@@ -56,6 +56,8 @@ public sealed class ApplicationDbContext
 
     public DbSet<WarehouseItem> WarehouseItems => Set<WarehouseItem>();
     public DbSet<SyncLog> SyncLogs => Set<SyncLog>();
+    public DbSet<WarehousePricing> WarehousePricings => Set<WarehousePricing>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -81,6 +83,8 @@ public sealed class ApplicationDbContext
         ConfigureDrugActiveIngredient(modelBuilder);
         ConfigureWarehouseItem(modelBuilder);
         ConfigureSyncLog(modelBuilder);
+        ConfigureWarehousePricing(modelBuilder);
+
     }
 
     private static void ConfigureUser(ModelBuilder modelBuilder)
@@ -821,6 +825,34 @@ public sealed class ApplicationDbContext
         entity.HasOne(x => x.RetryOfSyncLog)
             .WithMany()
             .HasForeignKey(x => x.RetryOfSyncLogId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+    private static void ConfigureWarehousePricing(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<WarehousePricing>();
+
+        entity.ToTable("WarehousePricings", table =>
+            table.HasCheckConstraint(
+                "CK_WarehousePricings_CashTier",
+                "\"CashTier\" BETWEEN 1 AND 12"));
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.WarehouseId).IsRequired();
+        entity.Property(x => x.CashTier).IsRequired();
+        entity.Property(x => x.Credit15DiscountPercentage).HasPrecision(5, 2);
+        entity.Property(x => x.Credit30DiscountPercentage).HasPrecision(5, 2);
+        entity.Property(x => x.Credit45DiscountPercentage).HasPrecision(5, 2);
+        entity.Property(x => x.Credit60DiscountPercentage).HasPrecision(5, 2);
+        entity.Property(x => x.CreatedAt).IsRequired();
+        entity.Property(x => x.UpdatedAt).IsRequired(false);
+        entity.Ignore(x => x.CashDiscountPercentage);
+
+        // One pricing row per warehouse.
+        entity.HasIndex(x => x.WarehouseId).IsUnique();
+
+        entity.HasOne(x => x.Warehouse)
+            .WithMany()
+            .HasForeignKey(x => x.WarehouseId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

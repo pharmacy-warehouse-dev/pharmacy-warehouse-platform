@@ -1177,6 +1177,50 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.ToTable("WarehouseItems", (string)null);
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehousePricing", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CashTier")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("Credit15DiscountPercentage")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<decimal?>("Credit30DiscountPercentage")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<decimal?>("Credit45DiscountPercentage")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<decimal?>("Credit60DiscountPercentage")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WarehouseId")
+                        .IsUnique();
+
+                    b.ToTable("WarehousePricings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WarehousePricings_CashTier", "\"CashTier\" BETWEEN 1 AND 12");
+                        });
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehouseServiceArea", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1844,6 +1888,17 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("LastSyncLog");
+
+                    b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehousePricing", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Warehouse");
                 });
