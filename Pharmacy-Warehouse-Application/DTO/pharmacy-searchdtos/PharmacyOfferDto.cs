@@ -24,8 +24,9 @@ namespace Pharmacy_Warehouse_Application.DTO.pharmacy_searchdtos
         // Price before any discount.
         public decimal ListPrice { get; init; }
 
-        // Item discount plus the warehouse payment-term discount,
-        // capped at 100.
+        // The warehouse payment-term (tier) discount only. The item
+        // discount below is reported for information and is not
+        // summed with it or applied to the price.
         public decimal DiscountPercentage { get; init; }
         public decimal ItemDiscountPercentage { get; init; }
         public decimal PaymentTermDiscountPercentage { get; init; }

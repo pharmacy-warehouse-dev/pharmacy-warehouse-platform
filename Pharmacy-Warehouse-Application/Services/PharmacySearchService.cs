@@ -4,13 +4,11 @@ using Pharmacy_Warehouse_Application.DTO.shared;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.pharmacy;
 using pharmacy_warehouse_Domain.Enums.orderenums;
-using pharmacy_warehouse_Domain.Enums.UserEnums;
 using pharmacy_warehouse_Domain.Models;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Security.Claims;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -23,26 +21,30 @@ namespace Pharmacy_Warehouse_Application.Services
     {
         private readonly IPharmacySearchRepository _repository;
         private readonly ICoveringWarehouseService _coveringWarehouses;
+        private readonly IPharmacyAccessService _pharmacyAccess;
 
         public PharmacySearchService(
             IPharmacySearchRepository repository,
-            ICoveringWarehouseService coveringWarehouses)
+            ICoveringWarehouseService coveringWarehouses,
+            IPharmacyAccessService pharmacyAccess)
         {
             _repository = repository;
             _coveringWarehouses = coveringWarehouses;
+            _pharmacyAccess = pharmacyAccess;
         }
 
         public async Task<ServiceResult<PagedResponse<PharmacyOfferDto>>>
             SearchAsync(
-                ClaimsPrincipal principal,
                 PharmacySearchQuery query,
                 CancellationToken cancellationToken = default)
         {
-            var pharmacyResult = await ResolvePharmacyAsync(
-                principal, cancellationToken);
-            if (!pharmacyResult.Succeeded)
+            query ??= new PharmacySearchQuery();
+
+            var accessResult = await _pharmacyAccess.GetCurrentAsync(
+                requireOperating: true, cancellationToken);
+            if (!accessResult.Succeeded)
                 return ServiceResult<PagedResponse<PharmacyOfferDto>>.Failure(
-                    pharmacyResult.Message, pharmacyResult.StatusCode);
+                    accessResult.Message, accessResult.StatusCode);
             if (!IsValidPaymentTerm(query.PaymentTerm))
             {
                 return ServiceResult<PagedResponse<PharmacyOfferDto>>.Failure(
@@ -53,8 +55,6 @@ namespace Pharmacy_Warehouse_Application.Services
                         ["paymentTerm"] = ["Payment term must be Cash, Credit15, Credit30, Credit45, or Credit60."]
                     });
             }
-            query ??= new PharmacySearchQuery();
-
             var barcode = string.IsNullOrWhiteSpace(query.Barcode)
                 ? null
                 : query.Barcode.Trim();
@@ -71,21 +71,23 @@ namespace Pharmacy_Warehouse_Application.Services
                         ["q"] = ["Search text is required unless searching by barcode."]
                     });
 
-            var pharmacy = pharmacyResult.Data!;
+            var access = accessResult.Data!;
+            var pharmacy = access.Pharmacy;
+            var location = access.Branch?.LocationPin ?? pharmacy.LocationPin;
             var pageNumber = Math.Max(1, query.PageNumber);
             var pageSize = Math.Clamp(query.PageSize, 1, 100);
 
             // Credit offers appear only to an eligible pharmacy.
-           // if (query.PaymentTerm != PaymentTerm.Cash
-             //   && !pharmacy.IsCreditEligible)
-            //{
-              //  return ServiceResult<PagedResponse<PharmacyOfferDto>>.Success(
-                //    EmptyPage(pageNumber, pageSize),
-                  //  "Credit offers are available only to eligible pharmacies.");
-            //}
+            if (query.PaymentTerm != PaymentTerm.Cash
+                && !pharmacy.CreditEligible)
+            {
+                return ServiceResult<PagedResponse<PharmacyOfferDto>>.Success(
+                    EmptyPage(pageNumber, pageSize),
+                    "Credit offers are available only to eligible pharmacies.");
+            }
 
             var covering = await _coveringWarehouses
-                .GetCoveringWarehousesAsync(pharmacy, cancellationToken);
+                .GetCoveringWarehousesAsync(location, cancellationToken);
 
             var eligible = EligibleWarehouses(covering, query.PaymentTerm);
 
@@ -99,7 +101,9 @@ namespace Pharmacy_Warehouse_Application.Services
                     barcode,
                     cancellationToken);
 
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var offers = items
+                .Where(item => !item.IsExpired(today))
                 .Select(item => ToOffer(
                     item, eligible[item.WarehouseId], query.PaymentTerm))
                 .ToList();
@@ -124,16 +128,15 @@ namespace Pharmacy_Warehouse_Application.Services
 
         public async Task<ServiceResult<IReadOnlyList<PharmacyOfferDto>>>
             GetOffersAsync(
-                ClaimsPrincipal principal,
                 Guid warehouseItemId,
                 PaymentTerm paymentTerm,
                 CancellationToken cancellationToken = default)
         {
-            var pharmacyResult = await ResolvePharmacyAsync(
-                principal, cancellationToken);
-            if (!pharmacyResult.Succeeded)
+            var accessResult = await _pharmacyAccess.GetCurrentAsync(
+                requireOperating: true, cancellationToken);
+            if (!accessResult.Succeeded)
                 return ServiceResult<IReadOnlyList<PharmacyOfferDto>>.Failure(
-                    pharmacyResult.Message, pharmacyResult.StatusCode);
+                    accessResult.Message, accessResult.StatusCode);
 
             var item = await _repository.GetItemByIdAsync(
                 warehouseItemId, cancellationToken);
@@ -150,15 +153,17 @@ namespace Pharmacy_Warehouse_Application.Services
                         ["paymentTerm"] = ["Payment term must be Cash, Credit15, Credit30, Credit45, or Credit60."]
                     });
             }
-            var pharmacy = pharmacyResult.Data!;
+            var access = accessResult.Data!;
+            var pharmacy = access.Pharmacy;
+            var location = access.Branch?.LocationPin ?? pharmacy.LocationPin;
 
-            //if (paymentTerm != PaymentTerm.Cash && !pharmacy.IsCreditEligible)
-              //  return ServiceResult<IReadOnlyList<PharmacyOfferDto>>.Success(
-                //    Array.Empty<PharmacyOfferDto>(),
-                  //  "Credit offers are available only to eligible pharmacies.");
+            if (paymentTerm != PaymentTerm.Cash && !pharmacy.CreditEligible)
+                return ServiceResult<IReadOnlyList<PharmacyOfferDto>>.Success(
+                    Array.Empty<PharmacyOfferDto>(),
+                    "Credit offers are available only to eligible pharmacies.");
 
             var covering = await _coveringWarehouses
-                .GetCoveringWarehousesAsync(pharmacy, cancellationToken);
+                .GetCoveringWarehousesAsync(location, cancellationToken);
 
             var eligible = EligibleWarehouses(covering, paymentTerm);
 
@@ -169,7 +174,9 @@ namespace Pharmacy_Warehouse_Application.Services
                 : await _repository.GetItemsByBarcodeAsync(
                     eligible.Keys.ToArray(), item.Barcode, cancellationToken);
 
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var offers = items
+                .Where(x => !x.IsExpired(today))
                 .Select(x => ToOffer(x, eligible[x.WarehouseId], paymentTerm))
                 .ToList();
 
@@ -228,10 +235,10 @@ namespace Pharmacy_Warehouse_Application.Services
             var termDiscount = covering.Pricing!
                 .GetDiscountPercentage(paymentTerm)!.Value;
 
-            // Effective discount: item discount plus the warehouse
-            // payment-term discount, capped at 100%.
-            var effectiveDiscount = Math.Min(
-                100m, item.DiscountPercentage + termDiscount);
+            // Effective discount: the warehouse payment-term (tier)
+            // discount only. The item discount is not summed with it
+            // and does not change the price.
+            var effectiveDiscount = termDiscount;
 
             var netPrice = Math.Round(
                 item.ListPrice * (1 - effectiveDiscount / 100m), 2);
@@ -257,39 +264,6 @@ namespace Pharmacy_Warehouse_Application.Services
             };
         }
 
-        private async Task<ServiceResult<Pharmacy>> ResolvePharmacyAsync(
-            ClaimsPrincipal principal,
-            CancellationToken cancellationToken)
-        {
-            if (principal.Identity?.IsAuthenticated != true)
-                return ServiceResult<Pharmacy>.Failure(
-                    "Authentication is required.", 401);
-
-            if (!principal.IsInRole(UserType.Pharmacy.ToString()))
-                return ServiceResult<Pharmacy>.Failure(
-                    "Only a pharmacy account can search warehouse offers.",
-                    403);
-
-            var claim = principal.FindFirstValue(ClaimTypes.NameIdentifier);
-
-            if (!Guid.TryParse(claim, out var pharmacyId)
-                || pharmacyId == Guid.Empty)
-                return ServiceResult<Pharmacy>.Failure(
-                    "The authenticated pharmacy identity is invalid.", 401);
-
-            var pharmacy = await _repository.GetPharmacyByIdAsync(
-                pharmacyId, cancellationToken);
-
-            if (pharmacy is null)
-                return ServiceResult<Pharmacy>.Failure(
-                    "Pharmacy was not found.", 404);
-
-            if (!pharmacy.CanOperate())
-                return ServiceResult<Pharmacy>.Failure(
-                    "Pharmacy account is not approved or not active.", 403);
-
-            return ServiceResult<Pharmacy>.Success(pharmacy, string.Empty);
-        }
         private static bool IsValidPaymentTerm(PaymentTerm paymentTerm)
     => Enum.IsDefined(typeof(PaymentTerm), paymentTerm);
         private static PagedResponse<PharmacyOfferDto> EmptyPage(

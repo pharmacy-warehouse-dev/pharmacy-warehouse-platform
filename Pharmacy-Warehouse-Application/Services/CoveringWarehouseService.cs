@@ -1,4 +1,5 @@
-﻿using Pharmacy_Warehouse_Application.Interfaces.Persistence;
+﻿using NetTopologySuite.Geometries;
+using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.pharmacy;
 using pharmacy_warehouse_Domain.Enums.agentenum;
 using pharmacy_warehouse_Domain.Models;
@@ -11,7 +12,7 @@ using System.Threading.Tasks;
 namespace Pharmacy_Warehouse_Application.Services
 {
 
-    // Which warehouses can serve a pharmacy right now. Kept separate
+    // Which warehouses can serve a location right now. Kept separate
     // from search so cart distribution and ordering reuse it.
     // Covering + visible are filtered in the repository query;
     // connected is checked here against the heartbeat state.
@@ -28,11 +29,11 @@ namespace Pharmacy_Warehouse_Application.Services
         }
         public async Task<IReadOnlyList<CoveringWarehouse>>
             GetCoveringWarehousesAsync(
-                Pharmacy pharmacy,
+                Point location,
                 CancellationToken cancellationToken = default)
         {
             var warehouses = await _pharmacySearchRepository.GetWarehousesCoveringAsync(
-                pharmacy.LocationPin, cancellationToken);
+                location, cancellationToken);
 
             if (warehouses.Count == 0)
                 return Array.Empty<CoveringWarehouse>();
@@ -59,7 +60,7 @@ namespace Pharmacy_Warehouse_Application.Services
 
                 var area = warehouse.ServiceAreas.FirstOrDefault(
                     x => x.IsApprovedAndActive()
-                        && x.CoversLocation(pharmacy.LocationPin));
+                        && x.CoversLocation(location));
 
                 if (area is null)
                     continue;
@@ -70,8 +71,8 @@ namespace Pharmacy_Warehouse_Application.Services
                     Connection = connection,
                     Pricing = pricings.GetValueOrDefault(warehouse.Id),
                     DistanceKm = DistanceKm(
-                        pharmacy.LocationPin.Y,
-                        pharmacy.LocationPin.X,
+                        location.Y,
+                        location.X,
                         area.Polygon.Centroid.Y,
                         area.Polygon.Centroid.X)
                 });
