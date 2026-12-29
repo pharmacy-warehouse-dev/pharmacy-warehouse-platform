@@ -57,6 +57,8 @@ public sealed class ApplicationDbContext
     public DbSet<WarehouseItem> WarehouseItems => Set<WarehouseItem>();
     public DbSet<SyncLog> SyncLogs => Set<SyncLog>();
     public DbSet<WarehousePricing> WarehousePricings => Set<WarehousePricing>();
+    public DbSet<Cart> Carts => Set<Cart>();
+    public DbSet<CartItem> CartItems => Set<CartItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -84,6 +86,8 @@ public sealed class ApplicationDbContext
         ConfigureWarehouseItem(modelBuilder);
         ConfigureSyncLog(modelBuilder);
         ConfigureWarehousePricing(modelBuilder);
+        ConfigureCart(modelBuilder);
+        ConfigureCartItem(modelBuilder);
 
     }
 
@@ -853,6 +857,76 @@ public sealed class ApplicationDbContext
         entity.HasOne(x => x.Warehouse)
             .WithMany()
             .HasForeignKey(x => x.WarehouseId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void ConfigureCart(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<Cart>();
+
+        entity.ToTable("Carts", table =>
+            table.HasCheckConstraint(
+                "CK_Carts_PaymentTerm",
+                "\"PaymentTerm\" IN (1, 2, 3, 4, 5)"));
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.PharmacyId).IsRequired();
+        entity.Property(x => x.BranchId).IsRequired(false);
+        entity.Property(x => x.PaymentTerm).HasConversion<int>().IsRequired();
+        entity.Property(x => x.CreatedAt).IsRequired();
+        entity.Property(x => x.UpdatedAt).IsRequired();
+
+        // One cart per owner: the pharmacy itself (no branch) and
+        // each branch. A plain unique index on (PharmacyId, BranchId)
+        // would not stop duplicate pharmacy carts, because Postgres
+        // treats NULL branch ids as distinct.
+        entity.HasIndex(x => x.PharmacyId)
+            .IsUnique()
+            .HasFilter("\"BranchId\" IS NULL")
+            .HasDatabaseName("IX_Carts_PharmacyId_NoBranch");
+        entity.HasIndex(x => x.BranchId)
+            .IsUnique()
+            .HasFilter("\"BranchId\" IS NOT NULL")
+            .HasDatabaseName("IX_Carts_BranchId");
+
+        entity.HasOne(x => x.Pharmacy)
+            .WithMany()
+            .HasForeignKey(x => x.PharmacyId)
+            .OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(x => x.Branch)
+            .WithMany()
+            .HasForeignKey(x => x.BranchId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void ConfigureCartItem(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<CartItem>();
+
+        entity.ToTable("CartItems", table =>
+            table.HasCheckConstraint(
+                "CK_CartItems_Quantity",
+                "\"Quantity\" > 0"));
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.CartId).IsRequired();
+        entity.Property(x => x.WarehouseItemId).IsRequired();
+        entity.Property(x => x.Quantity).IsRequired();
+        entity.Property(x => x.CreatedAt).IsRequired();
+        entity.Property(x => x.UpdatedAt).IsRequired();
+
+        // The same warehouse item appears once per cart; adding it
+        // again increases the quantity of the existing row.
+        entity.HasIndex(x => new { x.CartId, x.WarehouseItemId }).IsUnique();
+        entity.HasIndex(x => x.WarehouseItemId);
+
+        entity.HasOne(x => x.Cart)
+            .WithMany(x => x.Items)
+            .HasForeignKey(x => x.CartId)
+            .OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(x => x.WarehouseItem)
+            .WithMany()
+            .HasForeignKey(x => x.WarehouseItemId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

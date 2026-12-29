@@ -1,0 +1,95 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Pharmacy_Warehouse_Application.Common;
+using Pharmacy_Warehouse_Application.DTO.Pharmacy;
+using Pharmacy_Warehouse_Application.Interfaces.pharmacy;
+using pharmacy_warehouse_Domain.Enums.UserEnums;
+
+namespace pharmacy_warehouse_platform.Controllers;
+
+[ApiController]
+[Route("api/pharmacy/cart")]
+[Produces("application/json")]
+[Authorize(Roles = nameof(UserType.Pharmacy))]
+[Authorize(Roles = nameof(MemberRole.PharmacyAdmin) + "," + nameof(MemberRole.BranchEmployee))]
+public sealed class PharmacyCartController : ControllerBase
+{
+    private readonly IPharmacyCartService _cartService;
+
+    public PharmacyCartController(IPharmacyCartService cartService)
+    {
+        _cartService = cartService;
+    }
+
+    [HttpGet]
+    [ProducesResponseType(typeof(ApiResponse<CartDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetCart(CancellationToken cancellationToken)
+    {
+        return ToActionResult(await _cartService.GetCartAsync(cancellationToken));
+    }
+
+    [HttpPost("items")]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<CartDto>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse<CartDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AddItem([FromBody] AddCartItemDto request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        return ToActionResult(await _cartService.AddItemAsync(request, cancellationToken));
+    }
+
+    [HttpPut("items/{id:guid}")]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<CartDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateItem(Guid id, [FromBody] UpdateCartItemDto request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        return ToActionResult(await _cartService.UpdateItemAsync(id, request, cancellationToken));
+    }
+
+    [HttpDelete("items/{id:guid}")]
+    [ProducesResponseType(typeof(ApiResponse<CartDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RemoveItem(Guid id, CancellationToken cancellationToken)
+    {
+        return ToActionResult(await _cartService.RemoveItemAsync(id, cancellationToken));
+    }
+
+    [HttpDelete]
+    [ProducesResponseType(typeof(ApiResponse<CartDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ClearCart(CancellationToken cancellationToken)
+    {
+        return ToActionResult(await _cartService.ClearCartAsync(cancellationToken));
+    }
+
+    private IActionResult ToActionResult<T>(ServiceResult<T> result)
+    {
+        if (!result.Succeeded)
+            return StatusCode(result.StatusCode, ApiResponse.Failure(result.StatusCode, result.Message, result.Errors));
+
+        return StatusCode(result.StatusCode, ApiResponse<T>.Success(result.StatusCode, result.Message, result.Data!));
+    }
+}
