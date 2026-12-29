@@ -337,6 +337,7 @@ public sealed class PharmacyCartServiceTests
             CreateRepository(_cartItems, item => item.Id), CreateRepository(_warehouseItems, item => item.Id),
             CreateRepository(_warehouses, warehouse => warehouse.Id),
             CreateRepository(_serviceAreas, area => area.Id),
+            CreateRepository(new List<PharmacyBranch>(), branch => branch.Id),
             new Mock<ICoveringWarehouseService>().Object, new Mock<IPharmacySearchRepository>().Object,
             _unitOfWork.Object);
     }

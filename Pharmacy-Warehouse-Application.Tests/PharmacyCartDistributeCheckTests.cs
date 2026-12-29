@@ -24,6 +24,8 @@ public sealed class PharmacyCartDistributeCheckTests
     private readonly List<WarehouseItem> _warehouseItems = [];
     private readonly List<Warehouse> _warehouses = [];
     private readonly List<CoveringWarehouse> _covering = [];
+    private readonly List<PharmacyBranch> _branches = [];
+    private readonly List<WarehouseServiceArea> _serviceAreas = [];
 
     [Fact]
     public async Task DistributeAsync_MovesLineToHighestTierDiscountWarehouse()
@@ -57,7 +59,7 @@ public sealed class PharmacyCartDistributeCheckTests
         SeedCart(pharmacy, lowItem, quantity: 5);
         var sut = CreateSut(AdminAccess(pharmacy));
 
-        var result = await sut.DistributeAsync(null);
+        var result = await sut.DistributeAsync(CashRequest());
 
         Assert.True(result.Succeeded);
         Assert.True(result.Data!.IsReady);
@@ -77,7 +79,7 @@ public sealed class PharmacyCartDistributeCheckTests
         var originalItemId = Assert.Single(_cartItems).Id;
         var sut = CreateSut(AdminAccess(pharmacy));
 
-        var result = await sut.DistributeAsync(null);
+        var result = await sut.DistributeAsync(CashRequest());
 
         Assert.True(result.Succeeded);
         Assert.False(result.Data!.IsReady);
@@ -94,7 +96,7 @@ public sealed class PharmacyCartDistributeCheckTests
         SeedCart(pharmacy, item, quantity: 2);
         var sut = CreateSut(AdminAccess(pharmacy));
 
-        var result = await sut.CheckAsync(null);
+        var result = await sut.CheckAsync(CashRequest());
 
         Assert.True(result.Succeeded);
         Assert.False(result.Data!.IsReady);
@@ -148,7 +150,7 @@ public sealed class PharmacyCartDistributeCheckTests
         SeedCart(pharmacy, item, quantity: 5);
         var sut = CreateSut(AdminAccess(pharmacy));
 
-        var result = await sut.CheckAsync(null);
+        var result = await sut.CheckAsync(CashRequest());
 
         Assert.True(result.Succeeded);
         Assert.False(result.Data!.IsReady);
@@ -156,6 +158,228 @@ public sealed class PharmacyCartDistributeCheckTests
         var checkedItem = Assert.Single(Assert.Single(result.Data.Warehouses).Items);
         Assert.False(checkedItem.IsAvailable);
         Assert.Contains("InsufficientStock", checkedItem.Issues);
+    }
+
+    [Fact]
+    public async Task DistributeAsync_EmptyCart_SavesPaymentTerm()
+    {
+        var pharmacy = CreatePharmacy(creditEligible: true);
+        var cart = new Cart(pharmacy.Id, null);
+        _carts.Add(cart);
+        var sut = CreateSut(AdminAccess(pharmacy));
+
+        var result = await sut.DistributeAsync(new CartPaymentTermRequestDto { PaymentTerm = PaymentTerm.Credit15 });
+
+        Assert.True(result.Succeeded);
+        Assert.False(result.Data!.IsReady);
+        Assert.Equal(PaymentTerm.Credit15, cart.PaymentTerm);
+    }
+
+    [Fact]
+    public async Task CheckAsync_NoCart_ReturnsEmptyNotReady()
+    {
+        var pharmacy = CreatePharmacy();
+        var sut = CreateSut(AdminAccess(pharmacy));
+
+        var result = await sut.CheckAsync(CashRequest());
+
+        Assert.True(result.Succeeded);
+        Assert.False(result.Data!.IsReady);
+        Assert.Empty(result.Data.Warehouses);
+        Assert.Empty(result.Data.Issues);
+    }
+
+    [Fact]
+    public async Task CheckAsync_AllLinesUnavailableBelowMinimum_NoMinimumSuggestion()
+    {
+        var pharmacy = CreatePharmacy();
+        var warehouse = SeedWarehouse(cashTier: 10, minOrderAmount: 500m);
+        var item = SeedItem(warehouse, listPrice: 100m, quantity: 100, expiryDate: DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1));
+        SeedCart(pharmacy, item, quantity: 2);
+        var sut = CreateSut(AdminAccess(pharmacy));
+
+        var result = await sut.CheckAsync(CashRequest());
+
+        Assert.True(result.Succeeded);
+        var group = Assert.Single(result.Data!.Warehouses);
+        Assert.False(group.MeetsMinimum);
+        Assert.Null(group.MinimumSuggestion);
+        Assert.Contains(result.Data.Issues, issue => issue.Code == "Expired");
+        Assert.DoesNotContain(result.Data.Issues, issue => issue.Code == "BelowMinimumOrder");
+    }
+
+    [Fact]
+    public async Task DistributeAsync_StockShortage_KeepsRemainderOnBestWarehouse()
+    {
+        var pharmacy = CreatePharmacy();
+        var high = SeedWarehouse(cashTier: 10);
+        var low = SeedWarehouse(cashTier: 5);
+        var highItem = SeedItem(high, listPrice: 100m, quantity: 3);
+        var lowItem = SeedItem(low, listPrice: 100m, quantity: 1);
+        SeedCart(pharmacy, lowItem, quantity: 5);
+        var sut = CreateSut(AdminAccess(pharmacy));
+
+        var result = await sut.DistributeAsync(CashRequest());
+
+        Assert.True(result.Succeeded);
+        Assert.False(result.Data!.IsReady);
+        Assert.Equal(4, _cartItems.Single(item => item.WarehouseItemId == highItem.Id).Quantity);
+        Assert.Equal(1, _cartItems.Single(item => item.WarehouseItemId == lowItem.Id).Quantity);
+        Assert.Contains(result.Data.Issues, issue => issue.Code == "InsufficientStock");
+    }
+
+    [Fact]
+    public async Task CheckAsync_WarehouseNotCovering_FlagsWarehouseNotCovering()
+    {
+        var pharmacy = CreatePharmacy();
+        var warehouse = SeedWarehouse(cashTier: 10, covering: false);
+        var item = SeedItem(warehouse, listPrice: 100m, quantity: 100);
+        SeedCart(pharmacy, item, quantity: 1);
+        var sut = CreateSut(AdminAccess(pharmacy));
+
+        var result = await sut.CheckAsync(CashRequest());
+
+        Assert.True(result.Succeeded);
+        Assert.False(result.Data!.IsReady);
+        Assert.Contains(result.Data.Issues, issue => issue.Code == "WarehouseNotCovering");
+    }
+
+    [Fact]
+    public async Task DistributeAsync_BranchEmployee_OnlyDistributesBranchCart()
+    {
+        var pharmacy = CreatePharmacy();
+        var branch = CreateBranch(pharmacy.Id);
+        var low = SeedWarehouse(cashTier: 5);
+        var high = SeedWarehouse(cashTier: 10);
+        var lowItem = SeedItem(low, listPrice: 100m, quantity: 100);
+        SeedItem(high, listPrice: 100m, quantity: 100);
+        var pharmacyCart = SeedCart(pharmacy, lowItem, quantity: 1);
+        var branchCart = SeedBranchCart(pharmacy, branch, lowItem, quantity: 2);
+        var sut = CreateSut(EmployeeAccess(pharmacy, branch));
+
+        var result = await sut.DistributeAsync(CashRequest());
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(branch.Id, result.Data!.BranchId);
+        Assert.Equal(high.Id, Assert.Single(result.Data.Warehouses).WarehouseId);
+        var pharmacyLine = Assert.Single(_cartItems, item => item.CartId == pharmacyCart.Id);
+        Assert.Equal(lowItem.Id, pharmacyLine.WarehouseItemId);
+        Assert.Equal(1, pharmacyLine.Quantity);
+        Assert.Equal(2, Assert.Single(_cartItems, item => item.CartId == branchCart.Id).Quantity);
+    }
+
+    [Fact]
+    public async Task CheckAsync_WithoutPaymentTerm_Returns400()
+    {
+        var pharmacy = CreatePharmacy();
+        var sut = CreateSut(AdminAccess(pharmacy));
+
+        var result = await sut.CheckAsync(new CartPaymentTermRequestDto());
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(400, result.StatusCode);
+    }
+
+    [Fact]
+    public async Task DistributeAsync_LowestNetPriceWinsOverHigherDiscount()
+    {
+        var pharmacy = CreatePharmacy();
+        var highDiscount = SeedWarehouse(cashTier: 10);
+        var lowPrice = SeedWarehouse(cashTier: 5);
+        var highItem = SeedItem(highDiscount, listPrice: 100m, quantity: 100);
+        var lowItem = SeedItem(lowPrice, listPrice: 90m, quantity: 100);
+        SeedCart(pharmacy, highItem, quantity: 1);
+        var sut = CreateSut(AdminAccess(pharmacy));
+
+        var result = await sut.DistributeAsync(CashRequest());
+
+        Assert.True(result.Succeeded);
+        var group = Assert.Single(result.Data!.Warehouses);
+        Assert.Equal(lowPrice.Id, group.WarehouseId);
+        Assert.Equal(85.50m, group.TotalNetAmount);
+        Assert.Equal(lowItem.Id, Assert.Single(_cartItems).WarehouseItemId);
+    }
+
+    [Fact]
+    public async Task CheckAsync_WarehouseCoveringButOffline_FlagsWarehouseOffline()
+    {
+        var pharmacy = CreatePharmacy();
+        var warehouse = SeedWarehouse(cashTier: 10, covering: false);
+        SeedCoveringServiceArea(warehouse);
+        var item = SeedItem(warehouse, listPrice: 100m, quantity: 100);
+        SeedCart(pharmacy, item, quantity: 1);
+        var sut = CreateSut(AdminAccess(pharmacy));
+
+        var result = await sut.CheckAsync(CashRequest());
+
+        Assert.True(result.Succeeded);
+        Assert.Contains(result.Data!.Issues, issue => issue.Code == "WarehouseOffline");
+    }
+
+    [Fact]
+    public async Task CheckAsync_WarehouseNotVisible_FlagsWarehouseNotVisible()
+    {
+        var pharmacy = CreatePharmacy();
+        var warehouse = SeedWarehouse(cashTier: 10, covering: false);
+        warehouse.DisableSearch();
+        var item = SeedItem(warehouse, listPrice: 100m, quantity: 100);
+        SeedCart(pharmacy, item, quantity: 1);
+        var sut = CreateSut(AdminAccess(pharmacy));
+
+        var result = await sut.CheckAsync(CashRequest());
+
+        Assert.True(result.Succeeded);
+        Assert.Contains(result.Data!.Issues, issue => issue.Code == "WarehouseNotVisible");
+    }
+
+    [Fact]
+    public async Task Admin_CanGetAndDistributeBranchCartByBranchId()
+    {
+        var pharmacy = CreatePharmacy();
+        var branch = CreateBranch(pharmacy.Id);
+        _branches.Add(branch);
+        var low = SeedWarehouse(cashTier: 5);
+        var high = SeedWarehouse(cashTier: 10);
+        var lowItem = SeedItem(low, listPrice: 100m, quantity: 100);
+        SeedItem(high, listPrice: 100m, quantity: 100);
+        SeedBranchCart(pharmacy, branch, lowItem, quantity: 2);
+        var sut = CreateSut(AdminAccess(pharmacy));
+
+        var cart = await sut.GetCartAsync(branch.Id);
+        var result = await sut.DistributeAsync(CashRequest(), branch.Id);
+
+        Assert.True(cart.Succeeded);
+        Assert.Equal(branch.Id, cart.Data!.BranchId);
+        Assert.True(result.Succeeded);
+        Assert.Equal(branch.Id, result.Data!.BranchId);
+        Assert.Equal(high.Id, Assert.Single(result.Data.Warehouses).WarehouseId);
+    }
+
+    [Fact]
+    public async Task Admin_BranchOfAnotherPharmacy_Returns404()
+    {
+        var pharmacy = CreatePharmacy();
+        var foreignBranch = CreateBranch(Guid.NewGuid());
+        _branches.Add(foreignBranch);
+        var sut = CreateSut(AdminAccess(pharmacy));
+
+        var result = await sut.CheckAsync(CashRequest(), foreignBranch.Id);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(404, result.StatusCode);
+    }
+
+    [Fact]
+    public async Task BranchEmployee_OtherBranchId_Returns404()
+    {
+        var pharmacy = CreatePharmacy();
+        var branch = CreateBranch(pharmacy.Id);
+        var sut = CreateSut(EmployeeAccess(pharmacy, branch));
+
+        var result = await sut.CheckAsync(CashRequest(), Guid.NewGuid());
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(404, result.StatusCode);
     }
 
     private PharmacyCartService CreateSut(PharmacyAccessContext access)
@@ -176,7 +400,8 @@ public sealed class PharmacyCartDistributeCheckTests
         return new PharmacyCartService(_pharmacyAccess.Object, CreateRepository(_carts, cart => cart.Id),
             CreateRepository(_cartItems, item => item.Id), CreateRepository(_warehouseItems, item => item.Id),
             CreateRepository(_warehouses, warehouse => warehouse.Id),
-            CreateRepository(new List<WarehouseServiceArea>(), area => area.Id),
+            CreateRepository(_serviceAreas, area => area.Id),
+            CreateRepository(_branches, branch => branch.Id),
             _coveringWarehouses.Object, _searchRepository.Object, _unitOfWork.Object);
     }
 
@@ -198,7 +423,7 @@ public sealed class PharmacyCartDistributeCheckTests
         return repository.Object;
     }
 
-    private Warehouse SeedWarehouse(int cashTier, decimal? credit15 = null, bool creditEnabled = false, decimal minOrderAmount = 0)
+    private Warehouse SeedWarehouse(int cashTier, decimal? credit15 = null, bool creditEnabled = false, decimal minOrderAmount = 0, bool covering = true)
     {
         var warehouse = new Warehouse("warehouse@example.com", "01000000000", "Warehouse", "Owner",
             "Warehouse", "license.png", "Cairo", "Warehouse Street", "01000000001", "01000000002")
@@ -210,6 +435,8 @@ public sealed class PharmacyCartDistributeCheckTests
         if (creditEnabled)
             warehouse.EnableCreditPurchase();
         _warehouses.Add(warehouse);
+        if (!covering)
+            return warehouse;
         _covering.Add(new CoveringWarehouse
         {
             Warehouse = warehouse,
@@ -234,6 +461,42 @@ public sealed class PharmacyCartDistributeCheckTests
         _carts.Add(cart);
         _cartItems.Add(new CartItem(cart.Id, item.Id, quantity));
         return cart;
+    }
+
+    private Cart SeedBranchCart(Pharmacy pharmacy, PharmacyBranch branch, WarehouseItem item, int quantity)
+    {
+        var cart = new Cart(pharmacy.Id, branch.Id);
+        _carts.Add(cart);
+        _cartItems.Add(new CartItem(cart.Id, item.Id, quantity));
+        return cart;
+    }
+
+    private static PharmacyAccessContext EmployeeAccess(Pharmacy pharmacy, PharmacyBranch branch)
+    {
+        var employee = new PharmacyEmployee(pharmacy.Id, branch.Id, "employee@example.com", "01000000004", "Branch", "Employee")
+        {
+            Id = Guid.NewGuid()
+        };
+        return new PharmacyAccessContext(employee.Id, MemberRole.BranchEmployee, pharmacy, employee, branch);
+    }
+
+    private static PharmacyBranch CreateBranch(Guid parentPharmacyId)
+    {
+        var branch = new PharmacyBranch(parentPharmacyId, "Branch", "01000000001", "01000000002", "01000000003",
+            "Cairo", "Nasr City", "Branch Street", "license.png", 30.05, 31.25);
+        branch.Approve(Guid.NewGuid());
+        return branch;
+    }
+
+    private static CartPaymentTermRequestDto CashRequest() =>
+        new() { PaymentTerm = PaymentTerm.Cash };
+
+    private void SeedCoveringServiceArea(Warehouse warehouse)
+    {
+        var ring = new LinearRing([new Coordinate(31.00, 29.90), new Coordinate(31.50, 29.90), new Coordinate(31.50, 30.20), new Coordinate(31.00, 30.20), new Coordinate(31.00, 29.90)]);
+        var serviceArea = new WarehouseServiceArea(Guid.NewGuid(), warehouse.Id, new Polygon(ring) { SRID = 4326 });
+        serviceArea.Approve(warehouse, Guid.NewGuid());
+        _serviceAreas.Add(serviceArea);
     }
 
     private static PharmacyAccessContext AdminAccess(Pharmacy pharmacy) =>

@@ -2,10 +2,13 @@ using pharmacy_warehouse_Domain.Enums.orderenums;
 
 namespace Pharmacy_Warehouse_Application.DTO.Pharmacy;
 
-// Optional body for distribute/check. Omitting paymentTerm keeps the
-// term already saved on the cart; sending one saves it on the cart.
+using System.ComponentModel.DataAnnotations;
+
+// Required body for distribute/check. The term is saved on the cart
+// so the order step uses the same term that was checked.
 public sealed class CartPaymentTermRequestDto
 {
+    [Required]
     public PaymentTerm? PaymentTerm { get; init; }
 }
 

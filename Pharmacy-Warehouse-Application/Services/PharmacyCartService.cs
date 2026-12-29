@@ -11,7 +11,8 @@ using pharmacy_warehouse_Domain.Models;
 namespace Pharmacy_Warehouse_Application.Services;
 
 // One cart per owner: the pharmacy admin works on the pharmacy cart
-// (BranchId null), a branch employee only on their own branch cart.
+// (BranchId null) and may view, distribute, and check a branch cart
+// by branch id; a branch employee only on their own branch cart.
 // Items store the warehouse item reference and quantity only; prices
 // are calculated live later, at distribute/check time.
 public sealed class PharmacyCartService : IPharmacyCartService
@@ -22,6 +23,7 @@ public sealed class PharmacyCartService : IPharmacyCartService
     private readonly ICancellableRepository<WarehouseItem> _warehouseItemRepository;
     private readonly ICancellableRepository<Warehouse> _warehouseRepository;
     private readonly ICancellableRepository<WarehouseServiceArea> _serviceAreaRepository;
+    private readonly ICancellableRepository<PharmacyBranch> _branchRepository;
     private readonly ICoveringWarehouseService _coveringWarehouses;
     private readonly IPharmacySearchRepository _searchRepository;
     private readonly ICancellableUnitOfWork _unitOfWork;
@@ -29,6 +31,7 @@ public sealed class PharmacyCartService : IPharmacyCartService
     public PharmacyCartService(IPharmacyAccessService pharmacyAccess, ICancellableRepository<Cart> cartRepository,
         ICancellableRepository<CartItem> cartItemRepository, ICancellableRepository<WarehouseItem> warehouseItemRepository,
         ICancellableRepository<Warehouse> warehouseRepository, ICancellableRepository<WarehouseServiceArea> serviceAreaRepository,
+        ICancellableRepository<PharmacyBranch> branchRepository,
         ICoveringWarehouseService coveringWarehouses, IPharmacySearchRepository searchRepository,
         ICancellableUnitOfWork unitOfWork)
     {
@@ -38,20 +41,23 @@ public sealed class PharmacyCartService : IPharmacyCartService
         _warehouseItemRepository = warehouseItemRepository;
         _warehouseRepository = warehouseRepository;
         _serviceAreaRepository = serviceAreaRepository;
+        _branchRepository = branchRepository;
         _coveringWarehouses = coveringWarehouses;
         _searchRepository = searchRepository;
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<ServiceResult<CartDto>> GetCartAsync(CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<CartDto>> GetCartAsync(Guid? branchId = null, CancellationToken cancellationToken = default)
     {
         var accessResult = await _pharmacyAccess.GetCurrentAsync(requireOperating: true, cancellationToken);
         if (!accessResult.Succeeded)
             return Failure(accessResult);
 
         var access = accessResult.Data!;
-        if (!TryGetBranchId(access, out var branchId))
-            return BranchRequiredFailure();
+        var branchResult = await ResolveBranchAsync(access, branchId, cancellationToken);
+        if (!branchResult.Succeeded)
+            return Failure(branchResult);
+        branchId = branchResult.Data!.BranchId;
 
         var cart = await FindCartAsync(access, branchId, cancellationToken);
         if (cart is null)
@@ -234,9 +240,9 @@ public sealed class PharmacyCartService : IPharmacyCartService
         }
     }
 
-    public async Task<ServiceResult<CartCheckDto>> DistributeAsync(CartPaymentTermRequestDto? request, CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<CartCheckDto>> DistributeAsync(CartPaymentTermRequestDto? request, Guid? branchId = null, CancellationToken cancellationToken = default)
     {
-        var contextResult = await ResolveCartContextAsync(request, cancellationToken);
+        var contextResult = await ResolveCartContextAsync(request, branchId, cancellationToken);
         if (!contextResult.Succeeded)
             return ServiceResult<CartCheckDto>.Failure(contextResult.Message, contextResult.StatusCode, contextResult.Errors);
 
@@ -248,7 +254,14 @@ public sealed class PharmacyCartService : IPharmacyCartService
         {
             var items = await LoadCartItemsAsync(context.Cart, cancellationToken);
             if (items.Count == 0)
+            {
+                if (request?.PaymentTerm is not null && context.Cart.PaymentTerm != context.PaymentTerm)
+                {
+                    context.Cart.SetPaymentTerm(context.PaymentTerm);
+                    await _unitOfWork.SaveChangesAsync(cancellationToken);
+                }
                 return ServiceResult<CartCheckDto>.Success(EmptyCheck(context), "Cart is empty.");
+            }
 
             var warehouseItems = await LoadWarehouseItemsAsync(items, cancellationToken);
             var covering = await LoadCoveringAsync(context, cancellationToken);
@@ -284,8 +297,8 @@ public sealed class PharmacyCartService : IPharmacyCartService
                             Discount = eligible[candidate.WarehouseId].Pricing!.GetDiscountPercentage(context.PaymentTerm)!.Value,
                             NetUnitPrice = NetUnitPrice(candidate.ListPrice, eligible[candidate.WarehouseId].Pricing!.GetDiscountPercentage(context.PaymentTerm)!.Value)
                         })
-                        .OrderByDescending(candidate => candidate.Discount)
-                        .ThenBy(candidate => candidate.NetUnitPrice)
+                        .OrderBy(candidate => candidate.NetUnitPrice)
+                        .ThenByDescending(candidate => candidate.Discount)
                         .ThenBy(candidate => candidate.Covering.DistanceKm)
                         .ThenBy(candidate => candidate.Covering.Warehouse.Name)
                         .ThenBy(candidate => candidate.Item.Id)
@@ -350,9 +363,9 @@ public sealed class PharmacyCartService : IPharmacyCartService
         }
     }
 
-    public async Task<ServiceResult<CartCheckDto>> CheckAsync(CartPaymentTermRequestDto? request, CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<CartCheckDto>> CheckAsync(CartPaymentTermRequestDto? request, Guid? branchId = null, CancellationToken cancellationToken = default)
     {
-        var contextResult = await ResolveCartContextAsync(request, cancellationToken);
+        var contextResult = await ResolveCartContextAsync(request, branchId, cancellationToken);
         if (!contextResult.Succeeded)
             return ServiceResult<CartCheckDto>.Failure(contextResult.Message, contextResult.StatusCode, contextResult.Errors);
 
@@ -382,13 +395,41 @@ public sealed class PharmacyCartService : IPharmacyCartService
         }
     }
 
-    private sealed record CartContext(PharmacyAccessContext Access, Guid? BranchId, Cart? Cart, PaymentTerm PaymentTerm);
+    private sealed record CartContext(PharmacyAccessContext Access, Guid? BranchId, PharmacyBranch? Branch, Cart? Cart, PaymentTerm PaymentTerm);
 
-    private async Task<ServiceResult<CartContext>> ResolveCartContextAsync(CartPaymentTermRequestDto? request, CancellationToken cancellationToken)
+    private sealed record BranchSelection(Guid? BranchId, PharmacyBranch? Branch);
+
+    // A branch employee is pinned to their own branch; asking for any
+    // other branch answers 404. The pharmacy admin may select one of
+    // their own approved branches, or none for the pharmacy cart.
+    private async Task<ServiceResult<BranchSelection>> ResolveBranchAsync(PharmacyAccessContext access, Guid? requestedBranchId, CancellationToken cancellationToken)
     {
-        if (request?.PaymentTerm is PaymentTerm requestedTerm && !Enum.IsDefined(requestedTerm))
+        if (access.IsBranchEmployee)
         {
-            var errors = new Dictionary<string, string[]> { ["paymentTerm"] = ["Payment term must be Cash, Credit15, Credit30, Credit45, or Credit60."] };
+            if (access.Branch is null)
+                return ServiceResult<BranchSelection>.Failure("Your branch must be active and approved to access this resource.", StatusCodes.Status403Forbidden);
+            if (requestedBranchId is not null && requestedBranchId != access.Branch.Id)
+                return ServiceResult<BranchSelection>.Failure("Branch was not found.", StatusCodes.Status404NotFound);
+            return ServiceResult<BranchSelection>.Success(new BranchSelection(access.Branch.Id, access.Branch), string.Empty);
+        }
+
+        if (requestedBranchId is null)
+            return ServiceResult<BranchSelection>.Success(new BranchSelection(null, null), string.Empty);
+
+        var branch = await _branchRepository.GetByIdAsync(requestedBranchId.Value, cancellationToken);
+        if (branch is null || branch.ParentPharmacyId != access.Pharmacy.Id)
+            return ServiceResult<BranchSelection>.Failure("Branch was not found.", StatusCodes.Status404NotFound);
+        if (branch.ApprovalStatus != ApprovalState.Approved || !branch.IsActive)
+            return ServiceResult<BranchSelection>.Failure("Your branch must be active and approved to access this resource.", StatusCodes.Status403Forbidden);
+
+        return ServiceResult<BranchSelection>.Success(new BranchSelection(branch.Id, branch), string.Empty);
+    }
+
+    private async Task<ServiceResult<CartContext>> ResolveCartContextAsync(CartPaymentTermRequestDto? request, Guid? requestedBranchId, CancellationToken cancellationToken)
+    {
+        if (request?.PaymentTerm is not PaymentTerm paymentTerm || !Enum.IsDefined(paymentTerm))
+        {
+            var errors = new Dictionary<string, string[]> { ["paymentTerm"] = ["Payment term is required and must be Cash, Credit15, Credit30, Credit45, or Credit60."] };
             return ServiceResult<CartContext>.Failure("Validation failed.", StatusCodes.Status400BadRequest, errors);
         }
 
@@ -397,21 +438,22 @@ public sealed class PharmacyCartService : IPharmacyCartService
             return ServiceResult<CartContext>.Failure(accessResult.Message, accessResult.StatusCode, accessResult.Errors);
 
         var access = accessResult.Data!;
-        if (!TryGetBranchId(access, out var branchId))
-            return ServiceResult<CartContext>.Failure("Your branch must be active and approved to access this resource.", StatusCodes.Status403Forbidden);
+        var branchResult = await ResolveBranchAsync(access, requestedBranchId, cancellationToken);
+        if (!branchResult.Succeeded)
+            return ServiceResult<CartContext>.Failure(branchResult.Message, branchResult.StatusCode, branchResult.Errors);
 
-        var cart = await FindCartAsync(access, branchId, cancellationToken);
-        var paymentTerm = request?.PaymentTerm ?? cart?.PaymentTerm ?? PaymentTerm.Cash;
+        var branch = branchResult.Data!;
+        var cart = await FindCartAsync(access, branch.BranchId, cancellationToken);
 
         if (paymentTerm != PaymentTerm.Cash && !access.Pharmacy.CreditEligible)
             return ServiceResult<CartContext>.Failure("Credit offers are available only to eligible pharmacies.", StatusCodes.Status403Forbidden);
 
-        return ServiceResult<CartContext>.Success(new CartContext(access, branchId, cart, paymentTerm), string.Empty);
+        return ServiceResult<CartContext>.Success(new CartContext(access, branch.BranchId, branch.Branch, cart, paymentTerm), string.Empty);
     }
 
     private Task<IReadOnlyList<CoveringWarehouse>> LoadCoveringAsync(CartContext context, CancellationToken cancellationToken)
     {
-        var location = context.Access.Branch?.LocationPin ?? context.Access.Pharmacy.LocationPin;
+        var location = context.Branch?.LocationPin ?? context.Access.Pharmacy.LocationPin;
         return _coveringWarehouses.GetCoveringWarehousesAsync(location, cancellationToken);
     }
 
@@ -454,6 +496,9 @@ public sealed class PharmacyCartService : IPharmacyCartService
             _warehouseRepository.Query().Where(warehouse => warehouseIds.Contains(warehouse.Id)), cancellationToken);
         var warehousesById = warehouses.ToDictionary(warehouse => warehouse.Id);
         var coveringById = covering.ToDictionary(x => x.Warehouse.Id);
+        var serviceAreas = await _serviceAreaRepository.ToListAsync(
+            _serviceAreaRepository.Query().Where(area => warehouseIds.Contains(area.WarehouseId) && area.IsActive), cancellationToken);
+        var location = context.Branch?.LocationPin ?? context.Access.Pharmacy.LocationPin;
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
         var issues = new List<CartIssueDto>();
@@ -471,7 +516,14 @@ public sealed class PharmacyCartService : IPharmacyCartService
             var lineIssues = new List<string>();
             coveringById.TryGetValue(warehouse.Id, out var coveringWarehouse);
             if (coveringWarehouse is null)
-                lineIssues.Add("WarehouseUnavailable");
+            {
+                if (warehouse.ApprovalStatus != ApprovalState.Approved || !warehouse.IsActiveUser || !warehouse.IsActive || !warehouse.SearchVisible)
+                    lineIssues.Add("WarehouseNotVisible");
+                else if (!serviceAreas.Any(area => area.WarehouseId == warehouse.Id && area.CoversLocation(location)))
+                    lineIssues.Add("WarehouseNotCovering");
+                else
+                    lineIssues.Add("WarehouseOffline");
+            }
             if (!warehouse.CanReceiveOrders)
                 lineIssues.Add("WarehouseCannotReceiveOrders");
             if (warehouseItem.Status != WarehouseItemStatus.Active)
@@ -528,6 +580,7 @@ public sealed class PharmacyCartService : IPharmacyCartService
             {
                 var total = group.Items.Where(item => item.IsAvailable).Sum(item => item.LineNetTotal);
                 var belowMinimum = Math.Max(0m, group.Warehouse.MinOrderAmount - total);
+                var hasAvailableItem = group.Items.Any(item => item.IsAvailable);
                 return new CartWarehouseGroupDto
                 {
                     WarehouseId = group.Warehouse.Id,
@@ -536,7 +589,9 @@ public sealed class PharmacyCartService : IPharmacyCartService
                     TotalNetAmount = total,
                     MeetsMinimum = belowMinimum == 0,
                     AmountBelowMinimum = belowMinimum,
-                    MinimumSuggestion = belowMinimum == 0
+                    // No suggestion when nothing in the group can be
+                    // ordered; the line issues already say why.
+                    MinimumSuggestion = belowMinimum == 0 || !hasAvailableItem
                         ? null
                         : $"Raise quantities from this warehouse by at least {belowMinimum:0.00}, or remove this warehouse group.",
                     Items = group.Items
@@ -544,7 +599,7 @@ public sealed class PharmacyCartService : IPharmacyCartService
             })
             .ToList();
 
-        foreach (var group in groupDtos.Where(group => !group.MeetsMinimum))
+        foreach (var group in groupDtos.Where(group => group.MinimumSuggestion is not null))
             issues.Add(new CartIssueDto { WarehouseId = group.WarehouseId, Code = "BelowMinimumOrder", Message = group.MinimumSuggestion! });
 
         return new CartCheckDto
@@ -565,7 +620,9 @@ public sealed class PharmacyCartService : IPharmacyCartService
 
     private static string IssueMessage(string code, WarehouseItem item) => code switch
     {
-        "WarehouseUnavailable" => "The warehouse does not cover this location, is not visible, or is offline.",
+        "WarehouseNotVisible" => "The warehouse is not approved, active, or visible to pharmacies.",
+        "WarehouseNotCovering" => "The warehouse does not cover this location.",
+        "WarehouseOffline" => "The warehouse is offline.",
         "WarehouseCannotReceiveOrders" => "The warehouse is not receiving orders.",
         "Inactive" => "The warehouse item is not available.",
         "Expired" => "The warehouse item is expired.",

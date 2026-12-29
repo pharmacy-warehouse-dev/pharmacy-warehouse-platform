@@ -25,9 +25,10 @@ public sealed class PharmacyCartController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<CartDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetCart(CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetCart([FromQuery] Guid? branchId, CancellationToken cancellationToken)
     {
-        return ToActionResult(await _cartService.GetCartAsync(cancellationToken));
+        return ToActionResult(await _cartService.GetCartAsync(branchId, cancellationToken));
     }
 
     [HttpPost("items")]
@@ -91,13 +92,14 @@ public sealed class PharmacyCartController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Distribute([FromBody] CartPaymentTermRequestDto? request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Distribute([FromBody] CartPaymentTermRequestDto request, [FromQuery] Guid? branchId, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
             return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
 
-        return ToActionResult(await _cartService.DistributeAsync(request, cancellationToken));
+        return ToActionResult(await _cartService.DistributeAsync(request, branchId, cancellationToken));
     }
 
     [HttpPost("check")]
@@ -106,13 +108,14 @@ public sealed class PharmacyCartController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Check([FromBody] CartPaymentTermRequestDto? request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Check([FromBody] CartPaymentTermRequestDto request, [FromQuery] Guid? branchId, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
             return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
 
-        return ToActionResult(await _cartService.CheckAsync(request, cancellationToken));
+        return ToActionResult(await _cartService.CheckAsync(request, branchId, cancellationToken));
     }
 
     private IActionResult ToActionResult<T>(ServiceResult<T> result)
