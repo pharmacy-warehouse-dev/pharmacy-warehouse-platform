@@ -1,8 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Pharmacy_Warehouse_Application.DTO.Admin;
+namespace Pharmacy_Warehouse_Application.DTO.shared;
 
-public sealed class RejectAccountDto
+public sealed class ReasonRequestDto
 {
     [Required]
     [StringLength(1000, MinimumLength = 1)]

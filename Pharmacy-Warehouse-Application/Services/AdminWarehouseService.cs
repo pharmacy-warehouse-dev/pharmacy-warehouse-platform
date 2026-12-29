@@ -261,7 +261,7 @@ namespace Pharmacy_Warehouse_Application.Services
 
         public async Task<ServiceResult<bool>> RejectAsync(
             Guid id,
-            RejectAccountDto dto,
+            ReasonRequestDto dto,
             CancellationToken cancellationToken = default)
         {
             var access = await AuthorizeSuperAdminAsync(cancellationToken);
@@ -308,7 +308,7 @@ namespace Pharmacy_Warehouse_Application.Services
 
         public async Task<ServiceResult<bool>> DeactivateAsync(
               Guid id,
-              RejectAccountDto dto,
+              ReasonRequestDto dto,
               CancellationToken cancellationToken = default)
         {
             var access = await AuthorizeSuperAdminAsync(cancellationToken);

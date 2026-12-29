@@ -31,12 +31,12 @@ namespace Pharmacy_Warehouse_Application.Interfaces.admin_warehouse
 
         Task<ServiceResult<bool>> RejectAsync(
             Guid id,
-            RejectAccountDto dto,
+            ReasonRequestDto dto,
             CancellationToken cancellationToken = default);
 
         Task<ServiceResult<bool>> DeactivateAsync(
                       Guid id,
-                      RejectAccountDto dto,
+                      ReasonRequestDto dto,
                       CancellationToken cancellationToken = default);
 
         Task<ServiceResult<bool>> ReactivateAsync(

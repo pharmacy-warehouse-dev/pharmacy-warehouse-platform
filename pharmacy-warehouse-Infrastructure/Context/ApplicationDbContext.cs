@@ -18,6 +18,8 @@ public sealed class ApplicationDbContext
     public DbSet<AdminAuditLog> AdminAuditLogs => Set<AdminAuditLog>();
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<Pharmacy> Pharmacies => Set<Pharmacy>();
+    public DbSet<PharmacyBranch> PharmacyBranches => Set<PharmacyBranch>();
+    public DbSet<PharmacyEmployee> PharmacyEmployees => Set<PharmacyEmployee>();
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
     public DbSet<WarehouseServiceArea> WarehouseServiceAreas => Set<WarehouseServiceArea>();
     public DbSet<RefreshToken> RefreshTokens {get; set;}
@@ -64,6 +66,8 @@ public sealed class ApplicationDbContext
         ConfigureAdminAuditLog(modelBuilder);
         ConfigurePatient(modelBuilder);
         ConfigurePharmacy(modelBuilder);
+        ConfigurePharmacyBranch(modelBuilder);
+        ConfigurePharmacyEmployee(modelBuilder);
         ConfigureWarehouse(modelBuilder);
         ConfigureWarehouseServiceArea(modelBuilder);
         ConfigureWarehouseConnection(modelBuilder);
@@ -116,9 +120,13 @@ public sealed class ApplicationDbContext
                     "AND \"LocationPin\" IS NOT NULL " +
                     "AND ST_SRID(\"LocationPin\") = 4326 " +
                     "AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 " +
-                    "AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90 " +
-                    "AND ((\"IsOwner\" = TRUE AND \"ParentPharmacyId\" IS NULL) OR " +
-                    "(\"IsOwner\" = FALSE AND \"ParentPharmacyId\" IS NOT NULL)))");
+                    "AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90)");
+
+                table.HasCheckConstraint(
+                    "CK_AspNetUsers_PharmacyEmployeeRequiredFields",
+                    "\"UserType\" <> 'PharmacyEmployee' OR (" +
+                    "\"ParentPharmacyId\" IS NOT NULL AND \"ParentPharmacyId\" <> '00000000-0000-0000-0000-000000000000' " +
+                    "AND \"BranchId\" IS NOT NULL AND \"BranchId\" <> '00000000-0000-0000-0000-000000000000')");
 
                 table.HasCheckConstraint(
                     "CK_AspNetUsers_WarehouseCommissionPercentage",
@@ -134,6 +142,7 @@ public sealed class ApplicationDbContext
             .HasValue<User>("User")
             .HasValue<Patient>("Patient")
             .HasValue<Pharmacy>("Pharmacy")
+            .HasValue<PharmacyEmployee>("PharmacyEmployee")
             .HasValue<Warehouse>("Warehouse")
             .HasValue<Admin>("Admin");
 
@@ -233,18 +242,69 @@ public sealed class ApplicationDbContext
         entity.Property(x => x.RejectionReason).HasMaxLength(1000).IsRequired(false);
         entity.Property(x => x.DeactivationReason).HasMaxLength(1000).IsRequired(false);
         entity.Property(x => x.IsActive).IsRequired().HasDefaultValue(false);
-        entity.Property(x => x.IsOwner).IsRequired().HasDefaultValue(true);
 
-        entity.HasIndex(x => x.ParentPharmacyId);
-        entity.HasOne(x => x.ParentPharmacy)
-            .WithMany(x => x.Branches)
-            .HasForeignKey(x => x.ParentPharmacyId)
-            .OnDelete(DeleteBehavior.Restrict);
         entity.HasOne(x => x.ReviewedByAdmin)
             .WithMany()
             .HasForeignKey(x => x.ReviewedByAdminId)
             .OnDelete(DeleteBehavior.SetNull);
  
+    }
+
+    private static void ConfigurePharmacyBranch(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<PharmacyBranch>();
+        entity.ToTable("PharmacyBranches", table =>
+        {
+            table.HasCheckConstraint("CK_PharmacyBranches_ApprovalStatus", "\"ApprovalStatus\" IN (1, 2, 3)");
+            table.HasCheckConstraint(
+                "CK_PharmacyBranches_LocationPin",
+                "ST_SRID(\"LocationPin\") = 4326 AND ST_X(\"LocationPin\") BETWEEN -180 AND 180 AND ST_Y(\"LocationPin\") BETWEEN -90 AND 90");
+        });
+
+        entity.HasKey(branch => branch.Id);
+        entity.Property(branch => branch.Id).ValueGeneratedNever();
+        entity.Property(branch => branch.Name).HasMaxLength(200).IsRequired();
+        entity.Property(branch => branch.OwnerPhone).HasMaxLength(32).IsRequired();
+        entity.Property(branch => branch.PurchasingManagerPhone).HasMaxLength(32).IsRequired();
+        entity.Property(branch => branch.WhatsappPhone).HasMaxLength(32).IsRequired();
+        entity.Property(branch => branch.Governorate).HasMaxLength(100).IsRequired();
+        entity.Property(branch => branch.DistrictOrMarkaz).HasMaxLength(150).IsRequired();
+        entity.Property(branch => branch.Street).HasMaxLength(300).IsRequired();
+        entity.Property(branch => branch.LocationPin).HasColumnType("geometry(Point,4326)").IsRequired();
+        entity.Property(branch => branch.LicensePhoto).HasMaxLength(2048).IsRequired();
+        entity.Property(branch => branch.ApprovalStatus).HasConversion<int>().IsRequired();
+        entity.Property(branch => branch.IsActive).IsRequired().HasDefaultValue(false);
+        entity.Property(branch => branch.RejectionReason).HasMaxLength(1000).IsRequired(false);
+        entity.Property(branch => branch.DeactivationReason).HasMaxLength(1000).IsRequired(false);
+
+        entity.HasIndex(branch => branch.ParentPharmacyId);
+        entity.HasIndex(branch => branch.ReviewedByAdminId);
+        entity.HasOne(branch => branch.ParentPharmacy)
+            .WithMany(pharmacy => pharmacy.BranchLocations)
+            .HasForeignKey(branch => branch.ParentPharmacyId)
+            .OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(branch => branch.ReviewedByAdmin)
+            .WithMany()
+            .HasForeignKey(branch => branch.ReviewedByAdminId)
+            .OnDelete(DeleteBehavior.SetNull);
+    }
+
+    private static void ConfigurePharmacyEmployee(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<PharmacyEmployee>();
+        entity.Property(employee => employee.ParentPharmacyId);
+        entity.Property(employee => employee.BranchId);
+        entity.Property(employee => employee.DeactivationReason).HasMaxLength(1000).IsRequired(false);
+        entity.HasIndex(employee => employee.ParentPharmacyId);
+        entity.HasIndex(employee => employee.BranchId);
+        entity.HasOne(employee => employee.ParentPharmacy)
+            .WithMany()
+            .HasForeignKey(employee => employee.ParentPharmacyId)
+            .OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(employee => employee.Branch)
+            .WithMany()
+            .HasForeignKey(employee => employee.BranchId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 
     private static void ConfigureWarehouse(ModelBuilder modelBuilder)

@@ -251,7 +251,7 @@ public sealed class AdminService : IAdminService
 
     public Task<ServiceResult<AdminAccountDetailsDto>> ApproveAdminAsync(Guid id, CancellationToken cancellationToken = default) => ReviewAdminAsync(id, null, cancellationToken);
 
-    public async Task<ServiceResult<AdminAccountDetailsDto>> RejectAdminAsync(Guid id, RejectAccountDto request, CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<AdminAccountDetailsDto>> RejectAdminAsync(Guid id, ReasonRequestDto request, CancellationToken cancellationToken = default)
     {
         if (request is null || string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length > 1000)
         {
@@ -394,7 +394,7 @@ public sealed class AdminService : IAdminService
                 StatusCodes.Status409Conflict);
         }
     }
-    public async Task<ServiceResult<AdminAccountStatusDto>> DeactivateAdminAsync(Guid id, DeactivateAccountDto request, CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<AdminAccountStatusDto>> DeactivateAdminAsync(Guid id, ReasonRequestDto request, CancellationToken cancellationToken = default)
     {
         if (!_currentUser.IsAuthenticated || _currentUser.UserId is not Guid actingAdminId || actingAdminId == Guid.Empty)
             return ServiceResult<AdminAccountStatusDto>.Failure("Authentication is required.", StatusCodes.Status401Unauthorized);
@@ -559,7 +559,7 @@ public sealed class AdminService : IAdminService
 
     public Task<ServiceResult<AdminPharmacyDetailDto>> ApprovePharmacyAsync(Guid id, CancellationToken cancellationToken = default) => ReviewPharmacyAsync(id, null, cancellationToken);
 
-    public async Task<ServiceResult<AdminPharmacyDetailDto>> RejectPharmacyAsync(Guid id, RejectAccountDto request, CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<AdminPharmacyDetailDto>> RejectPharmacyAsync(Guid id, ReasonRequestDto request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -573,7 +573,7 @@ public sealed class AdminService : IAdminService
         return await ReviewPharmacyAsync(id, reason, cancellationToken);
     }
 
-    public async Task<ServiceResult<AdminPharmacyStatusDto>> DeactivatePharmacyAsync(Guid id, DeactivateAccountDto request, CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<AdminPharmacyStatusDto>> DeactivatePharmacyAsync(Guid id, ReasonRequestDto request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -758,8 +758,6 @@ public sealed class AdminService : IAdminService
             Location = new GeoPointDto { Latitude = pharmacy.LocationPin.Y, Longitude = pharmacy.LocationPin.X },
             RejectionReason = pharmacy.RejectionReason,
             IsActive = pharmacy.IsActive,
-            IsOwner = pharmacy.IsOwner,
-            ParentPharmacyId = pharmacy.ParentPharmacyId,
             ReviewedByAdminId = pharmacy.ReviewedByAdminId,
             ReviewedAt = pharmacy.ReviewedAt,
             DeactivationReason = pharmacy.DeactivationReason

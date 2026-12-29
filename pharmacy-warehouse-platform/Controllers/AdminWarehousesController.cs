@@ -80,7 +80,7 @@ namespace pharmacy_warehouse_platform.Controllers
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
-        public async Task<IActionResult> RejectWarehouse(Guid id, [FromBody] RejectAccountDto dto, CancellationToken cancellationToken)
+        public async Task<IActionResult> RejectWarehouse(Guid id, [FromBody] ReasonRequestDto dto, CancellationToken cancellationToken)
         {
             if (!ModelState.IsValid)
                 return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
@@ -95,7 +95,7 @@ namespace pharmacy_warehouse_platform.Controllers
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
         // The service requires a reason DTO; bind and pass the request body instead of omitting it.
-        public async Task<IActionResult> DeactivateWarehouse(Guid id, [FromBody] RejectAccountDto dto, CancellationToken cancellationToken)
+        public async Task<IActionResult> DeactivateWarehouse(Guid id, [FromBody] ReasonRequestDto dto, CancellationToken cancellationToken)
         {
             if (!ModelState.IsValid)
                 return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));

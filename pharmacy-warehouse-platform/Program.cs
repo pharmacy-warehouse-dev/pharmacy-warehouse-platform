@@ -12,6 +12,7 @@ using Pharmacy_Warehouse_Application.Interfaces.currentuser;
 using Pharmacy_Warehouse_Application.Interfaces.imagestorage;
 using Pharmacy_Warehouse_Application.Interfaces.notification;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
+using Pharmacy_Warehouse_Application.Interfaces.pharmacy;
 using Pharmacy_Warehouse_Application.Interfaces.prescription;
 using Pharmacy_Warehouse_Application.Interfaces.Security;
 using Pharmacy_Warehouse_Application.Interfaces.whatsappclient;
@@ -79,6 +80,7 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
             builder.Services.AddScoped<IAuthService, AuthService>();
             builder.Services.AddScoped<IAdminService, AdminService>();
+            builder.Services.AddScoped<IAdminPharmacyBranchService, AdminPharmacyBranchService>();
             builder.Services.AddScoped<IIdentityUserService, IdentityUserService>();
             builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -113,6 +115,9 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddScoped<
                 IPharmacyPrescriptionRequestService,
                 PharmacyPrescriptionRequestService>();
+            builder.Services.AddScoped<IPharmacyAccessService, PharmacyAccessService>();
+            builder.Services.AddScoped<IPharmacyBranchService, PharmacyBranchService>();
+            builder.Services.AddScoped<IPharmacyBranchEmployeeService, PharmacyBranchEmployeeService>();
             builder.Services.AddScoped<
                 IPrescriptionRequestExpirationService,
                 PrescriptionRequestExpirationService>();
