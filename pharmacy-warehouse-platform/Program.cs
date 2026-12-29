@@ -153,8 +153,6 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddScoped<IAdminDrugService, AdminDrugService>();
             builder.Services.AddScoped<IAgentCatalogueRepository, AgentCatalogueRepository>();
             builder.Services.AddScoped<IAgentCatalogueSyncService, AgentCatalogueSyncService>();
-            builder.Services.AddScoped<IAgentCatalogueRepository, AgentCatalogueRepository>();
-            builder.Services.AddScoped<IAgentCatalogueSyncService, AgentCatalogueSyncService>();
             builder.Services.AddScoped<IAdminWarehouseControlService, AdminWarehouseControlService>();
             builder.Services.AddScoped<IWarehousePortalService,WarehousePortalService>();
             builder.Services.AddScoped<IWarehousePortalRepository, WarehousePortalRepository>();    
