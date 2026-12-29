@@ -11,7 +11,7 @@ using pharmacy_warehouse_Domain.Models;
 namespace Pharmacy_Warehouse_Application.Services;
 
 // One cart per owner: the pharmacy admin works on the pharmacy cart
-// (BranchId null) and may view, distribute, and check a branch cart
+// (BranchId null) and may fully work on any of their branch carts
 // by branch id; a branch employee only on their own branch cart.
 // Items store the warehouse item reference and quantity only; prices
 // are calculated live later, at distribute/check time.
@@ -66,7 +66,7 @@ public sealed class PharmacyCartService : IPharmacyCartService
         return ServiceResult<CartDto>.Success(await BuildCartDtoAsync(cart, cancellationToken), "Cart retrieved successfully.");
     }
 
-    public async Task<ServiceResult<CartDto>> AddItemAsync(AddCartItemDto request, CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<CartDto>> AddItemAsync(AddCartItemDto request, Guid? branchId = null, CancellationToken cancellationToken = default)
     {
         if (request is null || request.WarehouseItemId == Guid.Empty)
             return ValidationFailure("warehouseItemId", "Warehouse item id is required.");
@@ -79,8 +79,11 @@ public sealed class PharmacyCartService : IPharmacyCartService
             return Failure(accessResult);
 
         var access = accessResult.Data!;
-        if (!TryGetBranchId(access, out var branchId))
-            return BranchRequiredFailure();
+        var branchResult = await ResolveBranchAsync(access, branchId, cancellationToken);
+        if (!branchResult.Succeeded)
+            return Failure(branchResult);
+        branchId = branchResult.Data!.BranchId;
+        var branch = branchResult.Data!.Branch;
 
         // A warehouse the pharmacy cannot order from is not revealed:
         // missing item, unavailable warehouse and non-covering warehouse
@@ -95,7 +98,7 @@ public sealed class PharmacyCartService : IPharmacyCartService
             || !warehouse.IsActive || !warehouse.SearchVisible || !warehouse.CanReceiveOrders)
             return ItemNotFoundFailure();
 
-        var location = access.Branch?.LocationPin ?? access.Pharmacy.LocationPin;
+        var location = branch?.LocationPin ?? access.Pharmacy.LocationPin;
         var serviceAreas = await _serviceAreaRepository.ToListAsync(
             _serviceAreaRepository.Query().Where(area => area.WarehouseId == warehouse.Id && area.IsActive), cancellationToken);
         if (!serviceAreas.Any(area => area.CoversLocation(location)))
@@ -140,7 +143,7 @@ public sealed class PharmacyCartService : IPharmacyCartService
         }
     }
 
-    public async Task<ServiceResult<CartDto>> UpdateItemAsync(Guid itemId, UpdateCartItemDto request, CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<CartDto>> UpdateItemAsync(Guid itemId, UpdateCartItemDto request, Guid? branchId = null, CancellationToken cancellationToken = default)
     {
         if (itemId == Guid.Empty)
             return ValidationFailure("id", "Cart item id is required.");
@@ -153,8 +156,10 @@ public sealed class PharmacyCartService : IPharmacyCartService
             return Failure(accessResult);
 
         var access = accessResult.Data!;
-        if (!TryGetBranchId(access, out var branchId))
-            return BranchRequiredFailure();
+        var branchResult = await ResolveBranchAsync(access, branchId, cancellationToken);
+        if (!branchResult.Succeeded)
+            return Failure(branchResult);
+        branchId = branchResult.Data!.BranchId;
 
         var cart = await FindCartAsync(access, branchId, cancellationToken);
         var item = cart is null ? null : await FindOwnItemAsync(cart, itemId, cancellationToken);
@@ -178,7 +183,7 @@ public sealed class PharmacyCartService : IPharmacyCartService
         }
     }
 
-    public async Task<ServiceResult<CartDto>> RemoveItemAsync(Guid itemId, CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<CartDto>> RemoveItemAsync(Guid itemId, Guid? branchId = null, CancellationToken cancellationToken = default)
     {
         if (itemId == Guid.Empty)
             return ValidationFailure("id", "Cart item id is required.");
@@ -188,8 +193,10 @@ public sealed class PharmacyCartService : IPharmacyCartService
             return Failure(accessResult);
 
         var access = accessResult.Data!;
-        if (!TryGetBranchId(access, out var branchId))
-            return BranchRequiredFailure();
+        var branchResult = await ResolveBranchAsync(access, branchId, cancellationToken);
+        if (!branchResult.Succeeded)
+            return Failure(branchResult);
+        branchId = branchResult.Data!.BranchId;
 
         var cart = await FindCartAsync(access, branchId, cancellationToken);
         var item = cart is null ? null : await FindOwnItemAsync(cart, itemId, cancellationToken);
@@ -209,15 +216,17 @@ public sealed class PharmacyCartService : IPharmacyCartService
         }
     }
 
-    public async Task<ServiceResult<CartDto>> ClearCartAsync(CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<CartDto>> ClearCartAsync(Guid? branchId = null, CancellationToken cancellationToken = default)
     {
         var accessResult = await _pharmacyAccess.GetCurrentAsync(requireOperating: true, cancellationToken);
         if (!accessResult.Succeeded)
             return Failure(accessResult);
 
         var access = accessResult.Data!;
-        if (!TryGetBranchId(access, out var branchId))
-            return BranchRequiredFailure();
+        var branchResult = await ResolveBranchAsync(access, branchId, cancellationToken);
+        if (!branchResult.Succeeded)
+            return Failure(branchResult);
+        branchId = branchResult.Data!.BranchId;
 
         var cart = await FindCartAsync(access, branchId, cancellationToken);
         if (cart is null)
@@ -519,7 +528,7 @@ public sealed class PharmacyCartService : IPharmacyCartService
             {
                 if (warehouse.ApprovalStatus != ApprovalState.Approved || !warehouse.IsActiveUser || !warehouse.IsActive || !warehouse.SearchVisible)
                     lineIssues.Add("WarehouseNotVisible");
-                else if (!serviceAreas.Any(area => area.WarehouseId == warehouse.Id && area.CoversLocation(location)))
+                else if (!serviceAreas.Any(area => area.WarehouseId == warehouse.Id && area.IsApprovedAndActive() && area.CoversLocation(location)))
                     lineIssues.Add("WarehouseNotCovering");
                 else
                     lineIssues.Add("WarehouseOffline");
@@ -649,13 +658,6 @@ public sealed class PharmacyCartService : IPharmacyCartService
     private static ServiceResult<CartCheckDto> CheckConflictFailure() =>
         ServiceResult<CartCheckDto>.Failure("The cart could not be saved because its data changed. Refresh and try again.", StatusCodes.Status409Conflict);
 
-    // The admin owns the pharmacy cart; an employee owns only their
-    // branch cart and never falls back to the pharmacy cart.
-    private static bool TryGetBranchId(PharmacyAccessContext access, out Guid? branchId)
-    {
-        branchId = access.IsBranchEmployee ? access.Branch?.Id : null;
-        return !access.IsBranchEmployee || branchId is not null;
-    }
 
     private Task<Cart?> FindCartAsync(PharmacyAccessContext access, Guid? branchId, CancellationToken cancellationToken) =>
         _cartRepository.FirstOrDefaultAsync(cart => cart.PharmacyId == access.Pharmacy.Id && cart.BranchId == branchId, cancellationToken);
@@ -737,8 +739,6 @@ public sealed class PharmacyCartService : IPharmacyCartService
         return ServiceResult<CartDto>.Failure("Validation failed.", StatusCodes.Status400BadRequest, errors);
     }
 
-    private static ServiceResult<CartDto> BranchRequiredFailure() =>
-        ServiceResult<CartDto>.Failure("Your branch must be active and approved to access this resource.", StatusCodes.Status403Forbidden);
 
     private static ServiceResult<CartDto> ItemNotFoundFailure() =>
         ServiceResult<CartDto>.Failure("Warehouse item was not found.", StatusCodes.Status404NotFound);

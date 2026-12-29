@@ -382,6 +382,54 @@ public sealed class PharmacyCartDistributeCheckTests
         Assert.Equal(404, result.StatusCode);
     }
 
+    [Fact]
+    public async Task Admin_CanAddUpdateRemoveAndClearBranchCart()
+    {
+        var pharmacy = CreatePharmacy();
+        var branch = CreateBranch(pharmacy.Id);
+        _branches.Add(branch);
+        var warehouse = SeedWarehouse(cashTier: 10);
+        SeedCoveringServiceArea(warehouse);
+        var item = SeedItem(warehouse, listPrice: 100m, quantity: 100);
+        var sut = CreateSut(AdminAccess(pharmacy));
+
+        var added = await sut.AddItemAsync(new AddCartItemDto { WarehouseItemId = item.Id, Quantity = 2 }, branch.Id);
+        Assert.True(added.Succeeded);
+        Assert.Equal(branch.Id, added.Data!.BranchId);
+        var cartItem = Assert.Single(_cartItems);
+
+        var updated = await sut.UpdateItemAsync(cartItem.Id, new UpdateCartItemDto { Quantity = 5 }, branch.Id);
+        Assert.True(updated.Succeeded);
+        Assert.Equal(5, cartItem.Quantity);
+
+        var removed = await sut.RemoveItemAsync(cartItem.Id, branch.Id);
+        Assert.True(removed.Succeeded);
+        Assert.Empty(_cartItems);
+
+        var readded = await sut.AddItemAsync(new AddCartItemDto { WarehouseItemId = item.Id, Quantity = 1 }, branch.Id);
+        Assert.True(readded.Succeeded);
+        var cleared = await sut.ClearCartAsync(branch.Id);
+        Assert.True(cleared.Succeeded);
+        Assert.Empty(_cartItems);
+    }
+
+    [Fact]
+    public async Task BranchEmployee_AddToOtherBranchCart_Returns404()
+    {
+        var pharmacy = CreatePharmacy();
+        var branch = CreateBranch(pharmacy.Id);
+        var warehouse = SeedWarehouse(cashTier: 10);
+        SeedCoveringServiceArea(warehouse);
+        var item = SeedItem(warehouse, listPrice: 100m, quantity: 100);
+        var sut = CreateSut(EmployeeAccess(pharmacy, branch));
+
+        var result = await sut.AddItemAsync(new AddCartItemDto { WarehouseItemId = item.Id, Quantity = 1 }, Guid.NewGuid());
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(404, result.StatusCode);
+        Assert.Empty(_cartItems);
+    }
+
     private PharmacyCartService CreateSut(PharmacyAccessContext access)
     {
         _pharmacyAccess.Setup(x => x.GetCurrentAsync(true, It.IsAny<CancellationToken>()))

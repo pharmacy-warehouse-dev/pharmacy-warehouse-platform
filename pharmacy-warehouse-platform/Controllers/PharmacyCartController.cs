@@ -40,12 +40,12 @@ public sealed class PharmacyCartController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> AddItem([FromBody] AddCartItemDto request, CancellationToken cancellationToken)
+    public async Task<IActionResult> AddItem([FromBody] AddCartItemDto request, [FromQuery] Guid? branchId, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
             return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
 
-        return ToActionResult(await _cartService.AddItemAsync(request, cancellationToken));
+        return ToActionResult(await _cartService.AddItemAsync(request, branchId, cancellationToken));
     }
 
     [HttpPut("items/{id:guid}")]
@@ -56,12 +56,12 @@ public sealed class PharmacyCartController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> UpdateItem(Guid id, [FromBody] UpdateCartItemDto request, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateItem(Guid id, [FromBody] UpdateCartItemDto request, [FromQuery] Guid? branchId, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
             return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
 
-        return ToActionResult(await _cartService.UpdateItemAsync(id, request, cancellationToken));
+        return ToActionResult(await _cartService.UpdateItemAsync(id, request, branchId, cancellationToken));
     }
 
     [HttpDelete("items/{id:guid}")]
@@ -71,9 +71,9 @@ public sealed class PharmacyCartController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> RemoveItem(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> RemoveItem(Guid id, [FromQuery] Guid? branchId, CancellationToken cancellationToken)
     {
-        return ToActionResult(await _cartService.RemoveItemAsync(id, cancellationToken));
+        return ToActionResult(await _cartService.RemoveItemAsync(id, branchId, cancellationToken));
     }
 
     [HttpDelete]
@@ -81,9 +81,9 @@ public sealed class PharmacyCartController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> ClearCart(CancellationToken cancellationToken)
+    public async Task<IActionResult> ClearCart([FromQuery] Guid? branchId, CancellationToken cancellationToken)
     {
-        return ToActionResult(await _cartService.ClearCartAsync(cancellationToken));
+        return ToActionResult(await _cartService.ClearCartAsync(branchId, cancellationToken));
     }
 
     [HttpPost("distribute")]
