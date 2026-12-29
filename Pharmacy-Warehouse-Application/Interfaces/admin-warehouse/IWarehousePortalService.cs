@@ -1,6 +1,7 @@
 ﻿using Pharmacy_Warehouse_Application.Common;
 using Pharmacy_Warehouse_Application.DTO.shared;
 using Pharmacy_Warehouse_Application.DTO.warehouseitemdtos;
+using Pharmacy_Warehouse_Application.DTO.warehouspricing;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -22,5 +23,6 @@ namespace Pharmacy_Warehouse_Application.Interfaces.admin_warehouse
             Guid itemId,
             UpdateWarehouseItemDto request,
             CancellationToken cancellationToken = default);
+   
     }
 }

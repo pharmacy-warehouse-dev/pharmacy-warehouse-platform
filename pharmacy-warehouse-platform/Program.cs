@@ -27,6 +27,7 @@ using pharmacy_warehouse_platform.Swagger;
 using pharmacy_warehouse_platform.Services;
 using pharmacy_warehouse_platform.Middleware;
 using Pharmacy_Warehouse_Application.Interfaces.admin_warehouse;
+using Pharmacy_Warehouse_Application.Interfaces.warehouse;
 
 namespace pharmacy_warehouse_platform
 {
@@ -157,7 +158,13 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddScoped<IAgentCatalogueSyncService, AgentCatalogueSyncService>();
             builder.Services.AddScoped<IAdminWarehouseControlService, AdminWarehouseControlService>();
             builder.Services.AddScoped<IWarehousePortalService,WarehousePortalService>();
-            builder.Services.AddScoped<IWarehousePortalRepository, WarehousePortalRepository>();    
+            builder.Services.AddScoped<IWarehousePortalRepository, WarehousePortalRepository>();   
+            builder.Services.AddScoped<IWarehousePricingService, WarehousePricingService>();
+            builder.Services.AddScoped<IWarehousePricingRepository, Warehousepricingrepository>();
+            builder.Services.AddScoped<IPharmacySearchService, PharmacySearchService>();
+            builder.Services.AddScoped<IPharmacySearchRepository, PharmacySearchRepository>();
+            builder.Services.AddScoped<ICoveringWarehouseService, CoveringWarehouseService>();
+
 
             var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>();
 

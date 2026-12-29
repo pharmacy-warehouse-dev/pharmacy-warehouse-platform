@@ -12,7 +12,7 @@ namespace pharmacy_warehouse_Infrastructure.Background
 {
     public class AgentHeartbeatMonitorWorker : BackgroundService
     {
-        private static readonly TimeSpan Interval = TimeSpan.FromSeconds(60);
+        private static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<AgentHeartbeatMonitorWorker> _logger;
 
