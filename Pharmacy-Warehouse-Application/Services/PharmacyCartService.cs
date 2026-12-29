@@ -22,11 +22,14 @@ public sealed class PharmacyCartService : IPharmacyCartService
     private readonly ICancellableRepository<WarehouseItem> _warehouseItemRepository;
     private readonly ICancellableRepository<Warehouse> _warehouseRepository;
     private readonly ICancellableRepository<WarehouseServiceArea> _serviceAreaRepository;
+    private readonly ICoveringWarehouseService _coveringWarehouses;
+    private readonly IPharmacySearchRepository _searchRepository;
     private readonly ICancellableUnitOfWork _unitOfWork;
 
     public PharmacyCartService(IPharmacyAccessService pharmacyAccess, ICancellableRepository<Cart> cartRepository,
         ICancellableRepository<CartItem> cartItemRepository, ICancellableRepository<WarehouseItem> warehouseItemRepository,
         ICancellableRepository<Warehouse> warehouseRepository, ICancellableRepository<WarehouseServiceArea> serviceAreaRepository,
+        ICoveringWarehouseService coveringWarehouses, IPharmacySearchRepository searchRepository,
         ICancellableUnitOfWork unitOfWork)
     {
         _pharmacyAccess = pharmacyAccess;
@@ -35,6 +38,8 @@ public sealed class PharmacyCartService : IPharmacyCartService
         _warehouseItemRepository = warehouseItemRepository;
         _warehouseRepository = warehouseRepository;
         _serviceAreaRepository = serviceAreaRepository;
+        _coveringWarehouses = coveringWarehouses;
+        _searchRepository = searchRepository;
         _unitOfWork = unitOfWork;
     }
 
@@ -228,6 +233,364 @@ public sealed class PharmacyCartService : IPharmacyCartService
             return ConflictFailure();
         }
     }
+
+    public async Task<ServiceResult<CartCheckDto>> DistributeAsync(CartPaymentTermRequestDto? request, CancellationToken cancellationToken = default)
+    {
+        var contextResult = await ResolveCartContextAsync(request, cancellationToken);
+        if (!contextResult.Succeeded)
+            return ServiceResult<CartCheckDto>.Failure(contextResult.Message, contextResult.StatusCode, contextResult.Errors);
+
+        var context = contextResult.Data!;
+        if (context.Cart is null)
+            return ServiceResult<CartCheckDto>.Success(EmptyCheck(context), "Cart is empty.");
+
+        try
+        {
+            var items = await LoadCartItemsAsync(context.Cart, cancellationToken);
+            if (items.Count == 0)
+                return ServiceResult<CartCheckDto>.Success(EmptyCheck(context), "Cart is empty.");
+
+            var warehouseItems = await LoadWarehouseItemsAsync(items, cancellationToken);
+            var covering = await LoadCoveringAsync(context, cancellationToken);
+            var eligible = EligibleCovering(covering, context.PaymentTerm);
+
+            // Aggregate by barcode so duplicate lines for the same item
+            // from different warehouses distribute as one quantity.
+            var linesByBarcode = new Dictionary<string, List<CartItem>>();
+            foreach (var item in items)
+            {
+                if (!warehouseItems.TryGetValue(item.WarehouseItemId, out var warehouseItem))
+                    continue;
+                if (!linesByBarcode.TryGetValue(warehouseItem.Barcode, out var lines))
+                    linesByBarcode[warehouseItem.Barcode] = lines = [];
+                lines.Add(item);
+            }
+
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            foreach (var (barcode, lines) in linesByBarcode)
+            {
+                var requested = lines.Sum(item => item.Quantity);
+                var candidates = eligible.Count == 0
+                    ? []
+                    : (await _searchRepository.GetItemsByBarcodeAsync(eligible.Keys.ToArray(), barcode, cancellationToken))
+                        .Where(candidate => candidate.Status == WarehouseItemStatus.Active
+                            && !candidate.IsExpired(today)
+                            && candidate.QuantityOnHand >= 1
+                            && eligible[candidate.WarehouseId].Warehouse.CanReceiveOrders)
+                        .Select(candidate => new
+                        {
+                            Item = candidate,
+                            Covering = eligible[candidate.WarehouseId],
+                            Discount = eligible[candidate.WarehouseId].Pricing!.GetDiscountPercentage(context.PaymentTerm)!.Value,
+                            NetUnitPrice = NetUnitPrice(candidate.ListPrice, eligible[candidate.WarehouseId].Pricing!.GetDiscountPercentage(context.PaymentTerm)!.Value)
+                        })
+                        .OrderByDescending(candidate => candidate.Discount)
+                        .ThenBy(candidate => candidate.NetUnitPrice)
+                        .ThenBy(candidate => candidate.Covering.DistanceKm)
+                        .ThenBy(candidate => candidate.Covering.Warehouse.Name)
+                        .ThenBy(candidate => candidate.Item.Id)
+                        .ToList();
+
+                if (candidates.Count == 0)
+                    continue;
+
+                var allocations = new List<(WarehouseItem Item, int Quantity)>();
+                var remaining = requested;
+                foreach (var candidate in candidates)
+                {
+                    if (remaining == 0)
+                        break;
+                    var allocated = Math.Min(remaining, (int)Math.Floor(candidate.Item.QuantityOnHand));
+                    if (allocated < 1)
+                        continue;
+                    allocations.Add((candidate.Item, allocated));
+                    remaining -= allocated;
+                }
+
+                if (allocations.Count == 0)
+                    continue;
+
+                // Stock ran out: keep the remainder on the best
+                // warehouse so check can flag the shortage instead of
+                // silently dropping quantity.
+                if (remaining > 0)
+                {
+                    var best = allocations[0];
+                    allocations[0] = (best.Item, best.Quantity + remaining);
+                }
+
+                // Reuse a line that already points at the allocated
+                // warehouse item instead of delete + insert, which
+                // would clash on the unique cart/item index.
+                var reusableLines = lines.ToDictionary(line => line.WarehouseItemId);
+                foreach (var allocation in allocations)
+                {
+                    if (reusableLines.Remove(allocation.Item.Id, out var existingLine))
+                        existingLine.SetQuantity(allocation.Quantity);
+                    else
+                        await _cartItemRepository.AddAsync(new CartItem(context.Cart.Id, allocation.Item.Id, allocation.Quantity), cancellationToken);
+                }
+                foreach (var line in reusableLines.Values)
+                    _cartItemRepository.Delete(line);
+            }
+
+            context.Cart.SetPaymentTerm(context.PaymentTerm);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            var check = await BuildCheckAsync(context, covering, cancellationToken);
+            return ServiceResult<CartCheckDto>.Success(check, "Cart distributed successfully.");
+        }
+        catch (ArgumentException exception)
+        {
+            return ServiceResult<CartCheckDto>.Failure(exception.Message, StatusCodes.Status400BadRequest);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return CheckConflictFailure();
+        }
+    }
+
+    public async Task<ServiceResult<CartCheckDto>> CheckAsync(CartPaymentTermRequestDto? request, CancellationToken cancellationToken = default)
+    {
+        var contextResult = await ResolveCartContextAsync(request, cancellationToken);
+        if (!contextResult.Succeeded)
+            return ServiceResult<CartCheckDto>.Failure(contextResult.Message, contextResult.StatusCode, contextResult.Errors);
+
+        var context = contextResult.Data!;
+        if (context.Cart is null)
+            return ServiceResult<CartCheckDto>.Success(EmptyCheck(context), "Cart is empty.");
+
+        try
+        {
+            if (request?.PaymentTerm is not null && context.Cart.PaymentTerm != context.PaymentTerm)
+            {
+                context.Cart.SetPaymentTerm(context.PaymentTerm);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+
+            var covering = await LoadCoveringAsync(context, cancellationToken);
+            var check = await BuildCheckAsync(context, covering, cancellationToken);
+            return ServiceResult<CartCheckDto>.Success(check, check.Warehouses.Count == 0 && check.Issues.Count == 0 ? "Cart is empty." : "Cart checked successfully.");
+        }
+        catch (ArgumentException exception)
+        {
+            return ServiceResult<CartCheckDto>.Failure(exception.Message, StatusCodes.Status400BadRequest);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return CheckConflictFailure();
+        }
+    }
+
+    private sealed record CartContext(PharmacyAccessContext Access, Guid? BranchId, Cart? Cart, PaymentTerm PaymentTerm);
+
+    private async Task<ServiceResult<CartContext>> ResolveCartContextAsync(CartPaymentTermRequestDto? request, CancellationToken cancellationToken)
+    {
+        if (request?.PaymentTerm is PaymentTerm requestedTerm && !Enum.IsDefined(requestedTerm))
+        {
+            var errors = new Dictionary<string, string[]> { ["paymentTerm"] = ["Payment term must be Cash, Credit15, Credit30, Credit45, or Credit60."] };
+            return ServiceResult<CartContext>.Failure("Validation failed.", StatusCodes.Status400BadRequest, errors);
+        }
+
+        var accessResult = await _pharmacyAccess.GetCurrentAsync(requireOperating: true, cancellationToken);
+        if (!accessResult.Succeeded)
+            return ServiceResult<CartContext>.Failure(accessResult.Message, accessResult.StatusCode, accessResult.Errors);
+
+        var access = accessResult.Data!;
+        if (!TryGetBranchId(access, out var branchId))
+            return ServiceResult<CartContext>.Failure("Your branch must be active and approved to access this resource.", StatusCodes.Status403Forbidden);
+
+        var cart = await FindCartAsync(access, branchId, cancellationToken);
+        var paymentTerm = request?.PaymentTerm ?? cart?.PaymentTerm ?? PaymentTerm.Cash;
+
+        if (paymentTerm != PaymentTerm.Cash && !access.Pharmacy.CreditEligible)
+            return ServiceResult<CartContext>.Failure("Credit offers are available only to eligible pharmacies.", StatusCodes.Status403Forbidden);
+
+        return ServiceResult<CartContext>.Success(new CartContext(access, branchId, cart, paymentTerm), string.Empty);
+    }
+
+    private Task<IReadOnlyList<CoveringWarehouse>> LoadCoveringAsync(CartContext context, CancellationToken cancellationToken)
+    {
+        var location = context.Access.Branch?.LocationPin ?? context.Access.Pharmacy.LocationPin;
+        return _coveringWarehouses.GetCoveringWarehousesAsync(location, cancellationToken);
+    }
+
+    // Warehouses that can price the term: pricing set, term offered,
+    // and credit enabled on the warehouse for a credit term.
+    private static Dictionary<Guid, CoveringWarehouse> EligibleCovering(IReadOnlyList<CoveringWarehouse> covering, PaymentTerm paymentTerm) =>
+        covering
+            .Where(x => x.Pricing is not null
+                && x.Pricing.OffersTerm(paymentTerm)
+                && (paymentTerm == PaymentTerm.Cash || x.Warehouse.CreditPurchaseEnabled))
+            .ToDictionary(x => x.Warehouse.Id);
+
+    private async Task<List<CartItem>> LoadCartItemsAsync(Cart cart, CancellationToken cancellationToken)
+    {
+        var query = _cartItemRepository.Query()
+            .Where(item => item.CartId == cart.Id)
+            .OrderBy(item => item.CreatedAt)
+            .ThenBy(item => item.Id);
+        return (await _cartItemRepository.ToListAsync(query, cancellationToken)).ToList();
+    }
+
+    private async Task<Dictionary<Guid, WarehouseItem>> LoadWarehouseItemsAsync(List<CartItem> items, CancellationToken cancellationToken)
+    {
+        var warehouseItemIds = items.Select(item => item.WarehouseItemId).Distinct().ToList();
+        var warehouseItems = await _warehouseItemRepository.ToListAsync(
+            _warehouseItemRepository.Query().Where(item => warehouseItemIds.Contains(item.Id)), cancellationToken);
+        return warehouseItems.ToDictionary(item => item.Id);
+    }
+
+    private async Task<CartCheckDto> BuildCheckAsync(CartContext context, IReadOnlyList<CoveringWarehouse> covering, CancellationToken cancellationToken)
+    {
+        var cart = context.Cart!;
+        var items = await LoadCartItemsAsync(cart, cancellationToken);
+        if (items.Count == 0)
+            return EmptyCheck(context);
+
+        var warehouseItems = await LoadWarehouseItemsAsync(items, cancellationToken);
+        var warehouseIds = warehouseItems.Values.Select(item => item.WarehouseId).Distinct().ToList();
+        var warehouses = await _warehouseRepository.ToListAsync(
+            _warehouseRepository.Query().Where(warehouse => warehouseIds.Contains(warehouse.Id)), cancellationToken);
+        var warehousesById = warehouses.ToDictionary(warehouse => warehouse.Id);
+        var coveringById = covering.ToDictionary(x => x.Warehouse.Id);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var issues = new List<CartIssueDto>();
+        var groups = new Dictionary<Guid, (Warehouse Warehouse, List<CartCheckedItemDto> Items)>();
+
+        foreach (var item in items)
+        {
+            if (!warehouseItems.TryGetValue(item.WarehouseItemId, out var warehouseItem)
+                || !warehousesById.TryGetValue(warehouseItem.WarehouseId, out var warehouse))
+            {
+                issues.Add(new CartIssueDto { CartItemId = item.Id, Code = "ItemNotFound", Message = "A cart item no longer exists in its warehouse." });
+                continue;
+            }
+
+            var lineIssues = new List<string>();
+            coveringById.TryGetValue(warehouse.Id, out var coveringWarehouse);
+            if (coveringWarehouse is null)
+                lineIssues.Add("WarehouseUnavailable");
+            if (!warehouse.CanReceiveOrders)
+                lineIssues.Add("WarehouseCannotReceiveOrders");
+            if (warehouseItem.Status != WarehouseItemStatus.Active)
+                lineIssues.Add("Inactive");
+            if (warehouseItem.IsExpired(today))
+                lineIssues.Add("Expired");
+            if (warehouseItem.QuantityOnHand <= 0)
+                lineIssues.Add("OutOfStock");
+            else if (warehouseItem.QuantityOnHand < item.Quantity)
+                lineIssues.Add("InsufficientStock");
+
+            var discount = 0m;
+            if (coveringWarehouse is not null)
+            {
+                if (coveringWarehouse.Pricing is null || !coveringWarehouse.Pricing.OffersTerm(context.PaymentTerm))
+                    lineIssues.Add("PaymentTermNotOffered");
+                else if (context.PaymentTerm != PaymentTerm.Cash && !warehouse.CreditPurchaseEnabled)
+                    lineIssues.Add("CreditNotEnabled");
+                else
+                    discount = coveringWarehouse.Pricing.GetDiscountPercentage(context.PaymentTerm)!.Value;
+            }
+
+            var netUnitPrice = NetUnitPrice(warehouseItem.ListPrice, discount);
+            var isAvailable = lineIssues.Count == 0;
+            var checkedItem = new CartCheckedItemDto
+            {
+                Id = item.Id,
+                WarehouseItemId = warehouseItem.Id,
+                Barcode = warehouseItem.Barcode,
+                NameAr = warehouseItem.NameAr,
+                NameEn = warehouseItem.NameEn,
+                Quantity = item.Quantity,
+                AvailableQuantity = warehouseItem.QuantityOnHand,
+                ListPrice = warehouseItem.ListPrice,
+                DiscountPercentage = discount,
+                NetUnitPrice = netUnitPrice,
+                LineNetTotal = Math.Round(netUnitPrice * item.Quantity, 2),
+                ExpiryDate = warehouseItem.ExpiryDate,
+                IsAvailable = isAvailable,
+                Issues = lineIssues
+            };
+
+            foreach (var code in lineIssues)
+                issues.Add(new CartIssueDto { CartItemId = item.Id, WarehouseId = warehouse.Id, Code = code, Message = IssueMessage(code, warehouseItem) });
+
+            if (!groups.TryGetValue(warehouse.Id, out var group))
+                groups[warehouse.Id] = group = (warehouse, []);
+            group.Items.Add(checkedItem);
+        }
+
+        var groupDtos = groups.Values
+            .OrderBy(group => group.Warehouse.Name)
+            .Select(group =>
+            {
+                var total = group.Items.Where(item => item.IsAvailable).Sum(item => item.LineNetTotal);
+                var belowMinimum = Math.Max(0m, group.Warehouse.MinOrderAmount - total);
+                return new CartWarehouseGroupDto
+                {
+                    WarehouseId = group.Warehouse.Id,
+                    WarehouseName = group.Warehouse.Name,
+                    MinOrderAmount = group.Warehouse.MinOrderAmount,
+                    TotalNetAmount = total,
+                    MeetsMinimum = belowMinimum == 0,
+                    AmountBelowMinimum = belowMinimum,
+                    MinimumSuggestion = belowMinimum == 0
+                        ? null
+                        : $"Raise quantities from this warehouse by at least {belowMinimum:0.00}, or remove this warehouse group.",
+                    Items = group.Items
+                };
+            })
+            .ToList();
+
+        foreach (var group in groupDtos.Where(group => !group.MeetsMinimum))
+            issues.Add(new CartIssueDto { WarehouseId = group.WarehouseId, Code = "BelowMinimumOrder", Message = group.MinimumSuggestion! });
+
+        return new CartCheckDto
+        {
+            Id = cart.Id,
+            PharmacyId = cart.PharmacyId,
+            BranchId = cart.BranchId,
+            PaymentTerm = context.PaymentTerm,
+            IsReady = issues.Count == 0,
+            TotalNetAmount = groupDtos.Sum(group => group.TotalNetAmount),
+            Warehouses = groupDtos,
+            Issues = issues
+        };
+    }
+
+    private static decimal NetUnitPrice(decimal listPrice, decimal discountPercentage) =>
+        Math.Round(listPrice * (1 - discountPercentage / 100m), 2);
+
+    private static string IssueMessage(string code, WarehouseItem item) => code switch
+    {
+        "WarehouseUnavailable" => "The warehouse does not cover this location, is not visible, or is offline.",
+        "WarehouseCannotReceiveOrders" => "The warehouse is not receiving orders.",
+        "Inactive" => "The warehouse item is not available.",
+        "Expired" => "The warehouse item is expired.",
+        "OutOfStock" => "The warehouse item is out of stock.",
+        "InsufficientStock" => $"Only {item.QuantityOnHand:0.##} is available in the warehouse.",
+        "PaymentTermNotOffered" => "The warehouse does not offer this payment term.",
+        "CreditNotEnabled" => "The warehouse does not enable credit purchases.",
+        _ => "The cart item has an issue."
+    };
+
+    private static CartCheckDto EmptyCheck(CartContext context) =>
+        new()
+        {
+            Id = context.Cart?.Id,
+            PharmacyId = context.Access.Pharmacy.Id,
+            BranchId = context.BranchId,
+            PaymentTerm = context.PaymentTerm,
+            IsReady = false,
+            TotalNetAmount = 0,
+            Warehouses = [],
+            Issues = []
+        };
+
+    private static ServiceResult<CartCheckDto> CheckConflictFailure() =>
+        ServiceResult<CartCheckDto>.Failure("The cart could not be saved because its data changed. Refresh and try again.", StatusCodes.Status409Conflict);
 
     // The admin owns the pharmacy cart; an employee owns only their
     // branch cart and never falls back to the pharmacy cart.

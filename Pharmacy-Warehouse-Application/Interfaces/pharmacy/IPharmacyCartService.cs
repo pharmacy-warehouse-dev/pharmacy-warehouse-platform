@@ -10,4 +10,6 @@ public interface IPharmacyCartService
     Task<ServiceResult<CartDto>> UpdateItemAsync(Guid itemId, UpdateCartItemDto request, CancellationToken cancellationToken = default);
     Task<ServiceResult<CartDto>> RemoveItemAsync(Guid itemId, CancellationToken cancellationToken = default);
     Task<ServiceResult<CartDto>> ClearCartAsync(CancellationToken cancellationToken = default);
+    Task<ServiceResult<CartCheckDto>> DistributeAsync(CartPaymentTermRequestDto? request, CancellationToken cancellationToken = default);
+    Task<ServiceResult<CartCheckDto>> CheckAsync(CartPaymentTermRequestDto? request, CancellationToken cancellationToken = default);
 }

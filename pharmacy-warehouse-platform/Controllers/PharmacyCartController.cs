@@ -85,6 +85,36 @@ public sealed class PharmacyCartController : ControllerBase
         return ToActionResult(await _cartService.ClearCartAsync(cancellationToken));
     }
 
+    [HttpPost("distribute")]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<CartCheckDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Distribute([FromBody] CartPaymentTermRequestDto? request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        return ToActionResult(await _cartService.DistributeAsync(request, cancellationToken));
+    }
+
+    [HttpPost("check")]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<CartCheckDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Check([FromBody] CartPaymentTermRequestDto? request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        return ToActionResult(await _cartService.CheckAsync(request, cancellationToken));
+    }
+
     private IActionResult ToActionResult<T>(ServiceResult<T> result)
     {
         if (!result.Succeeded)

@@ -336,7 +336,9 @@ public sealed class PharmacyCartServiceTests
         return new PharmacyCartService(_pharmacyAccess.Object, CreateRepository(_carts, cart => cart.Id),
             CreateRepository(_cartItems, item => item.Id), CreateRepository(_warehouseItems, item => item.Id),
             CreateRepository(_warehouses, warehouse => warehouse.Id),
-            CreateRepository(_serviceAreas, area => area.Id), _unitOfWork.Object);
+            CreateRepository(_serviceAreas, area => area.Id),
+            new Mock<ICoveringWarehouseService>().Object, new Mock<IPharmacySearchRepository>().Object,
+            _unitOfWork.Object);
     }
 
     private static ICancellableRepository<T> CreateRepository<T>(List<T> items, Func<T, Guid> id) where T : class
