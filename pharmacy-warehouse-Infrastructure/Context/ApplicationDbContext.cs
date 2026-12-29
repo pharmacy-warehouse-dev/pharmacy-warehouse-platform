@@ -690,9 +690,8 @@ public sealed class ApplicationDbContext
         entity.HasIndex(x => x.ExpiryDate);
 
         entity.HasOne(x => x.Warehouse)
-            .WithMany()
-            .HasForeignKey(x => x.WarehouseId)
-            .OnDelete(DeleteBehavior.Restrict);
+     .WithMany(x => x.Items)
+     .HasForeignKey(x => x.WarehouseId);
 
         entity.HasOne(x => x.LastSyncLog)
             .WithMany()
