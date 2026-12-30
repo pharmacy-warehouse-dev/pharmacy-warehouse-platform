@@ -152,6 +152,11 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddScoped<IAdminWarehouseRepository, AdminWarehouseRepository>();
             builder.Services.AddScoped<IWarehouseConnectionRepo, WarehouseConnectionRepo>();
             builder.Services.AddHostedService<AgentHeartbeatMonitorWorker>();
+            if (builder.Environment.IsDevelopment()
+                && !string.IsNullOrWhiteSpace(builder.Configuration["SeedData:WarehousePassword"]))
+            {
+                builder.Services.AddHostedService<DemoWarehouseHeartbeatWorker>();
+            }
             builder.Services.AddHostedService<WhatsAppNotificationWorker>();
             builder.Services.AddHostedService<PrescriptionRequestExpirationWorker>();
             builder.Services.AddScoped<IAdminDrugRepository, AdminDrugRepository>();
@@ -273,7 +278,9 @@ namespace pharmacy_warehouse_platform
                         demoPatientPassword:
                             builder.Configuration["SeedData:PatientPassword"],
                         demoAdminPassword:
-                            builder.Configuration["SeedData:AdminPassword"]);
+                            builder.Configuration["SeedData:AdminPassword"],
+                        demoWarehousePassword:
+                            builder.Configuration["SeedData:WarehousePassword"]);
                 }
             }
 
