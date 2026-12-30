@@ -231,7 +231,7 @@ namespace Pharmacy_Warehouse_Application.Services
             // Effective discount: item discount plus the warehouse
             // payment-term discount, capped at 100%.
             var effectiveDiscount = Math.Min(
-                100m, item.DiscountPercentage + termDiscount);
+                100m, termDiscount);
 
             var netPrice = Math.Round(
                 item.ListPrice * (1 - effectiveDiscount / 100m), 2);
@@ -249,9 +249,7 @@ namespace Pharmacy_Warehouse_Application.Services
                 PaymentTerm = paymentTerm,
                 ListPrice = item.ListPrice,
                 DiscountPercentage = effectiveDiscount,
-                ItemDiscountPercentage = item.DiscountPercentage,
-                PaymentTermDiscountPercentage = termDiscount,
-                NetPrice = netPrice,
+                 NetPrice = netPrice,
                 AvailableQuantity = item.QuantityOnHand,
                 ExpiryDate = item.ExpiryDate
             };

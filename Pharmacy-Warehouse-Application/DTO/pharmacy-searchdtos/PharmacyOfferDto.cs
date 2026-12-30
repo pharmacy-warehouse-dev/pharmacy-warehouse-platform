@@ -27,9 +27,7 @@ namespace Pharmacy_Warehouse_Application.DTO.pharmacy_searchdtos
         // Item discount plus the warehouse payment-term discount,
         // capped at 100.
         public decimal DiscountPercentage { get; init; }
-        public decimal ItemDiscountPercentage { get; init; }
-        public decimal PaymentTermDiscountPercentage { get; init; }
-
+ 
         // Price after discount.
         public decimal NetPrice { get; init; }
 
