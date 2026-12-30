@@ -8,4 +8,8 @@ public interface ISupportTicketService
 {
     Task<ServiceResult<SupportTicketDetailDto>> CreateTicketAsync(CreateSupportTicketRequestDto? request, CancellationToken cancellationToken = default);
     Task<ServiceResult<PagedResponse<SupportTicketSummaryDto>>> GetMyTicketsAsync(SupportTicketListQuery query, CancellationToken cancellationToken = default);
+    Task<ServiceResult<SupportTicketDetailDto>> GetTicketAsync(Guid ticketId, CancellationToken cancellationToken = default);
+    Task<ServiceResult<SupportTicketDetailDto>> AddMessageAsync(Guid ticketId, AddSupportMessageRequestDto? request, CancellationToken cancellationToken = default);
+    Task<ServiceResult<SupportTicketDetailDto>> AgreeCancellationAsync(Guid ticketId, CancellationToken cancellationToken = default);
+    Task<ServiceResult<SupportTicketDetailDto>> CloseTicketAsync(Guid ticketId, CancellationToken cancellationToken = default);
 }

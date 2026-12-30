@@ -46,7 +46,7 @@ public sealed class SupportTicketService : ISupportTicketService
         _unitOfWork = unitOfWork;
     }
 
-    internal sealed record SupportActor(Guid UserId, bool IsPharmacyAdmin, bool IsBranchEmployee, bool IsWarehouse,
+    internal sealed record SupportActor(Guid UserId, bool IsPharmacyAdmin, bool IsBranchEmployee, bool IsWarehouse, bool IsAdmin,
         Guid? PharmacyId, Guid? BranchId, Guid? WarehouseId);
 
     public async Task<ServiceResult<SupportTicketDetailDto>> CreateTicketAsync(CreateSupportTicketRequestDto? request, CancellationToken cancellationToken = default)
@@ -61,6 +61,8 @@ public sealed class SupportTicketService : ISupportTicketService
         if (!actorResult.Succeeded)
             return ServiceResult<SupportTicketDetailDto>.Failure(actorResult.Message, actorResult.StatusCode, actorResult.Errors);
         var actor = actorResult.Data!;
+        if (actor.IsAdmin)
+            return ServiceResult<SupportTicketDetailDto>.Failure("Admin accounts do not open support tickets.", StatusCodes.Status403Forbidden);
 
         Order? order = null;
         if (request.OrderId is Guid orderId)
@@ -156,6 +158,173 @@ public sealed class SupportTicketService : ISupportTicketService
         }, "Support tickets retrieved successfully.");
     }
 
+    public async Task<ServiceResult<SupportTicketDetailDto>> GetTicketAsync(Guid ticketId, CancellationToken cancellationToken = default)
+    {
+        var loaded = await LoadVisibleTicketAsync(ticketId, cancellationToken);
+        if (!loaded.Succeeded)
+            return ServiceResult<SupportTicketDetailDto>.Failure(loaded.Message, loaded.StatusCode, loaded.Errors);
+        var (actor, ticket, order) = loaded.Data!;
+
+        var messages = await LoadMessagesAsync(ticket.Id, cancellationToken);
+        return ServiceResult<SupportTicketDetailDto>.Success(
+            MapDetail(ticket, order, messages), "Support ticket retrieved successfully.");
+    }
+
+    public async Task<ServiceResult<SupportTicketDetailDto>> AddMessageAsync(Guid ticketId, AddSupportMessageRequestDto? request, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(request?.Body))
+            return ServiceResult<SupportTicketDetailDto>.Failure("Message body is required.", StatusCodes.Status400BadRequest);
+
+        var loaded = await LoadVisibleTicketAsync(ticketId, cancellationToken);
+        if (!loaded.Succeeded)
+            return ServiceResult<SupportTicketDetailDto>.Failure(loaded.Message, loaded.StatusCode, loaded.Errors);
+        var (actor, ticket, order) = loaded.Data!;
+
+        if (ticket.Status == SupportTicketStatus.Closed)
+            return ServiceResult<SupportTicketDetailDto>.Failure("Cannot reply to a closed ticket.", StatusCodes.Status409Conflict);
+
+        try
+        {
+            var message = new SupportMessage(ticket.Id, actor.UserId, request.Body);
+            await _messageRepository.AddAsync(message, cancellationToken);
+
+            if (ticket.Status == SupportTicketStatus.Resolved)
+                ticket.Reopen();
+            else if (actor.IsAdmin)
+                ticket.MarkInProgress();
+
+            if (actor.IsAdmin && ticket.OpenedByUserId != actor.UserId)
+            {
+                await _notificationRepository.AddAsync(
+                    Notification.CreateNotification(ticket.OpenedByUserId, NotificationType.InApp,
+                        $"Support replied to your ticket: {ticket.Subject}"), cancellationToken);
+            }
+            else if (order is not null)
+            {
+                var otherSideId = actor.IsWarehouse ? order.PharmacyId : order.WarehouseId;
+                if (otherSideId != actor.UserId)
+                {
+                    await _notificationRepository.AddAsync(
+                        Notification.CreateNotification(otherSideId, NotificationType.InApp,
+                            $"New message on support ticket for order {order.OrderNumber}: {ticket.Subject}"), cancellationToken);
+                }
+            }
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            var messages = await LoadMessagesAsync(ticket.Id, cancellationToken);
+            return ServiceResult<SupportTicketDetailDto>.Success(
+                MapDetail(ticket, order, messages), "Message added successfully.", StatusCodes.Status201Created);
+        }
+        catch (ArgumentException exception)
+        {
+            return ServiceResult<SupportTicketDetailDto>.Failure(exception.Message, StatusCodes.Status400BadRequest);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return ServiceResult<SupportTicketDetailDto>.Failure(exception.Message, StatusCodes.Status409Conflict);
+        }
+    }
+
+    public async Task<ServiceResult<SupportTicketDetailDto>> AgreeCancellationAsync(Guid ticketId, CancellationToken cancellationToken = default)
+    {
+        var loaded = await LoadVisibleTicketAsync(ticketId, cancellationToken);
+        if (!loaded.Succeeded)
+            return ServiceResult<SupportTicketDetailDto>.Failure(loaded.Message, loaded.StatusCode, loaded.Errors);
+        var (actor, ticket, order) = loaded.Data!;
+
+        if (ticket.Type != SupportTicketType.OrderCancellation || order is null)
+            return ServiceResult<SupportTicketDetailDto>.Failure("Only an order cancellation ticket can be agreed.", StatusCodes.Status409Conflict);
+        if (actor.IsAdmin || ticket.OpenedByUserId == actor.UserId || !OwnsOrder(actor, order))
+            return ServiceResult<SupportTicketDetailDto>.Failure("The other side of the order must agree to the cancellation.", StatusCodes.Status403Forbidden);
+
+        try
+        {
+            ticket.AgreeCancellation(actor.UserId);
+            await _notificationRepository.AddAsync(
+                Notification.CreateNotification(ticket.OpenedByUserId, NotificationType.InApp,
+                    $"The other side agreed to cancel order {order.OrderNumber}."), cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            var messages = await LoadMessagesAsync(ticket.Id, cancellationToken);
+            return ServiceResult<SupportTicketDetailDto>.Success(
+                MapDetail(ticket, order, messages), "Cancellation agreement recorded successfully.");
+        }
+        catch (InvalidOperationException exception)
+        {
+            return ServiceResult<SupportTicketDetailDto>.Failure(exception.Message, StatusCodes.Status409Conflict);
+        }
+    }
+
+    public async Task<ServiceResult<SupportTicketDetailDto>> CloseTicketAsync(Guid ticketId, CancellationToken cancellationToken = default)
+    {
+        var loaded = await LoadVisibleTicketAsync(ticketId, cancellationToken);
+        if (!loaded.Succeeded)
+            return ServiceResult<SupportTicketDetailDto>.Failure(loaded.Message, loaded.StatusCode, loaded.Errors);
+        var (actor, ticket, order) = loaded.Data!;
+
+        var canClose = actor.IsAdmin || ticket.OpenedByUserId == actor.UserId
+            || (actor.IsPharmacyAdmin && await IsPharmacyTicketAsync(actor, ticket, cancellationToken));
+        if (!canClose)
+            return ServiceResult<SupportTicketDetailDto>.Failure("Only the opener or an admin can close this ticket.", StatusCodes.Status403Forbidden);
+
+        try
+        {
+            ticket.Close();
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            var messages = await LoadMessagesAsync(ticket.Id, cancellationToken);
+            return ServiceResult<SupportTicketDetailDto>.Success(
+                MapDetail(ticket, order, messages), "Support ticket closed successfully.");
+        }
+        catch (InvalidOperationException exception)
+        {
+            return ServiceResult<SupportTicketDetailDto>.Failure(exception.Message, StatusCodes.Status409Conflict);
+        }
+    }
+
+    private async Task<ServiceResult<(SupportActor Actor, SupportTicket Ticket, Order? Order)>> LoadVisibleTicketAsync(Guid ticketId, CancellationToken cancellationToken)
+    {
+        var actorResult = await ResolveActorAsync(cancellationToken);
+        if (!actorResult.Succeeded)
+            return ServiceResult<(SupportActor, SupportTicket, Order?)>.Failure(actorResult.Message, actorResult.StatusCode, actorResult.Errors);
+        var actor = actorResult.Data!;
+
+        var ticket = await _ticketRepository.GetByIdAsync(ticketId, cancellationToken);
+        if (ticket is null)
+            return ServiceResult<(SupportActor, SupportTicket, Order?)>.Failure("Support ticket was not found.", StatusCodes.Status404NotFound);
+
+        var order = ticket.OrderId is Guid orderId
+            ? await _orderRepository.GetByIdAsync(orderId, cancellationToken)
+            : null;
+
+        if (!await CanSeeAsync(actor, ticket, order, cancellationToken))
+            return ServiceResult<(SupportActor, SupportTicket, Order?)>.Failure("Support ticket was not found.", StatusCodes.Status404NotFound);
+
+        return ServiceResult<(SupportActor, SupportTicket, Order?)>.Success((actor, ticket, order), string.Empty);
+    }
+
+    private async Task<bool> CanSeeAsync(SupportActor actor, SupportTicket ticket, Order? order, CancellationToken cancellationToken)
+    {
+        if (actor.IsAdmin || ticket.OpenedByUserId == actor.UserId)
+            return true;
+        if (actor.IsPharmacyAdmin && await IsPharmacyTicketAsync(actor, ticket, cancellationToken))
+            return true;
+        return order is not null && OwnsOrder(actor, order);
+    }
+
+    private async Task<bool> IsPharmacyTicketAsync(SupportActor actor, SupportTicket ticket, CancellationToken cancellationToken)
+    {
+        if (actor.PharmacyId is not Guid pharmacyId)
+            return false;
+        var opener = await _employeeRepository.GetByIdAsync(ticket.OpenedByUserId, cancellationToken);
+        return opener is not null && opener.ParentPharmacyId == pharmacyId;
+    }
+
+    private async Task<IReadOnlyList<SupportMessage>> LoadMessagesAsync(Guid ticketId, CancellationToken cancellationToken) =>
+        await _messageRepository.ToListAsync(
+            _messageRepository.Query().Where(message => message.TicketId == ticketId)
+                .OrderBy(message => message.CreatedAt), cancellationToken);
+
     internal async Task<ServiceResult<SupportActor>> ResolveActorAsync(CancellationToken cancellationToken)
     {
         if (_currentUser.UserId is not Guid userId || userId == Guid.Empty)
@@ -174,7 +343,7 @@ public sealed class SupportTicketService : ISupportTicketService
                     return ServiceResult<SupportActor>.Failure(accessResult.Message, accessResult.StatusCode, accessResult.Errors);
                 var access = accessResult.Data!;
                 return ServiceResult<SupportActor>.Success(new SupportActor(
-                    userId, access.IsPharmacyAdmin, access.IsBranchEmployee, false,
+                    userId, access.IsPharmacyAdmin, access.IsBranchEmployee, false, false,
                     access.Pharmacy.Id, access.Branch?.Id, null), string.Empty);
             }
             case UserType.Warehouse:
@@ -185,8 +354,11 @@ public sealed class SupportTicketService : ISupportTicketService
                 if (!warehouse.IsActive || warehouse.ApprovalStatus != ApprovalState.Approved)
                     return ServiceResult<SupportActor>.Failure("Your warehouse must be active and approved to access this resource.", StatusCodes.Status403Forbidden);
                 return ServiceResult<SupportActor>.Success(new SupportActor(
-                    userId, false, false, true, null, null, warehouse.Id), string.Empty);
+                    userId, false, false, true, false, null, null, warehouse.Id), string.Empty);
             }
+            case UserType.Admin:
+                return ServiceResult<SupportActor>.Success(new SupportActor(
+                    userId, false, false, false, true, null, null, null), string.Empty);
             default:
                 return ServiceResult<SupportActor>.Failure("This account cannot open support tickets.", StatusCodes.Status403Forbidden);
         }
