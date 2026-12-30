@@ -84,19 +84,25 @@ namespace Pharmacy_Warehouse_Application.Services
                     Gross(g.Rows) - Discounts(g.Rows) - Returns(g.Rows)))
                 .ToList();
 
-            var report = new SalesReportDto(
-                query.DateFrom, query.DateTo,
-                orders.Count, completed.Count,
-                orders.Count(o => o.Status == OrderStatus.Rejected),
-                orders.Count(o => o.Status == OrderStatus.Canceled),
-                orders.Count(o => o.Status is OrderStatus.New or OrderStatus.Confirmed
+            var report = new SalesReportDto
+            {
+                DateFrom = query.DateFrom,
+                DateTo = query.DateTo,
+                TotalOrders = orders.Count,
+                CompletedOrders = completed.Count,
+                RejectedOrders = orders.Count(o => o.Status == OrderStatus.Rejected),
+                CanceledOrders = orders.Count(o => o.Status == OrderStatus.Canceled),
+                PendingOrders = orders.Count(o => o.Status is OrderStatus.New or OrderStatus.Confirmed
                     or OrderStatus.Processing or OrderStatus.Shipped),
-                Gross(completed), Discounts(completed), Returns(completed),
-                Gross(completed) - Discounts(completed) - Returns(completed),
-                groups,
-                movement.Select(m => new ItemMovementDto(m.Barcode, m.NameAr, m.NameEn,
+                GrossSales = Gross(completed),
+                Discounts = Discounts(completed),
+                ApprovedReturns = Returns(completed),
+                NetSales = Gross(completed) - Discounts(completed) - Returns(completed),
+                Groups = groups,
+                ItemMovement = movement.Select(m => new ItemMovementDto(m.Barcode, m.NameAr, m.NameEn,
                     m.SoldQuantity, m.ReturnedQuantity, m.SoldQuantity - m.ReturnedQuantity,
-                    m.NetAmount)).ToList());
+                    m.NetAmount)).ToList()
+            };
 
             return ServiceResult<SalesReportDto>.Success(report, "Report generated.");
         }

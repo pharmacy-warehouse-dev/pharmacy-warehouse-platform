@@ -192,19 +192,32 @@ namespace Pharmacy_Warehouse_Application.Services
             TotalCount = page.TotalCount
         };
 
-        private static ReturnDto ToDto(ReturnRequest r, Order? order = null) => new(
-            r.Id, r.OrderId, (order ?? r.Order).OrderNumber, r.PharmacyId,
-            r.Pharmacy?.Name ?? order?.Pharmacy.Name ?? string.Empty, r.BranchId, r.WarehouseId,
-            r.Warehouse?.Name ?? order?.Warehouse.Name ?? string.Empty, r.Reason, r.Status, r.TotalAmount,
-            r.ResponseDueAt, r.RespondedAt, r.RejectionReason, r.CreatedAt,
-            r.Status == ReturnStatus.Pending && r.ResponseDueAt < DateTime.UtcNow,
-            r.Items.Select(i =>
+        private static ReturnDto ToDto(ReturnRequest r, Order? order = null) => new()
+        {
+            Id = r.Id,
+            OrderId = r.OrderId,
+            OrderNumber = (order ?? r.Order).OrderNumber,
+            PharmacyId = r.PharmacyId,
+            PharmacyName = r.Pharmacy?.Name ?? order?.Pharmacy.Name ?? string.Empty,
+            BranchId = r.BranchId,
+            WarehouseId = r.WarehouseId,
+            WarehouseName = r.Warehouse?.Name ?? order?.Warehouse.Name ?? string.Empty,
+            Reason = r.Reason,
+            Status = r.Status,
+            ReturnAmount = r.TotalAmount,
+            ResponseDueAt = r.ResponseDueAt,
+            RespondedAt = r.RespondedAt,
+            RejectionReason = r.RejectionReason,
+            CreatedAt = r.CreatedAt,
+            IsOverdue = r.Status == ReturnStatus.Pending && r.ResponseDueAt < DateTime.UtcNow,
+            Items = r.Items.Select(i =>
             {
                 var snapshot = i.OrderItem ?? order?.Items.FirstOrDefault(o => o.Id == i.OrderItemId);
                 return new ReturnItemDto(i.Id, i.OrderItemId,
                     snapshot?.BarcodeSnapshot ?? string.Empty,
                     snapshot?.NameArSnapshot ?? string.Empty,
                     snapshot?.NameEnSnapshot, i.Quantity, i.UnitPrice, i.LineTotal);
-            }).ToList());
+            }).ToList()
+        };
     }
 }

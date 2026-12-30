@@ -87,9 +87,19 @@ namespace Pharmacy_Warehouse_Application.Services
                 "Ratings retrieved.");
         }
 
-        internal static RatingDto ToDto(WarehouseRating r, Order? order = null) => new(
-            r.Id, r.OrderId, (order ?? r.Order).OrderNumber, r.PharmacyId,
-            r.Pharmacy?.Name ?? order?.Pharmacy.Name ?? string.Empty,
-            r.DeliverySpeed, r.QuantityAccuracy, r.Price, r.AverageRating, r.Comment, r.CreatedAt);
+        internal static RatingDto ToDto(WarehouseRating r, Order? order = null) => new()
+        {
+            Id = r.Id,
+            OrderId = r.OrderId,
+            OrderNumber = (order ?? r.Order).OrderNumber,
+            PharmacyId = r.PharmacyId,
+            PharmacyName = r.Pharmacy?.Name ?? order?.Pharmacy.Name ?? string.Empty,
+            DeliverySpeed = r.DeliverySpeed,
+            QuantityAccuracy = r.QuantityAccuracy,
+            Price = r.Price,
+            AverageRating = r.AverageRating,
+            Comment = r.Comment,
+            CreatedAt = r.CreatedAt
+        };
     }
 }

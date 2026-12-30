@@ -66,10 +66,23 @@ namespace Pharmacy_Warehouse_Application.Services
             var page = await _commissions.ListAsync(query, ct);
             var mapped = new PagedResponse<CommissionDto>
             {
-                Items = page.Items.Select(c => new CommissionDto(c.Id, c.OrderId, c.Order.OrderNumber,
-                    c.WarehouseId, c.Warehouse.Name, c.OrderAmount, c.DiscountAmount, c.ReturnAmount,
-                    c.NetAmount, c.CommissionRateSnapshot, c.CommissionAmount, c.Status,
-                    c.CreatedAt, c.UpdatedAt)).ToList(),
+                Items = page.Items.Select(c => new CommissionDto
+                {
+                    Id = c.Id,
+                    OrderId = c.OrderId,
+                    OrderNumber = c.Order.OrderNumber,
+                    WarehouseId = c.WarehouseId,
+                    WarehouseName = c.Warehouse.Name,
+                    OrderAmount = c.OrderAmount,
+                    DiscountAmount = c.DiscountAmount,
+                    ReturnAmount = c.ReturnAmount,
+                    NetAmount = c.NetAmount,
+                    CommissionRate = c.CommissionRateSnapshot,
+                    CommissionAmount = c.CommissionAmount,
+                    Status = c.Status,
+                    CreatedAt = c.CreatedAt,
+                    UpdatedAt = c.UpdatedAt
+                }).ToList(),
                 PageNumber = page.PageNumber,
                 PageSize = page.PageSize,
                 TotalCount = page.TotalCount

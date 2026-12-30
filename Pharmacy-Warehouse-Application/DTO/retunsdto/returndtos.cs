@@ -46,11 +46,26 @@ namespace Pharmacy_Warehouse_Application.DTO.retunsdto
     public sealed record ReturnItemDto(Guid Id, Guid OrderItemId, string Barcode, string NameAr,
         string? NameEn, int Quantity, decimal UnitPrice, decimal LineTotal);
 
-    public sealed record ReturnDto(Guid Id, Guid OrderId, string OrderNumber, Guid PharmacyId,
-        string PharmacyName, Guid? BranchId, Guid WarehouseId, string WarehouseName,
-        string Reason, ReturnStatus Status, decimal ReturnAmount, DateTime ResponseDueAt,
-        DateTime? RespondedAt, string? RejectionReason, DateTime CreatedAt, bool IsOverdue,
-        IReadOnlyList<ReturnItemDto> Items);
+    public sealed class ReturnDto
+    {
+        public Guid Id { get; init; }
+        public Guid OrderId { get; init; }
+        public string OrderNumber { get; init; }
+        public Guid PharmacyId { get; init; }
+        public string PharmacyName { get; init; }
+        public Guid? BranchId { get; init; }
+        public Guid WarehouseId { get; init; }
+        public string WarehouseName { get; init; }
+        public string Reason { get; init; }
+        public ReturnStatus Status { get; init; }
+        public decimal ReturnAmount { get; init; }
+        public DateTime ResponseDueAt { get; init; }
+        public DateTime? RespondedAt { get; init; }
+        public string? RejectionReason { get; init; }
+        public DateTime CreatedAt { get; init; }
+        public bool IsOverdue { get; init; }
+        public IReadOnlyList<ReturnItemDto> Items { get; init; }
+    }
 
     public sealed class CreateRatingDto
     {
@@ -70,9 +85,20 @@ namespace Pharmacy_Warehouse_Application.DTO.retunsdto
         [Range(1, 100)] public int PageSize { get; init; } = 20;
     }
 
-    public sealed record RatingDto(Guid Id, Guid OrderId, string OrderNumber, Guid PharmacyId,
-        string PharmacyName, int DeliverySpeed, int QuantityAccuracy, int Price,
-        decimal AverageRating, string? Comment, DateTime CreatedAt);
+    public sealed class RatingDto
+    {
+        public Guid Id { get; init; }
+        public Guid OrderId { get; init; }
+        public string OrderNumber { get; init; }
+        public Guid PharmacyId { get; init; }
+        public string PharmacyName { get; init; }
+        public int DeliverySpeed { get; init; }
+        public int QuantityAccuracy { get; init; }
+        public int Price { get; init; }
+        public decimal AverageRating { get; init; }
+        public string? Comment { get; init; }
+        public DateTime CreatedAt { get; init; }
+    }
 
     public sealed record WarehouseRatingsDto(int TotalRatings, decimal AverageDeliverySpeed,
         decimal AverageQuantityAccuracy, decimal AveragePrice, decimal OverallAverage,
@@ -89,10 +115,23 @@ namespace Pharmacy_Warehouse_Application.DTO.retunsdto
         [Range(1, 100)] public int PageSize { get; init; } = 20;
     }
 
-    public sealed record CommissionDto(Guid Id, Guid OrderId, string OrderNumber, Guid WarehouseId,
-        string WarehouseName, decimal OrderAmount, decimal DiscountAmount, decimal ReturnAmount,
-        decimal NetAmount, decimal CommissionRate, decimal CommissionAmount,
-        CommissionStatus Status, DateTime CreatedAt, DateTime UpdatedAt);
+    public sealed class CommissionDto
+    {
+        public Guid Id { get; init; }
+        public Guid OrderId { get; init; }
+        public string OrderNumber { get; init; }
+        public Guid WarehouseId { get; init; }
+        public string WarehouseName { get; init; }
+        public decimal OrderAmount { get; init; }
+        public decimal DiscountAmount { get; init; }
+        public decimal ReturnAmount { get; init; }
+        public decimal NetAmount { get; init; }
+        public decimal CommissionRate { get; init; }
+        public decimal CommissionAmount { get; init; }
+        public CommissionStatus Status { get; init; }
+        public DateTime CreatedAt { get; init; }
+        public DateTime UpdatedAt { get; init; }
+    }
 
     public sealed class ReportQuery
     {
@@ -110,10 +149,22 @@ namespace Pharmacy_Warehouse_Application.DTO.retunsdto
     public sealed record ItemMovementDto(string Barcode, string NameAr, string? NameEn,
         int SoldQuantity, int ReturnedQuantity, int NetQuantity, decimal NetAmount);
 
-    public sealed record SalesReportDto(DateTime? DateFrom, DateTime? DateTo, int TotalOrders,
-        int CompletedOrders, int RejectedOrders, int CanceledOrders, int PendingOrders,
-        decimal GrossSales, decimal Discounts, decimal ApprovedReturns, decimal NetSales,
-        IReadOnlyList<ReportGroupDto> Groups, IReadOnlyList<ItemMovementDto> ItemMovement);
+    public sealed class SalesReportDto
+    {
+        public DateTime? DateFrom { get; init; }
+        public DateTime? DateTo { get; init; }
+        public int TotalOrders { get; init; }
+        public int CompletedOrders { get; init; }
+        public int RejectedOrders { get; init; }
+        public int CanceledOrders { get; init; }
+        public int PendingOrders { get; init; }
+        public decimal GrossSales { get; init; }
+        public decimal Discounts { get; init; }
+        public decimal ApprovedReturns { get; init; }
+        public decimal NetSales { get; init; }
+        public IReadOnlyList<ReportGroupDto> Groups { get; init; }
+        public IReadOnlyList<ItemMovementDto> ItemMovement { get; init; }
+    }
 
     public sealed record ReportFileDto(byte[] Content, string ContentType, string FileName);
 
