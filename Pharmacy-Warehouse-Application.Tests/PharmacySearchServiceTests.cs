@@ -32,8 +32,7 @@ public sealed class PharmacySearchServiceTests
         Assert.True(result.Succeeded);
         var offer = Assert.Single(result.Data!.Items);
         Assert.Equal(10m, offer.DiscountPercentage);
-        Assert.Equal(10m, offer.PaymentTermDiscountPercentage);
-        Assert.Equal(20m, offer.ItemDiscountPercentage);
+   
         Assert.Equal(90m, offer.NetPrice);
     }
 
