@@ -58,6 +58,7 @@ namespace Pharmacy_Warehouse_Application.Services
                 var rating = new WarehouseRating(order.Id, order.PharmacyId, order.BranchId,
                     order.WarehouseId, dto.DeliverySpeed, dto.QuantityAccuracy, dto.Price, dto.Comment);
                 await _ratings.AddAsync(rating, token);
+                await _unitOfWork.SaveChangesAsync(token);
                 return ServiceResult<RatingDto>.Success(ToDto(rating, order), "Rating submitted.", 201);
             }, result => result.Succeeded, ct);
         }

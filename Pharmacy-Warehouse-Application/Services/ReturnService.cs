@@ -89,6 +89,8 @@ namespace Pharmacy_Warehouse_Application.Services
                     order.WarehouseId, NotificationType.InApp,
                     $"New return request for order {order.OrderNumber}. Please respond within 48 hours."), token);
 
+                await _unitOfWork.SaveChangesAsync(token);
+
                 return ServiceResult<ReturnDto>.Success(ToDto(request, order), "Return request created.", 201);
             }, result => result.Succeeded, ct);
         }
@@ -140,6 +142,8 @@ namespace Pharmacy_Warehouse_Application.Services
                     request.PharmacyId, NotificationType.InApp,
                     $"Your return request for order {request.Order.OrderNumber} was approved."), token);
 
+                await _unitOfWork.SaveChangesAsync(token);
+
                 return ServiceResult<ReturnDto>.Success(ToDto(request), "Return approved.");
             }, result => result.Succeeded, ct);
         }
@@ -163,6 +167,8 @@ namespace Pharmacy_Warehouse_Application.Services
                 await _returns.AddNotificationAsync(Notification.CreateNotification(
                     request.PharmacyId, NotificationType.InApp,
                     $"Your return request for order {request.Order.OrderNumber} was rejected: {dto.Reason}"), token);
+
+                await _unitOfWork.SaveChangesAsync(token);
 
                 return ServiceResult<ReturnDto>.Success(ToDto(request), "Return rejected.");
             }, result => result.Succeeded, ct);
