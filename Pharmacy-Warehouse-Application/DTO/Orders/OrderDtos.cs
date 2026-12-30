@@ -62,3 +62,48 @@ public sealed class OrderItemDto
     public decimal NetUnitPrice { get; init; }
     public decimal LineTotal { get; init; }
 }
+
+public sealed class OrderListQuery
+{
+    public OrderStatus? Status { get; init; }
+    public Guid? WarehouseId { get; init; }
+    public DateTime? FromDate { get; init; }
+    public DateTime? ToDate { get; init; }
+
+    [Range(1, int.MaxValue)]
+    public int PageNumber { get; init; } = 1;
+
+    [Range(1, 100)]
+    public int PageSize { get; init; } = 20;
+}
+
+public sealed class OrderDetailDto
+{
+    public Guid Id { get; init; }
+    public string OrderNumber { get; init; }
+    public Guid PharmacyId { get; init; }
+    public Guid? BranchId { get; init; }
+    public Guid WarehouseId { get; init; }
+    public string WarehouseName { get; init; }
+    public OrderStatus Status { get; init; }
+    public PaymentTerm PaymentTerm { get; init; }
+    public decimal Subtotal { get; init; }
+    public decimal DiscountTotal { get; init; }
+    public decimal Total { get; init; }
+    public decimal MinOrderAmountSnapshot { get; init; }
+    public bool HasPendingModification { get; init; }
+    public string? RejectionReason { get; init; }
+    public DateTime PlacedAt { get; init; }
+    public DateTime? AcceptedAt { get; init; }
+    public DateTime? CompletedAt { get; init; }
+    public IReadOnlyList<OrderItemDto> Items { get; init; }
+    public IReadOnlyList<OrderStatusHistoryDto> History { get; init; }
+}
+
+public sealed class OrderStatusHistoryDto
+{
+    public OrderStatus? FromStatus { get; init; }
+    public OrderStatus ToStatus { get; init; }
+    public string? Note { get; init; }
+    public DateTime CreatedAt { get; init; }
+}

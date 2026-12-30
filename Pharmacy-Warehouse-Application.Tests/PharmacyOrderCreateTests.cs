@@ -134,7 +134,8 @@ public sealed class PharmacyOrderCreateTests
         return new PharmacyOrderService(_pharmacyAccess.Object, _cartService.Object,
             CreateRepository(_orders, order => order.Id), CreateRepository(_orderItems, item => item.Id),
             CreateRepository(_history, entry => entry.Id), CreateRepository(_cartItems, item => item.Id),
-            CreateRepository(_notifications, notification => notification.Id), _unitOfWork.Object);
+            CreateRepository(_notifications, notification => notification.Id),
+            CreateRepository(new List<Warehouse>(), warehouse => warehouse.Id), _unitOfWork.Object);
     }
 
     private void SetupCheck(params CartWarehouseGroupDto[] groups)

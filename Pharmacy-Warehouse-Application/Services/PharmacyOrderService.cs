@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Pharmacy_Warehouse_Application.Common;
 using Pharmacy_Warehouse_Application.DTO.Orders;
 using Pharmacy_Warehouse_Application.DTO.Pharmacy;
+using Pharmacy_Warehouse_Application.DTO.shared;
 using Pharmacy_Warehouse_Application.Interfaces.orders;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.pharmacy;
@@ -24,12 +25,14 @@ public sealed class PharmacyOrderService : IPharmacyOrderService
     private readonly ICancellableRepository<OrderStatusHistory> _historyRepository;
     private readonly ICancellableRepository<CartItem> _cartItemRepository;
     private readonly ICancellableRepository<Notification> _notificationRepository;
+    private readonly ICancellableRepository<Warehouse> _warehouseRepository;
     private readonly ICancellableUnitOfWork _unitOfWork;
 
     public PharmacyOrderService(IPharmacyAccessService pharmacyAccess, IPharmacyCartService cartService,
         ICancellableRepository<Order> orderRepository, ICancellableRepository<OrderItem> orderItemRepository,
         ICancellableRepository<OrderStatusHistory> historyRepository, ICancellableRepository<CartItem> cartItemRepository,
-        ICancellableRepository<Notification> notificationRepository, ICancellableUnitOfWork unitOfWork)
+        ICancellableRepository<Notification> notificationRepository, ICancellableRepository<Warehouse> warehouseRepository,
+        ICancellableUnitOfWork unitOfWork)
     {
         _pharmacyAccess = pharmacyAccess;
         _cartService = cartService;
@@ -38,6 +41,7 @@ public sealed class PharmacyOrderService : IPharmacyOrderService
         _historyRepository = historyRepository;
         _cartItemRepository = cartItemRepository;
         _notificationRepository = notificationRepository;
+        _warehouseRepository = warehouseRepository;
         _unitOfWork = unitOfWork;
     }
 
@@ -147,6 +151,208 @@ public sealed class PharmacyOrderService : IPharmacyOrderService
                 "The cart could not be saved because its data changed. Refresh and try again.",
                 StatusCodes.Status409Conflict);
         }
+    }
+
+    public async Task<ServiceResult<PagedResponse<OrderSummaryDto>>> GetOrdersAsync(OrderListQuery query, CancellationToken cancellationToken = default)
+    {
+        query ??= new OrderListQuery();
+        if (query.PageNumber < 1 || query.PageSize is < 1 or > 100)
+            return ServiceResult<PagedResponse<OrderSummaryDto>>.Failure("Page number must be at least 1 and page size between 1 and 100.", StatusCodes.Status400BadRequest);
+        if (query.Status is not null && !Enum.IsDefined(query.Status.Value))
+            return ServiceResult<PagedResponse<OrderSummaryDto>>.Failure("Status is not valid.", StatusCodes.Status400BadRequest);
+
+        var accessResult = await _pharmacyAccess.GetCurrentAsync(requireOperating: true, cancellationToken);
+        if (!accessResult.Succeeded)
+            return ServiceResult<PagedResponse<OrderSummaryDto>>.Failure(accessResult.Message, accessResult.StatusCode, accessResult.Errors);
+
+        var access = accessResult.Data!;
+        var ordersQuery = _orderRepository.Query().Where(order => order.PharmacyId == access.Pharmacy.Id);
+        if (access.IsBranchEmployee)
+        {
+            if (access.Branch is null)
+                return ServiceResult<PagedResponse<OrderSummaryDto>>.Failure("Your branch must be active and approved to access this resource.", StatusCodes.Status403Forbidden);
+            ordersQuery = ordersQuery.Where(order => order.BranchId == access.Branch.Id);
+        }
+        if (query.Status is not null)
+            ordersQuery = ordersQuery.Where(order => order.Status == query.Status.Value);
+        if (query.WarehouseId is not null)
+            ordersQuery = ordersQuery.Where(order => order.WarehouseId == query.WarehouseId.Value);
+        if (query.FromDate is not null)
+            ordersQuery = ordersQuery.Where(order => order.PlacedAt >= query.FromDate.Value);
+        if (query.ToDate is not null)
+            ordersQuery = ordersQuery.Where(order => order.PlacedAt <= query.ToDate.Value);
+
+        var all = await _orderRepository.ToListAsync(
+            ordersQuery.OrderByDescending(order => order.PlacedAt).ThenByDescending(order => order.Sequence), cancellationToken);
+        var page = all.Skip((query.PageNumber - 1) * query.PageSize).Take(query.PageSize).ToList();
+
+        var warehouseNames = await LoadWarehouseNamesAsync(page.Select(order => order.WarehouseId), cancellationToken);
+        var itemsByOrder = await LoadItemsByOrderAsync(page.Select(order => order.Id), cancellationToken);
+        foreach (var order in page)
+            AttachItems(order, itemsByOrder);
+
+        return ServiceResult<PagedResponse<OrderSummaryDto>>.Success(new PagedResponse<OrderSummaryDto>
+        {
+            Items = page.Select(order => MapOrder(order, warehouseNames.GetValueOrDefault(order.WarehouseId, string.Empty))).ToList(),
+            PageNumber = query.PageNumber,
+            PageSize = query.PageSize,
+            TotalCount = all.Count
+        }, "Orders retrieved successfully.");
+    }
+
+    public async Task<ServiceResult<OrderDetailDto>> GetOrderAsync(Guid orderId, CancellationToken cancellationToken = default)
+    {
+        var loaded = await LoadOwnOrderAsync(orderId, cancellationToken);
+        if (!loaded.Succeeded)
+            return ServiceResult<OrderDetailDto>.Failure(loaded.Message, loaded.StatusCode, loaded.Errors);
+
+        var (access, order) = loaded.Data!;
+        return ServiceResult<OrderDetailDto>.Success(await BuildDetailAsync(order, cancellationToken), "Order retrieved successfully.");
+    }
+
+    public async Task<ServiceResult<OrderDetailDto>> ApproveModificationAsync(Guid orderId, CancellationToken cancellationToken = default)
+    {
+        var loaded = await LoadOwnOrderAsync(orderId, cancellationToken);
+        if (!loaded.Succeeded)
+            return ServiceResult<OrderDetailDto>.Failure(loaded.Message, loaded.StatusCode, loaded.Errors);
+
+        var (access, order) = loaded.Data!;
+        if (!access.IsPharmacyAdmin)
+            return ServiceResult<OrderDetailDto>.Failure("Only the pharmacy admin can approve a quantity modification.", StatusCodes.Status403Forbidden);
+
+        return await TransitionAsync(access, order, () => order.ApproveModification(),
+            "Quantity modification approved.", $"Quantity modification approved for order {order.OrderNumber}.", cancellationToken);
+    }
+
+    public async Task<ServiceResult<OrderDetailDto>> RejectModificationAsync(Guid orderId, CancellationToken cancellationToken = default)
+    {
+        var loaded = await LoadOwnOrderAsync(orderId, cancellationToken);
+        if (!loaded.Succeeded)
+            return ServiceResult<OrderDetailDto>.Failure(loaded.Message, loaded.StatusCode, loaded.Errors);
+
+        var (access, order) = loaded.Data!;
+        if (!access.IsPharmacyAdmin)
+            return ServiceResult<OrderDetailDto>.Failure("Only the pharmacy admin can reject a quantity modification.", StatusCodes.Status403Forbidden);
+
+        return await TransitionAsync(access, order, () => order.RejectModification(),
+            "Quantity modification rejected.", $"Quantity modification rejected for order {order.OrderNumber}. Accept the original quantities or reject with a reason.", cancellationToken);
+    }
+
+    public async Task<ServiceResult<OrderDetailDto>> ConfirmReceiptAsync(Guid orderId, CancellationToken cancellationToken = default)
+    {
+        var loaded = await LoadOwnOrderAsync(orderId, cancellationToken);
+        if (!loaded.Succeeded)
+            return ServiceResult<OrderDetailDto>.Failure(loaded.Message, loaded.StatusCode, loaded.Errors);
+
+        var (access, order) = loaded.Data!;
+        return await TransitionAsync(access, order, () => order.Complete(),
+            "Receipt confirmed.", $"Receipt confirmed for order {order.OrderNumber}.", cancellationToken);
+    }
+
+    private async Task<ServiceResult<OrderDetailDto>> TransitionAsync(PharmacyAccessContext access, Order order, Action transition,
+        string successMessage, string warehouseNotification, CancellationToken cancellationToken)
+    {
+        var fromStatus = order.Status;
+        try
+        {
+            transition();
+            await _historyRepository.AddAsync(
+                new OrderStatusHistory(order.Id, fromStatus, order.Status, access.UserId, successMessage), cancellationToken);
+            await _notificationRepository.AddAsync(
+                Notification.CreateNotification(order.WarehouseId, NotificationType.InApp, warehouseNotification), cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return ServiceResult<OrderDetailDto>.Success(await BuildDetailAsync(order, cancellationToken), successMessage);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return ServiceResult<OrderDetailDto>.Failure(exception.Message, StatusCodes.Status409Conflict);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return ServiceResult<OrderDetailDto>.Failure(
+                "The order could not be saved because its data changed. Refresh and try again.", StatusCodes.Status409Conflict);
+        }
+    }
+
+    private async Task<ServiceResult<(PharmacyAccessContext Access, Order Order)>> LoadOwnOrderAsync(Guid orderId, CancellationToken cancellationToken)
+    {
+        if (orderId == Guid.Empty)
+            return ServiceResult<(PharmacyAccessContext, Order)>.Failure("Order was not found.", StatusCodes.Status404NotFound);
+
+        var accessResult = await _pharmacyAccess.GetCurrentAsync(requireOperating: true, cancellationToken);
+        if (!accessResult.Succeeded)
+            return ServiceResult<(PharmacyAccessContext, Order)>.Failure(accessResult.Message, accessResult.StatusCode, accessResult.Errors);
+
+        var access = accessResult.Data!;
+        var order = await _orderRepository.GetByIdAsync(orderId, cancellationToken);
+        if (order is null || order.PharmacyId != access.Pharmacy.Id
+            || (access.IsBranchEmployee && order.BranchId != access.Branch?.Id))
+            return ServiceResult<(PharmacyAccessContext, Order)>.Failure("Order was not found.", StatusCodes.Status404NotFound);
+
+        var itemsByOrder = await LoadItemsByOrderAsync([order.Id], cancellationToken);
+        AttachItems(order, itemsByOrder);
+        return ServiceResult<(PharmacyAccessContext, Order)>.Success((access, order), string.Empty);
+    }
+
+    private async Task<OrderDetailDto> BuildDetailAsync(Order order, CancellationToken cancellationToken)
+    {
+        var warehouseNames = await LoadWarehouseNamesAsync([order.WarehouseId], cancellationToken);
+        var history = await _historyRepository.ToListAsync(
+            _historyRepository.Query().Where(entry => entry.OrderId == order.Id).OrderBy(entry => entry.CreatedAt), cancellationToken);
+        var summary = MapOrder(order, warehouseNames.GetValueOrDefault(order.WarehouseId, string.Empty));
+
+        return new OrderDetailDto
+        {
+            Id = summary.Id,
+            OrderNumber = summary.OrderNumber,
+            PharmacyId = summary.PharmacyId,
+            BranchId = summary.BranchId,
+            WarehouseId = summary.WarehouseId,
+            WarehouseName = summary.WarehouseName,
+            Status = summary.Status,
+            PaymentTerm = summary.PaymentTerm,
+            Subtotal = summary.Subtotal,
+            DiscountTotal = summary.DiscountTotal,
+            Total = summary.Total,
+            MinOrderAmountSnapshot = order.MinOrderAmountSnapshot,
+            HasPendingModification = summary.HasPendingModification,
+            RejectionReason = order.RejectionReason,
+            PlacedAt = summary.PlacedAt,
+            AcceptedAt = order.AcceptedAt,
+            CompletedAt = order.CompletedAt,
+            Items = summary.Items,
+            History = history.Select(entry => new OrderStatusHistoryDto
+            {
+                FromStatus = entry.FromStatus,
+                ToStatus = entry.ToStatus,
+                Note = entry.Note,
+                CreatedAt = entry.CreatedAt
+            }).ToList()
+        };
+    }
+
+    private async Task<Dictionary<Guid, string>> LoadWarehouseNamesAsync(IEnumerable<Guid> warehouseIds, CancellationToken cancellationToken)
+    {
+        var ids = warehouseIds.Distinct().ToList();
+        var warehouses = await _warehouseRepository.ToListAsync(
+            _warehouseRepository.Query().Where(warehouse => ids.Contains(warehouse.Id)), cancellationToken);
+        return warehouses.ToDictionary(warehouse => warehouse.Id, warehouse => warehouse.Name);
+    }
+
+    private async Task<Dictionary<Guid, List<OrderItem>>> LoadItemsByOrderAsync(IEnumerable<Guid> orderIds, CancellationToken cancellationToken)
+    {
+        var ids = orderIds.Distinct().ToList();
+        var items = await _orderItemRepository.ToListAsync(
+            _orderItemRepository.Query().Where(item => ids.Contains(item.OrderId)).OrderBy(item => item.CreatedAt), cancellationToken);
+        return items.GroupBy(item => item.OrderId).ToDictionary(group => group.Key, group => group.ToList());
+    }
+
+    private static void AttachItems(Order order, Dictionary<Guid, List<OrderItem>> itemsByOrder)
+    {
+        if (order.Items.Count > 0 || !itemsByOrder.TryGetValue(order.Id, out var items))
+            return;
+        foreach (var item in items)
+            order.Items.Add(item);
     }
 
     internal static OrderSummaryDto MapOrder(Order order, string warehouseName) =>
