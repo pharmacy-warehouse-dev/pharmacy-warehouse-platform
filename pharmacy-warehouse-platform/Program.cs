@@ -119,6 +119,8 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddScoped<IPharmacyAccessService, PharmacyAccessService>();
             builder.Services.AddScoped<IPharmacyBranchService, PharmacyBranchService>();
             builder.Services.AddScoped<IPharmacyBranchEmployeeService, PharmacyBranchEmployeeService>();
+            builder.Services.AddScoped<IPharmacyWarehouseService, PharmacyWarehouseService>();
+            builder.Services.AddScoped<IPharmacyCartService, PharmacyCartService>();
             builder.Services.AddScoped<
                 IPrescriptionRequestExpirationService,
                 PrescriptionRequestExpirationService>();
@@ -152,8 +154,6 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddHostedService<PrescriptionRequestExpirationWorker>();
             builder.Services.AddScoped<IAdminDrugRepository, AdminDrugRepository>();
             builder.Services.AddScoped<IAdminDrugService, AdminDrugService>();
-            builder.Services.AddScoped<IAgentCatalogueRepository, AgentCatalogueRepository>();
-            builder.Services.AddScoped<IAgentCatalogueSyncService, AgentCatalogueSyncService>();
             builder.Services.AddScoped<IAgentCatalogueRepository, AgentCatalogueRepository>();
             builder.Services.AddScoped<IAgentCatalogueSyncService, AgentCatalogueSyncService>();
             builder.Services.AddScoped<IAdminWarehouseControlService, AdminWarehouseControlService>();

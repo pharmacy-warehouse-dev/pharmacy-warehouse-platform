@@ -31,7 +31,9 @@ namespace Pharmacy_Warehouse_Application.DTO.drugs
         [Range(typeof(decimal), "0", "100")]
         public decimal DiscountPercentage { get; init; }
 
-        // Full replacement set: ingredients not listed are unlinked.
+        // Null keeps the current ingredients; a sent list replaces
+        // the set, so ingredients not listed are unlinked and an
+        // empty list clears them.
         [MaxLength(50)]
         public IReadOnlyList<DrugIngredientInputDto>? ActiveIngredients { get; init; }
     }

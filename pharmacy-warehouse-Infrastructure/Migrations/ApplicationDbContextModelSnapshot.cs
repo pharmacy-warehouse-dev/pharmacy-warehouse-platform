@@ -236,6 +236,77 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.ToTable("AdminAuditLogs", (string)null);
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Cart", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("PaymentTerm")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("PharmacyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Carts_BranchId")
+                        .HasFilter("\"BranchId\" IS NOT NULL");
+
+                    b.HasIndex("PharmacyId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Carts_PharmacyId_NoBranch")
+                        .HasFilter("\"BranchId\" IS NULL");
+
+                    b.ToTable("Carts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Carts_PaymentTerm", "\"PaymentTerm\" IN (1, 2, 3, 4, 5)");
+                        });
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.CartItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CartId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WarehouseItemId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WarehouseItemId");
+
+                    b.HasIndex("CartId", "WarehouseItemId")
+                        .IsUnique();
+
+                    b.ToTable("CartItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CartItems_Quantity", "\"Quantity\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.ConnectionEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -310,9 +381,6 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<decimal>("Price")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
-
-                    b.Property<decimal>("Quantity")
-                        .HasColumnType("numeric");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1244,7 +1312,8 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .HasColumnType("geometry(Polygon,4326)");
 
                     b.Property<string>("RejectionReason")
-                        .HasColumnType("text");
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<DateTimeOffset?>("ReviewedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1263,7 +1332,10 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                     b.HasIndex("ReviewedByAdminId");
 
-                    b.HasIndex("WarehouseId");
+                    b.HasIndex("WarehouseId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_WarehouseServiceAreas_WarehouseId_Active")
+                        .HasFilter("\"IsActive\" = true");
 
                     b.ToTable("WarehouseServiceAreas", null, t =>
                         {
@@ -1383,6 +1455,11 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Pharmacy", b =>
                 {
                     b.HasBaseType("pharmacy_warehouse_Domain.Models.User");
+
+                    b.Property<bool>("CreditEligible")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("DeactivationReason")
                         .HasMaxLength(1000)
@@ -1514,7 +1591,7 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<bool>("CanReceiveOrders")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
-                        .HasDefaultValue(true);
+                        .HasDefaultValue(false);
 
                     b.Property<decimal>("CommissionPercentage")
                         .HasPrecision(5, 2)
@@ -1571,7 +1648,7 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<bool>("SearchVisible")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
-                        .HasDefaultValue(true);
+                        .HasDefaultValue(false);
 
                     b.Property<string>("WhatsappPhone")
                         .IsRequired()
@@ -1689,6 +1766,43 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .HasForeignKey("ActorAdminId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Cart", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.PharmacyBranch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Pharmacy", "Pharmacy")
+                        .WithMany()
+                        .HasForeignKey("PharmacyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("Pharmacy");
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.CartItem", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Cart", "Cart")
+                        .WithMany("Items")
+                        .HasForeignKey("CartId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.WarehouseItem", "WarehouseItem")
+                        .WithMany()
+                        .HasForeignKey("WarehouseItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Cart");
+
+                    b.Navigation("WarehouseItem");
                 });
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.ConnectionEvent", b =>
@@ -1878,7 +1992,7 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.HasOne("pharmacy_warehouse_Domain.Models.Warehouse", "Warehouse")
                         .WithMany("Items")
                         .HasForeignKey("WarehouseId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("LastSyncLog");
@@ -1974,6 +2088,11 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.ActiveIngredient", b =>
                 {
                     b.Navigation("DrugActiveIngredients");
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Cart", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Drug", b =>

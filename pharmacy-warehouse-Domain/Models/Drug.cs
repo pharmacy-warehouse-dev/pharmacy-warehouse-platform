@@ -53,8 +53,6 @@ namespace pharmacy_warehouse_Domain.Models
 
         public string? Description { get; private set; }
 
-        public decimal Quantity { get; private set; }
-
         public DateOnly? ExpiryDate { get; private set; }
 
         public decimal Price { get; private set; }

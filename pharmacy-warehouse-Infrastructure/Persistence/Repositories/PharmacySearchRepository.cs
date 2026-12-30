@@ -50,11 +50,13 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
             string? barcode,
             CancellationToken cancellationToken = default)
         {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var query = _db.WarehouseItems
                 .AsNoTracking()
                 .Where(x => warehouseIds.Contains(x.WarehouseId)
                     && x.Status == WarehouseItemStatus.Active
-                    && x.QuantityOnHand > 0);
+                    && x.QuantityOnHand > 0
+                    && (x.ExpiryDate == null || x.ExpiryDate >= today));
 
             if (!string.IsNullOrEmpty(barcode))
             {
@@ -81,12 +83,16 @@ namespace pharmacy_warehouse_Infrastructure.Persistence.Repositories
             IReadOnlyCollection<Guid> warehouseIds,
             string barcode,
             CancellationToken cancellationToken = default)
-            => await _db.WarehouseItems
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            return await _db.WarehouseItems
                 .AsNoTracking()
                 .Where(x => warehouseIds.Contains(x.WarehouseId)
                     && x.Barcode == barcode
                     && x.Status == WarehouseItemStatus.Active
-                    && x.QuantityOnHand > 0)
+                    && x.QuantityOnHand > 0
+                    && (x.ExpiryDate == null || x.ExpiryDate >= today))
                 .ToListAsync(cancellationToken);
+        }
     }
 }

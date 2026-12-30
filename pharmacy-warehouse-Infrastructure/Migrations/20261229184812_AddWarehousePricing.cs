@@ -6,25 +6,11 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace pharmacy_warehouse_Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class pricing : Migration
+    public partial class AddWarehousePricing : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropForeignKey(
-                name: "FK_WarehouseItems_AspNetUsers_WarehouseId",
-                table: "WarehouseItems");
-
-            migrationBuilder.AlterColumn<decimal>(
-                name: "Quantity",
-                table: "Drugs",
-                type: "numeric",
-                nullable: false,
-                oldClrType: typeof(decimal),
-                oldType: "numeric(18,3)",
-                oldPrecision: 18,
-                oldScale: 3);
-
             migrationBuilder.CreateTable(
                 name: "WarehousePricings",
                 columns: table => new
@@ -56,43 +42,13 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                 table: "WarehousePricings",
                 column: "WarehouseId",
                 unique: true);
-
-            migrationBuilder.AddForeignKey(
-                name: "FK_WarehouseItems_AspNetUsers_WarehouseId",
-                table: "WarehouseItems",
-                column: "WarehouseId",
-                principalTable: "AspNetUsers",
-                principalColumn: "Id",
-                onDelete: ReferentialAction.Cascade);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropForeignKey(
-                name: "FK_WarehouseItems_AspNetUsers_WarehouseId",
-                table: "WarehouseItems");
-
             migrationBuilder.DropTable(
                 name: "WarehousePricings");
-
-            migrationBuilder.AlterColumn<decimal>(
-                name: "Quantity",
-                table: "Drugs",
-                type: "numeric(18,3)",
-                precision: 18,
-                scale: 3,
-                nullable: false,
-                oldClrType: typeof(decimal),
-                oldType: "numeric");
-
-            migrationBuilder.AddForeignKey(
-                name: "FK_WarehouseItems_AspNetUsers_WarehouseId",
-                table: "WarehouseItems",
-                column: "WarehouseId",
-                principalTable: "AspNetUsers",
-                principalColumn: "Id",
-                onDelete: ReferentialAction.Restrict);
         }
     }
 }

@@ -253,6 +253,7 @@ public sealed class AuthService : IAuthService
                         Longitude = pharmacy.LocationPin.X
                     },
                     IsActive = pharmacy.IsActive,
+                    CreditEligible = pharmacy.CreditEligible,
                     ReviewedByAdminId = pharmacy.ReviewedByAdminId,
                     ReviewedAt = pharmacy.ReviewedAt,
                     RejectionReason = pharmacy.RejectionReason,

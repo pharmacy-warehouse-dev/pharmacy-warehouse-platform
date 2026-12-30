@@ -13,8 +13,8 @@ using pharmacy_warehouse_Infrastructure.Persistence;
 namespace pharmacy_warehouse_Infrastructure.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261229164600_pricing")]
-    partial class pricing
+    [Migration("20261229173703_AddPharmacyCreditEligibility")]
+    partial class AddPharmacyCreditEligibility
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -313,9 +313,6 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<decimal>("Price")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
-
-                    b.Property<decimal>("Quantity")
-                        .HasColumnType("numeric");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1183,50 +1180,6 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.ToTable("WarehouseItems", (string)null);
                 });
 
-            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehousePricing", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("CashTier")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<decimal?>("Credit15DiscountPercentage")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("numeric(5,2)");
-
-                    b.Property<decimal?>("Credit30DiscountPercentage")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("numeric(5,2)");
-
-                    b.Property<decimal?>("Credit45DiscountPercentage")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("numeric(5,2)");
-
-                    b.Property<decimal?>("Credit60DiscountPercentage")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("numeric(5,2)");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("WarehouseId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("WarehouseId")
-                        .IsUnique();
-
-                    b.ToTable("WarehousePricings", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_WarehousePricings_CashTier", "\"CashTier\" BETWEEN 1 AND 12");
-                        });
-                });
-
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehouseServiceArea", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1247,7 +1200,8 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         .HasColumnType("geometry(Polygon,4326)");
 
                     b.Property<string>("RejectionReason")
-                        .HasColumnType("text");
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<DateTimeOffset?>("ReviewedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1266,7 +1220,10 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
 
                     b.HasIndex("ReviewedByAdminId");
 
-                    b.HasIndex("WarehouseId");
+                    b.HasIndex("WarehouseId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_WarehouseServiceAreas_WarehouseId_Active")
+                        .HasFilter("\"IsActive\" = true");
 
                     b.ToTable("WarehouseServiceAreas", null, t =>
                         {
@@ -1386,6 +1343,11 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.Pharmacy", b =>
                 {
                     b.HasBaseType("pharmacy_warehouse_Domain.Models.User");
+
+                    b.Property<bool>("CreditEligible")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("DeactivationReason")
                         .HasMaxLength(1000)
@@ -1517,7 +1479,7 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<bool>("CanReceiveOrders")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
-                        .HasDefaultValue(true);
+                        .HasDefaultValue(false);
 
                     b.Property<decimal>("CommissionPercentage")
                         .HasPrecision(5, 2)
@@ -1574,7 +1536,7 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<bool>("SearchVisible")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
-                        .HasDefaultValue(true);
+                        .HasDefaultValue(false);
 
                     b.Property<string>("WhatsappPhone")
                         .IsRequired()
@@ -1881,21 +1843,10 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.HasOne("pharmacy_warehouse_Domain.Models.Warehouse", "Warehouse")
                         .WithMany("Items")
                         .HasForeignKey("WarehouseId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("LastSyncLog");
-
-                    b.Navigation("Warehouse");
-                });
-
-            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehousePricing", b =>
-                {
-                    b.HasOne("pharmacy_warehouse_Domain.Models.Warehouse", "Warehouse")
-                        .WithMany()
-                        .HasForeignKey("WarehouseId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
 
                     b.Navigation("Warehouse");
                 });

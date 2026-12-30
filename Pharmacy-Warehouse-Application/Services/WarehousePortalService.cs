@@ -79,9 +79,13 @@ namespace Pharmacy_Warehouse_Application.Services
                 return ServiceResult<WarehouseItemResponseDto>.Failure(
                     warehouseIdResult.Message, warehouseIdResult.StatusCode);
 
-            if (request is null)
+            if (request is null || request.ListPrice is null
+                || request.DiscountPercentage is null
+                || request.QuantityOnHand is null
+                || request.IsAvailable is null)
                 return ServiceResult<WarehouseItemResponseDto>.Failure(
-                    "Request is required.", 400);
+                    "ListPrice, DiscountPercentage, QuantityOnHand and IsAvailable are required.",
+                    400);
 
             if (request.ListPrice < 0 || request.QuantityOnHand < 0
                 || request.DiscountPercentage < 0
@@ -105,10 +109,10 @@ namespace Pharmacy_Warehouse_Application.Services
                     409);
 
             item.UpdateManual(
-                request.ListPrice,
-                request.DiscountPercentage,
-                request.QuantityOnHand,
-                request.IsAvailable);
+                request.ListPrice.Value,
+                request.DiscountPercentage.Value,
+                request.QuantityOnHand.Value,
+                request.IsAvailable.Value);
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 

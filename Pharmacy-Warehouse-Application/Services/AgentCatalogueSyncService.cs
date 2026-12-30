@@ -51,6 +51,12 @@ namespace Pharmacy_Warehouse_Application.Services
                     "Trigger must be Initial, IncrementalUpdate or Manual for catalogue sync.",
                     400);
 
+            if (request.Items.Any(x => x is null
+                    || string.IsNullOrWhiteSpace(x.Barcode)
+                    || string.IsNullOrWhiteSpace(x.NameAr)))
+                return ServiceResult<CatalogueSyncResponseDto>.Failure(
+                    "Every sync item requires a barcode and a name.", 400);
+
             // The barcode is the item identity inside the warehouse,
             // so one batch cannot carry it twice.
             var duplicateBarcodes = request.Items

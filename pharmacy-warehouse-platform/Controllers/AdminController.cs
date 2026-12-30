@@ -257,6 +257,24 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [HttpPut("pharmacies/{id:guid}/credit-eligibility")]
+    [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<AdminPharmacyDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SetPharmacyCreditEligibility(Guid id, [FromBody] UpdateCreditEligibilityDto request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        var result = await _adminService.SetPharmacyCreditEligibilityAsync(id, request, cancellationToken);
+        return ToActionResult(result);
+    }
+
     [HttpGet("pharmacy-branches")]
     [ProducesResponseType(typeof(ApiResponse<PagedResponse<AdminPharmacyBranchListItemDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]

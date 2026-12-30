@@ -38,7 +38,7 @@ namespace pharmacy_warehouse_platform.Controllers
             }
 
             var result = await _searchService.SearchAsync(
-                User, query, cancellationToken);
+                query, cancellationToken);
 
             if (!result.Succeeded)
             {
@@ -68,7 +68,7 @@ namespace pharmacy_warehouse_platform.Controllers
             CancellationToken cancellationToken = default)
         {
             var result = await _searchService.GetOffersAsync(
-                User, id, paymentTerm, cancellationToken);
+                id, paymentTerm, cancellationToken);
 
             if (!result.Succeeded)
             {

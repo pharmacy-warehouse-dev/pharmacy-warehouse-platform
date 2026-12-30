@@ -78,6 +78,10 @@ namespace Pharmacy_Warehouse_Application.Services
                 return ServiceResult<DrugResponseDto>.Failure(
                     "NameAr is required.", 400);
 
+            if (HasInvalidIngredient(request.ActiveIngredients))
+                return ServiceResult<DrugResponseDto>.Failure(
+                    "Active ingredient name is required.", 400);
+
             if (await ExistsAsync(request.NameAr, request.NameEn,
                     request.Barcode, excludeDrugId: null, cancellationToken))
                 return ServiceResult<DrugResponseDto>.Failure(
@@ -110,6 +114,11 @@ namespace Pharmacy_Warehouse_Application.Services
                 return ServiceResult<DrugResponseDto>.Failure(
                     "The catalogue changed concurrently. Retry.", 409);
             }
+            catch (ArgumentException exception)
+            {
+                return ServiceResult<DrugResponseDto>.Failure(
+                    exception.Message, 400);
+            }
         }
 
         public async Task<ServiceResult<DrugResponseDto>> UpdateDrugAsync(
@@ -126,6 +135,10 @@ namespace Pharmacy_Warehouse_Application.Services
                 return ServiceResult<DrugResponseDto>.Failure(
                     "NameAr is required.", 400);
 
+            if (HasInvalidIngredient(request.ActiveIngredients))
+                return ServiceResult<DrugResponseDto>.Failure(
+                    "Active ingredient name is required.", 400);
+
             var drug = await _repository.GetByIdAsync(id, cancellationToken);
             if (drug is null)
                 return ServiceResult<DrugResponseDto>.Failure(
@@ -133,7 +146,7 @@ namespace Pharmacy_Warehouse_Application.Services
             if (!drug.IsActive)
             {
                 return ServiceResult<DrugResponseDto>.Failure(
-                  "Drug was not active.", 403);
+                  "Drug was not active.", 409);
             }
 
             if (await ExistsAsync(request.NameAr, request.NameEn,
@@ -151,8 +164,11 @@ namespace Pharmacy_Warehouse_Application.Services
                             request.Description, 
                             request.ExpiryDate, request.Price,
                             request.DiscountPercentage);
-                        await SyncIngredientsAsync(
-                            drug, request.ActiveIngredients, ct);
+                        // Null keeps the current ingredients; an
+                        // empty list clears them.
+                        if (request.ActiveIngredients is not null)
+                            await SyncIngredientsAsync(
+                                drug, request.ActiveIngredients, ct);
                         await _unitOfWork.SaveChangesAsync(ct);
 
                         return ServiceResult<DrugResponseDto>.Success(
@@ -165,6 +181,11 @@ namespace Pharmacy_Warehouse_Application.Services
             {
                 return ServiceResult<DrugResponseDto>.Failure(
                     "The catalogue changed concurrently. Retry.", 409);
+            }
+            catch (ArgumentException exception)
+            {
+                return ServiceResult<DrugResponseDto>.Failure(
+                    exception.Message, 400);
             }
         }
 
@@ -184,8 +205,11 @@ namespace Pharmacy_Warehouse_Application.Services
 
             // Idempotent: deactivating an inactive drug is a no-op
             // success. The row stays, so old orders are untouched.
-            drug.Deactivate(drug);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            if (drug.IsActive)
+            {
+                drug.Deactivate(drug);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
 
             return ServiceResult<DrugResponseDto>.Success(
                 ToDto(drug), "Drug deactivated successfully.");
@@ -205,13 +229,16 @@ namespace Pharmacy_Warehouse_Application.Services
                 return ServiceResult<DrugResponseDto>.Failure(
                     "Drug was not found.", 404);
 
-           
+            // Idempotent: reactivating an active drug is a no-op
             // success. The row stays, so old orders are untouched.
-            drug.Activate(drug);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            if (!drug.IsActive)
+            {
+                drug.Activate(drug);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
 
             return ServiceResult<DrugResponseDto>.Success(
-                ToDto(drug), "Drug deactivated successfully.");
+                ToDto(drug), "Drug reactivated successfully.");
         }
 
 
@@ -270,6 +297,11 @@ namespace Pharmacy_Warehouse_Application.Services
                     existing.UpdateNote(dto.Note);
             }
         }
+
+        private static bool HasInvalidIngredient(
+            IReadOnlyList<DrugIngredientInputDto>? ingredients)
+            => ingredients is not null && ingredients.Any(x =>
+                x is null || string.IsNullOrWhiteSpace(x.Name));
 
         private Task<bool> ExistsAsync(
             string nameAr,
