@@ -2,6 +2,8 @@
 using Pharmacy_Warehouse_Application.Common;
 using Pharmacy_Warehouse_Application.DTO.retunsdto;
 using Pharmacy_Warehouse_Application.DTO.shared;
+using Microsoft.AspNetCore.Http;
+using Pharmacy_Warehouse_Application.Interfaces.currentuser;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.returns;
 using pharmacy_warehouse_Domain.Enums.orderenums;
@@ -24,14 +26,16 @@ namespace Pharmacy_Warehouse_Application.Services
     {
         private readonly IReturnRepository _returns;
         private readonly ICommissionRepository _commissions;
-        private readonly ICancellableUnitOfWork _unitOfWork;
+        private readonly ICurrentUserService _currentUser;
+        private readonly ICancellableRepository<Warehouse> _warehouses;
 
         public CommissionService(IReturnRepository returns, ICommissionRepository commissions,
-            ICancellableUnitOfWork unitOfWork)
+            ICurrentUserService currentUser, ICancellableRepository<Warehouse> warehouses)
         {
             _returns = returns;
             _commissions = commissions;
-            _unitOfWork = unitOfWork;
+            _currentUser = currentUser;
+            _warehouses = warehouses;
         }
 
         public async Task EnsureForCompletedOrderAsync(Guid orderId, CancellationToken ct = default)
@@ -56,21 +60,9 @@ namespace Pharmacy_Warehouse_Application.Services
 
         public async Task<ServiceResult<PagedResponse<CommissionDto>>> ListAsync(CommissionListQuery query, CancellationToken ct = default)
         {
-            // Backfill records for completed orders that have none yet
-            // (for example orders completed before this feature shipped).
-            // The order-completion flow should call
-            // EnsureForCompletedOrderAsync directly once it exists.
-            var missing = await _commissions.GetCompletedOrdersWithoutCommissionAsync(ct);
-            if (missing.Count > 0)
-            {
-                await _unitOfWork.ExecuteInTransactionAsync(async token =>
-                {
-                    foreach (var order in missing)
-                        await EnsureForCompletedOrderAsync(order.Id, token);
-                    return true;
-                }, commit => commit, ct);
-            }
-
+            // Records are created when an order completes and
+            // recalculated when a return is approved. Listing only
+            // reads; it never writes.
             var page = await _commissions.ListAsync(query, ct);
             var mapped = new PagedResponse<CommissionDto>
             {
@@ -84,5 +76,30 @@ namespace Pharmacy_Warehouse_Application.Services
             };
             return ServiceResult<PagedResponse<CommissionDto>>.Success(mapped, "Commission records retrieved.");
         }
+
+        public async Task<ServiceResult<PagedResponse<CommissionDto>>> ListForWarehouseAsync(CommissionListQuery query, CancellationToken ct = default)
+        {
+            if (!_currentUser.IsAuthenticated || _currentUser.UserId is not Guid userId || userId == Guid.Empty)
+                return ServiceResult<PagedResponse<CommissionDto>>.Failure("Authentication is required.", StatusCodes.Status401Unauthorized);
+            var warehouse = await _warehouses.GetByIdAsync(userId, ct);
+            if (warehouse is null)
+                return ServiceResult<PagedResponse<CommissionDto>>.Failure("Warehouse account was not found.", StatusCodes.Status403Forbidden);
+            if (!warehouse.IsActive || warehouse.ApprovalStatus != pharmacy_warehouse_Domain.Enums.UserEnums.ApprovalState.Approved)
+                return ServiceResult<PagedResponse<CommissionDto>>.Failure("Your warehouse must be active and approved to access this resource.", StatusCodes.Status403Forbidden);
+
+            // Warehouse id always comes from the token, never the query.
+            var ownQuery = new CommissionListQuery
+            {
+                WarehouseId = warehouse.Id,
+                OrderId = query.OrderId,
+                Status = query.Status,
+                DateFrom = query.DateFrom,
+                DateTo = query.DateTo,
+                PageNumber = query.PageNumber,
+                PageSize = query.PageSize
+            };
+            return await ListAsync(ownQuery, ct);
+        }
+
     }
 }

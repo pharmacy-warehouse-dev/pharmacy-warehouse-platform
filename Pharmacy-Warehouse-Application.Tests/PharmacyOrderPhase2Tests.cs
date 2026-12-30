@@ -4,6 +4,7 @@ using Pharmacy_Warehouse_Application.Common;
 using Pharmacy_Warehouse_Application.DTO.Orders;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.pharmacy;
+using Pharmacy_Warehouse_Application.Interfaces.returns;
 using Pharmacy_Warehouse_Application.Services;
 using pharmacy_warehouse_Domain.Enums.orderenums;
 using pharmacy_warehouse_Domain.Enums.UserEnums;
@@ -156,7 +157,7 @@ public sealed class PharmacyOrderPhase2Tests
             CreateRepository(_orders, order => order.Id), CreateRepository(_orderItems, item => item.Id),
             CreateRepository(_history, entry => entry.Id), CreateRepository(_cartItems, item => item.Id),
             CreateRepository(_notifications, notification => notification.Id),
-            CreateRepository(_warehouses, warehouse => warehouse.Id), _unitOfWork.Object);
+            CreateRepository(_warehouses, warehouse => warehouse.Id), Mock.Of<ICommissionService>(), _unitOfWork.Object);
     }
 
     private PharmacyAccessContext AdminAccess() =>

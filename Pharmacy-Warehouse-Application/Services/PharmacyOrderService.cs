@@ -6,6 +6,7 @@ using Pharmacy_Warehouse_Application.DTO.shared;
 using Pharmacy_Warehouse_Application.Interfaces.orders;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.pharmacy;
+using Pharmacy_Warehouse_Application.Interfaces.returns;
 using pharmacy_warehouse_Domain.Enums.agentenum;
 using pharmacy_warehouse_Domain.Enums.orderenums;
 using pharmacy_warehouse_Domain.Models;
@@ -26,13 +27,14 @@ public sealed class PharmacyOrderService : IPharmacyOrderService
     private readonly ICancellableRepository<CartItem> _cartItemRepository;
     private readonly ICancellableRepository<Notification> _notificationRepository;
     private readonly ICancellableRepository<Warehouse> _warehouseRepository;
+    private readonly ICommissionService _commissionService;
     private readonly ICancellableUnitOfWork _unitOfWork;
 
     public PharmacyOrderService(IPharmacyAccessService pharmacyAccess, IPharmacyCartService cartService,
         ICancellableRepository<Order> orderRepository, ICancellableRepository<OrderItem> orderItemRepository,
         ICancellableRepository<OrderStatusHistory> historyRepository, ICancellableRepository<CartItem> cartItemRepository,
         ICancellableRepository<Notification> notificationRepository, ICancellableRepository<Warehouse> warehouseRepository,
-        ICancellableUnitOfWork unitOfWork)
+        ICommissionService commissionService, ICancellableUnitOfWork unitOfWork)
     {
         _pharmacyAccess = pharmacyAccess;
         _cartService = cartService;
@@ -42,6 +44,7 @@ public sealed class PharmacyOrderService : IPharmacyOrderService
         _cartItemRepository = cartItemRepository;
         _notificationRepository = notificationRepository;
         _warehouseRepository = warehouseRepository;
+        _commissionService = commissionService;
         _unitOfWork = unitOfWork;
     }
 
@@ -245,8 +248,16 @@ public sealed class PharmacyOrderService : IPharmacyOrderService
             return ServiceResult<OrderDetailDto>.Failure(loaded.Message, loaded.StatusCode, loaded.Errors);
 
         var (access, order) = loaded.Data!;
-        return await TransitionAsync(access, order, () => order.Complete(),
+        var result = await TransitionAsync(access, order, () => order.Complete(),
             "Receipt confirmed.", $"Receipt confirmed for order {order.OrderNumber}.", cancellationToken);
+        if (result.Succeeded)
+        {
+            // Commission record is created at completion, with the
+            // warehouse rate in effect now, not lazily on listing.
+            await _commissionService.EnsureForCompletedOrderAsync(order.Id, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        return result;
     }
 
     private async Task<ServiceResult<OrderDetailDto>> TransitionAsync(PharmacyAccessContext access, Order order, Action transition,

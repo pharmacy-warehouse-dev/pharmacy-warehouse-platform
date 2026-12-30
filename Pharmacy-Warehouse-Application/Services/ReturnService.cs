@@ -174,9 +174,11 @@ namespace Pharmacy_Warehouse_Application.Services
                 return ServiceResult<Warehouse>.Failure("Authentication is required.", StatusCodes.Status401Unauthorized);
             
             var warehouse = await _warehouses.GetByIdAsync(userId, ct);
-            return warehouse is null
-                ? ServiceResult<Warehouse>.Failure("Warehouse account was not found.", StatusCodes.Status403Forbidden)
-                : ServiceResult<Warehouse>.Success(warehouse, "Warehouse resolved.");
+            if (warehouse is null)
+                return ServiceResult<Warehouse>.Failure("Warehouse account was not found.", StatusCodes.Status403Forbidden);
+            if (!warehouse.IsActive || warehouse.ApprovalStatus != ApprovalState.Approved)
+                return ServiceResult<Warehouse>.Failure("Your warehouse must be active and approved to access this resource.", StatusCodes.Status403Forbidden);
+            return ServiceResult<Warehouse>.Success(warehouse, "Warehouse resolved.");
         }
 
         private static ServiceResult<ReturnDto> Fail(string message, int status)
@@ -195,6 +197,7 @@ namespace Pharmacy_Warehouse_Application.Services
             r.Pharmacy?.Name ?? order?.Pharmacy.Name ?? string.Empty, r.BranchId, r.WarehouseId,
             r.Warehouse?.Name ?? order?.Warehouse.Name ?? string.Empty, r.Reason, r.Status, r.TotalAmount,
             r.ResponseDueAt, r.RespondedAt, r.RejectionReason, r.CreatedAt,
+            r.Status == ReturnStatus.Pending && r.ResponseDueAt < DateTime.UtcNow,
             r.Items.Select(i =>
             {
                 var snapshot = i.OrderItem ?? order?.Items.FirstOrDefault(o => o.Id == i.OrderItemId);

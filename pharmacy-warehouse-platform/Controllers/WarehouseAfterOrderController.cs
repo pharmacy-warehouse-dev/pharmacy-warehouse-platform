@@ -19,12 +19,14 @@ namespace pharmacy_warehouse_platform.Controllers
         private readonly IReturnService _returns;
         private readonly IRatingService _ratings;
         private readonly IReportService _reports;
+        private readonly ICommissionService _commission;
 
-        public WarehouseAfterOrderController(IReturnService returns, IRatingService ratings, IReportService reports)
+        public WarehouseAfterOrderController(IReturnService returns, IRatingService ratings, IReportService reports, ICommissionService commission)
         {
             _returns = returns;
             _ratings = ratings;
             _reports = reports;
+            _commission = commission;
         }
 
         [HttpGet("returns")]
@@ -83,6 +85,17 @@ namespace pharmacy_warehouse_platform.Controllers
             return file.Succeeded
                 ? File(file.Data!.Content, file.Data.ContentType, file.Data.FileName)
                 : StatusCode(file.StatusCode, ApiResponse.Failure(file.StatusCode, file.Message, file.Errors));
+        }
+
+        [HttpGet("commission")]
+        public async Task<IActionResult> Commission([FromQuery] CommissionListQuery query, CancellationToken ct)
+        {
+            if (!ModelState.IsValid)
+                return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+            var result = await _commission.ListForWarehouseAsync(query, ct);
+            return result.Succeeded
+                ? Ok(ApiResponse<PagedResponse<CommissionDto>>.Success(200, result.Message, result.Data!))
+                : StatusCode(result.StatusCode, ApiResponse.Failure(result.StatusCode, result.Message, result.Errors));
         }
     }
 }

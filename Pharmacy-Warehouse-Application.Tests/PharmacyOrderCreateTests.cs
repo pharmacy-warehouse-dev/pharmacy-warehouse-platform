@@ -5,6 +5,7 @@ using Pharmacy_Warehouse_Application.DTO.Orders;
 using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.pharmacy;
+using Pharmacy_Warehouse_Application.Interfaces.returns;
 using Pharmacy_Warehouse_Application.Services;
 using pharmacy_warehouse_Domain.Enums.orderenums;
 using pharmacy_warehouse_Domain.Enums.UserEnums;
@@ -135,7 +136,7 @@ public sealed class PharmacyOrderCreateTests
             CreateRepository(_orders, order => order.Id), CreateRepository(_orderItems, item => item.Id),
             CreateRepository(_history, entry => entry.Id), CreateRepository(_cartItems, item => item.Id),
             CreateRepository(_notifications, notification => notification.Id),
-            CreateRepository(new List<Warehouse>(), warehouse => warehouse.Id), _unitOfWork.Object);
+            CreateRepository(new List<Warehouse>(), warehouse => warehouse.Id), Mock.Of<ICommissionService>(), _unitOfWork.Object);
     }
 
     private void SetupCheck(params CartWarehouseGroupDto[] groups)

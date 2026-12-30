@@ -69,6 +69,8 @@ namespace Pharmacy_Warehouse_Application.Services
             var warehouse = await _warehouses.GetByIdAsync(userId, ct);
             if (warehouse is null)
                 return ServiceResult<WarehouseRatingsDto>.Failure("Warehouse account was not found.", StatusCodes.Status403Forbidden);
+            if (!warehouse.IsActive || warehouse.ApprovalStatus != pharmacy_warehouse_Domain.Enums.UserEnums.ApprovalState.Approved)
+                return ServiceResult<WarehouseRatingsDto>.Failure("Your warehouse must be active and approved to access this resource.", StatusCodes.Status403Forbidden);
 
             var (page, total, avgDelivery, avgAccuracy, avgPrice) =
                 await _ratings.ListForWarehouseAsync(warehouse.Id, query, ct);

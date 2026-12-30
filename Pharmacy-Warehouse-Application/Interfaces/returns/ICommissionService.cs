@@ -16,5 +16,6 @@ namespace Pharmacy_Warehouse_Application.Interfaces.returns
         // recalculates it from approved returns. Caller commits.
         Task EnsureForCompletedOrderAsync(Guid orderId, CancellationToken ct = default);
         Task<ServiceResult<PagedResponse<CommissionDto>>> ListAsync(CommissionListQuery query, CancellationToken ct = default);
+        Task<ServiceResult<PagedResponse<CommissionDto>>> ListForWarehouseAsync(CommissionListQuery query, CancellationToken ct = default);
     }
 }

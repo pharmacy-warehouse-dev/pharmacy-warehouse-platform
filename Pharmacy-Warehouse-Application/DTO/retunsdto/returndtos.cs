@@ -49,7 +49,7 @@ namespace Pharmacy_Warehouse_Application.DTO.retunsdto
     public sealed record ReturnDto(Guid Id, Guid OrderId, string OrderNumber, Guid PharmacyId,
         string PharmacyName, Guid? BranchId, Guid WarehouseId, string WarehouseName,
         string Reason, ReturnStatus Status, decimal ReturnAmount, DateTime ResponseDueAt,
-        DateTime? RespondedAt, string? RejectionReason, DateTime CreatedAt,
+        DateTime? RespondedAt, string? RejectionReason, DateTime CreatedAt, bool IsOverdue,
         IReadOnlyList<ReturnItemDto> Items);
 
     public sealed class CreateRatingDto
