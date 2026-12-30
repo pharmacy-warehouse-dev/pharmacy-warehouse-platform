@@ -12,6 +12,7 @@ using Pharmacy_Warehouse_Application.Interfaces.currentuser;
 using Pharmacy_Warehouse_Application.Interfaces.imagestorage;
 using Pharmacy_Warehouse_Application.Interfaces.notification;
 using Pharmacy_Warehouse_Application.Interfaces.orders;
+using Pharmacy_Warehouse_Application.Interfaces.support;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.pharmacy;
 using Pharmacy_Warehouse_Application.Interfaces.prescription;
@@ -125,6 +126,7 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddScoped<IPharmacyOrderService, PharmacyOrderService>();
             builder.Services.AddScoped<IWarehouseOrderService, WarehouseOrderService>();
             builder.Services.AddScoped<IAdminOrderService, AdminOrderService>();
+            builder.Services.AddScoped<ISupportTicketService, SupportTicketService>();
             builder.Services.AddScoped<
                 IPrescriptionRequestExpirationService,
                 PrescriptionRequestExpirationService>();

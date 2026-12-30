@@ -62,6 +62,8 @@ public sealed class ApplicationDbContext
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<OrderStatusHistory> OrderStatusHistories => Set<OrderStatusHistory>();
+    public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
+    public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -94,6 +96,8 @@ public sealed class ApplicationDbContext
         ConfigureOrder(modelBuilder);
         ConfigureOrderItem(modelBuilder);
         ConfigureOrderStatusHistory(modelBuilder);
+        ConfigureSupportTicket(modelBuilder);
+        ConfigureSupportMessage(modelBuilder);
 
     }
 
@@ -1059,4 +1063,47 @@ public sealed class ApplicationDbContext
             .HasForeignKey(x => x.OrderId)
             .OnDelete(DeleteBehavior.Restrict);
     }
+
+    private static void ConfigureSupportTicket(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<SupportTicket>();
+
+        entity.ToTable("SupportTickets", table =>
+        {
+            table.HasCheckConstraint("CK_SupportTickets_Type", "\"Type\" IN (1, 2, 3, 4)");
+            table.HasCheckConstraint("CK_SupportTickets_Status", "\"Status\" IN (1, 2, 3, 4)");
+            table.HasCheckConstraint("CK_SupportTickets_OrderRequired",
+                "\"Type\" NOT IN (2, 3) OR \"OrderId\" IS NOT NULL");
+        });
+
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Subject).HasMaxLength(200).IsRequired();
+        entity.HasOne(x => x.OpenedByUser).WithMany()
+            .HasForeignKey(x => x.OpenedByUserId).OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(x => x.Order).WithMany()
+            .HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+        entity.HasIndex(x => new { x.OpenedByUserId, x.CreatedAt });
+        entity.HasIndex(x => new { x.Status, x.CreatedAt });
+        entity.HasIndex(x => x.OrderId);
+        // One open cancellation ticket per order.
+        entity.HasIndex(x => x.OrderId)
+            .HasDatabaseName("IX_SupportTickets_OrderId_OpenCancellation")
+            .IsUnique()
+            .HasFilter("\"Type\" = 3 AND \"Status\" IN (1, 2)");
+    }
+
+    private static void ConfigureSupportMessage(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<SupportMessage>();
+
+        entity.ToTable("SupportMessages");
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Body).HasMaxLength(4000).IsRequired();
+        entity.HasOne(x => x.Ticket).WithMany(x => x.Messages)
+            .HasForeignKey(x => x.TicketId).OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(x => x.SenderUser).WithMany()
+            .HasForeignKey(x => x.SenderUserId).OnDelete(DeleteBehavior.Restrict);
+        entity.HasIndex(x => new { x.TicketId, x.CreatedAt });
+    }
+
 }

@@ -1032,6 +1032,97 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.ToTable("RefreshTokens");
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.SupportMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SenderUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SenderUserId");
+
+                    b.HasIndex("TicketId", "CreatedAt");
+
+                    b.ToTable("SupportMessages", (string)null);
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.SupportTicket", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("CancellationAgreed")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("CancellationAgreedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CancellationAgreedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OpenedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_SupportTickets_OrderId_OpenCancellation")
+                        .HasFilter("\"Type\" = 3 AND \"Status\" IN (1, 2)");
+
+                    b.HasIndex("OpenedByUserId", "CreatedAt");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.ToTable("SupportTickets", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SupportTickets_OrderRequired", "\"Type\" NOT IN (2, 3) OR \"OrderId\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_SupportTickets_Status", "\"Status\" IN (1, 2, 3, 4)");
+
+                            t.HasCheckConstraint("CK_SupportTickets_Type", "\"Type\" IN (1, 2, 3, 4)");
+                        });
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.SyncLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2189,6 +2280,43 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.SupportMessage", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.User", "SenderUser")
+                        .WithMany()
+                        .HasForeignKey("SenderUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.SupportTicket", "Ticket")
+                        .WithMany("Messages")
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("SenderUser");
+
+                    b.Navigation("Ticket");
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.SupportTicket", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.User", "OpenedByUser")
+                        .WithMany()
+                        .HasForeignKey("OpenedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Order", "Order")
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("OpenedByUser");
+
+                    b.Navigation("Order");
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.SyncLog", b =>
                 {
                     b.HasOne("pharmacy_warehouse_Domain.Models.SyncLog", "RetryOfSyncLog")
@@ -2369,6 +2497,11 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.PrescriptionResponse", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.SupportTicket", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehouseConnection", b =>
