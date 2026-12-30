@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace Pharmacy_Warehouse_Application.DTO.Pharmacy.Shortage;
 
 public sealed class ShortageImportLineDto
@@ -27,4 +29,40 @@ public sealed class ShortageImportResultDto
     public int UnmatchedLines { get; init; }
     public int ErrorLines { get; init; }
     public IReadOnlyList<ShortageImportLineDto> Lines { get; init; }
+}
+
+public sealed class ConfirmShortageImportRequestDto
+{
+    [Required]
+    [MinLength(1)]
+    public List<ConfirmShortageLineDto> Lines { get; init; }
+}
+
+public sealed class ConfirmShortageLineDto
+{
+    [Required]
+    [StringLength(64, MinimumLength = 1)]
+    public string Barcode { get; init; }
+
+    [Range(1, int.MaxValue)]
+    public int Quantity { get; init; }
+}
+
+public sealed class ConfirmShortageImportResultDto
+{
+    public int AddedLines { get; init; }
+    public int NotAddedLines { get; init; }
+    public IReadOnlyList<ConfirmShortageLineResultDto> Lines { get; init; }
+}
+
+public sealed class ConfirmShortageLineResultDto
+{
+    public string Barcode { get; init; }
+    public int Quantity { get; init; }
+    public bool Added { get; init; }
+    public Guid? WarehouseItemId { get; init; }
+    public Guid? WarehouseId { get; init; }
+    public string? WarehouseName { get; init; }
+    public decimal? NetUnitPrice { get; init; }
+    public string? Reason { get; init; }
 }

@@ -153,6 +153,8 @@ public sealed class ShortageImportTests
 
         return new ShortageImportService(_pharmacyAccess.Object,
             CreateRepository(_drugs, drug => drug.Id), CreateRepository(_items, item => item.Id),
+            CreateRepository(new List<PharmacyBranch>(), branch => branch.Id),
+            Mock.Of<ICoveringWarehouseService>(), Mock.Of<IPharmacyCartService>(),
             NullLogger<ShortageImportService>.Instance);
     }
 

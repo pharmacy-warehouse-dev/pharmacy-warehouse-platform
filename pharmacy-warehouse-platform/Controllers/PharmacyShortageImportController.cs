@@ -36,6 +36,26 @@ public sealed class PharmacyShortageImportController : ControllerBase
 
         return StatusCode(result.StatusCode, ApiResponse<ShortageImportResultDto>.Success(result.StatusCode, result.Message, result.Data!));
     }
+
+    [HttpPost("confirm")]
+    [Tags("PharmacyCart")]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ApiResponse<ConfirmShortageImportResultDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ConfirmImport([FromBody] ConfirmShortageImportRequestDto request, [FromQuery] Guid? branchId, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ApiResponse.FromModelState("Validation failed.", ModelState));
+
+        var result = await _importService.ConfirmImportAsync(request, branchId, cancellationToken);
+        if (!result.Succeeded)
+            return StatusCode(result.StatusCode, ApiResponse.Failure(result.StatusCode, result.Message, result.Errors));
+
+        return StatusCode(result.StatusCode, ApiResponse<ConfirmShortageImportResultDto>.Success(result.StatusCode, result.Message, result.Data!));
+    }
 }
 
 

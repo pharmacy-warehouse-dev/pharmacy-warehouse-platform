@@ -3,6 +3,7 @@ using ClosedXML.Excel;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Pharmacy_Warehouse_Application.Common;
+using Pharmacy_Warehouse_Application.DTO.Pharmacy;
 using Pharmacy_Warehouse_Application.DTO.Pharmacy.Shortage;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.pharmacy;
@@ -34,15 +35,22 @@ public sealed class ShortageImportService : IShortageImportService
     private readonly IPharmacyAccessService _pharmacyAccess;
     private readonly ICancellableRepository<Drug> _drugRepository;
     private readonly ICancellableRepository<WarehouseItem> _itemRepository;
+    private readonly ICancellableRepository<PharmacyBranch> _branchRepository;
+    private readonly ICoveringWarehouseService _coveringWarehouses;
+    private readonly IPharmacyCartService _cartService;
     private readonly ILogger<ShortageImportService> _logger;
 
     public ShortageImportService(IPharmacyAccessService pharmacyAccess,
         ICancellableRepository<Drug> drugRepository, ICancellableRepository<WarehouseItem> itemRepository,
-        ILogger<ShortageImportService> logger)
+        ICancellableRepository<PharmacyBranch> branchRepository, ICoveringWarehouseService coveringWarehouses,
+        IPharmacyCartService cartService, ILogger<ShortageImportService> logger)
     {
         _pharmacyAccess = pharmacyAccess;
         _drugRepository = drugRepository;
         _itemRepository = itemRepository;
+        _branchRepository = branchRepository;
+        _coveringWarehouses = coveringWarehouses;
+        _cartService = cartService;
         _logger = logger;
     }
 
@@ -96,6 +104,108 @@ public sealed class ShortageImportService : IShortageImportService
             ErrorLines = lines.Count(line => line.Error is not null),
             Lines = lines
         }, "Shortage sheet read successfully. Review the lines before confirming.");
+    }
+
+    public async Task<ServiceResult<ConfirmShortageImportResultDto>> ConfirmImportAsync(ConfirmShortageImportRequestDto? request, Guid? branchId = null, CancellationToken cancellationToken = default)
+    {
+        if (request?.Lines is null || request.Lines.Count == 0)
+            return ServiceResult<ConfirmShortageImportResultDto>.Failure("At least one line is required.", StatusCodes.Status400BadRequest);
+        if (request.Lines.Count > MaxLines)
+            return ServiceResult<ConfirmShortageImportResultDto>.Failure($"Lines must not exceed {MaxLines}.", StatusCodes.Status400BadRequest);
+        if (request.Lines.Any(line => string.IsNullOrWhiteSpace(line.Barcode) || line.Quantity < 1))
+            return ServiceResult<ConfirmShortageImportResultDto>.Failure("Each line needs a barcode and a positive quantity.", StatusCodes.Status400BadRequest);
+
+        var accessResult = await _pharmacyAccess.GetCurrentAsync(requireOperating: true, cancellationToken);
+        if (!accessResult.Succeeded)
+            return ServiceResult<ConfirmShortageImportResultDto>.Failure(accessResult.Message, accessResult.StatusCode, accessResult.Errors);
+        var access = accessResult.Data!;
+
+        // Location drives which warehouses cover this cart: the
+        // branch pin for an employee or an admin targeting a
+        // branch, otherwise the pharmacy pin.
+        var location = access.Branch?.LocationPin ?? access.Pharmacy.LocationPin;
+        if (branchId is Guid targetBranchId && access.IsPharmacyAdmin)
+        {
+            var branch = await _branchRepository.GetByIdAsync(targetBranchId, cancellationToken);
+            if (branch is null || branch.ParentPharmacyId != access.Pharmacy.Id)
+                return ServiceResult<ConfirmShortageImportResultDto>.Failure("Branch was not found.", StatusCodes.Status404NotFound);
+            location = branch.LocationPin;
+        }
+
+        var covering = await _coveringWarehouses.GetCoveringWarehousesAsync(location, cancellationToken);
+        var coveringById = covering.ToDictionary(entry => entry.Warehouse.Id);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var results = new List<ConfirmShortageLineResultDto>();
+        foreach (var line in request.Lines)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var barcode = line.Barcode.Trim();
+            var items = await _itemRepository.ToListAsync(
+                _itemRepository.Query().Where(item => item.Status == WarehouseItemStatus.Active
+                    && item.Barcode == barcode
+                    && (item.ExpiryDate == null || item.ExpiryDate >= today)),
+                cancellationToken);
+
+            // Best current offer: lowest net price after the cash
+            // tier discount, then highest discount, then nearest.
+            var best = items
+                .Where(item => coveringById.ContainsKey(item.WarehouseId))
+                .Select(item =>
+                {
+                    var entry = coveringById[item.WarehouseId];
+                    var discount = entry.Pricing?.CashDiscountPercentage ?? 0;
+                    var netPrice = item.ListPrice * (1 - discount / 100m);
+                    return (Item: item, Entry: entry, Discount: discount, NetPrice: netPrice);
+                })
+                .OrderBy(candidate => candidate.NetPrice)
+                .ThenByDescending(candidate => candidate.Discount)
+                .ThenBy(candidate => candidate.Entry.DistanceKm)
+                .FirstOrDefault();
+
+            if (best.Item is null)
+            {
+                results.Add(new ConfirmShortageLineResultDto
+                {
+                    Barcode = barcode,
+                    Quantity = line.Quantity,
+                    Added = false,
+                    Reason = items.Count == 0
+                        ? "No active warehouse item has this barcode."
+                        : "No covering warehouse offers this item."
+                });
+                continue;
+            }
+
+            var addResult = await _cartService.AddItemAsync(
+                new AddCartItemDto { WarehouseItemId = best.Item.Id, Quantity = line.Quantity },
+                branchId, cancellationToken);
+            results.Add(addResult.Succeeded
+                ? new ConfirmShortageLineResultDto
+                {
+                    Barcode = barcode,
+                    Quantity = line.Quantity,
+                    Added = true,
+                    WarehouseItemId = best.Item.Id,
+                    WarehouseId = best.Item.WarehouseId,
+                    WarehouseName = best.Entry.Warehouse.Name,
+                    NetUnitPrice = Math.Round(best.NetPrice, 2)
+                }
+                : new ConfirmShortageLineResultDto
+                {
+                    Barcode = barcode,
+                    Quantity = line.Quantity,
+                    Added = false,
+                    Reason = addResult.Message
+                });
+        }
+
+        return ServiceResult<ConfirmShortageImportResultDto>.Success(new ConfirmShortageImportResultDto
+        {
+            AddedLines = results.Count(result => result.Added),
+            NotAddedLines = results.Count(result => !result.Added),
+            Lines = results
+        }, "Shortage lines confirmed into the cart.");
     }
 
     // Same barcode, or same normalized name without barcode, on
