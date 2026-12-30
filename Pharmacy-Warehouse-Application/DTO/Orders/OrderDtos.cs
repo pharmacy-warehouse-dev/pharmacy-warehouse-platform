@@ -67,6 +67,7 @@ public sealed class OrderListQuery
 {
     public OrderStatus? Status { get; init; }
     public Guid? WarehouseId { get; init; }
+    public Guid? PharmacyId { get; init; }
     public DateTime? FromDate { get; init; }
     public DateTime? ToDate { get; init; }
 

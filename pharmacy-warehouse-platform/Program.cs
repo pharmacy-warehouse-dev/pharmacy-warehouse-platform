@@ -124,6 +124,7 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddScoped<IPharmacyCartService, PharmacyCartService>();
             builder.Services.AddScoped<IPharmacyOrderService, PharmacyOrderService>();
             builder.Services.AddScoped<IWarehouseOrderService, WarehouseOrderService>();
+            builder.Services.AddScoped<IAdminOrderService, AdminOrderService>();
             builder.Services.AddScoped<
                 IPrescriptionRequestExpirationService,
                 PrescriptionRequestExpirationService>();
