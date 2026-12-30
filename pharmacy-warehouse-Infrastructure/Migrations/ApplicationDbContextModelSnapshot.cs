@@ -1107,6 +1107,9 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Property<Guid>("OrderId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("OverdueAdminNotifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("PharmacyId")
                         .HasColumnType("uuid");
 

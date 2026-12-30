@@ -166,6 +166,7 @@ namespace pharmacy_warehouse_platform
             }
             builder.Services.AddHostedService<WhatsAppNotificationWorker>();
             builder.Services.AddHostedService<PrescriptionRequestExpirationWorker>();
+            builder.Services.AddHostedService<ReturnOverdueNotificationWorker>();
             builder.Services.AddScoped<IAdminDrugRepository, AdminDrugRepository>();
             builder.Services.AddScoped<IAdminDrugService, AdminDrugService>();
             builder.Services.AddScoped<IAgentCatalogueRepository, AgentCatalogueRepository>();

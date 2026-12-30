@@ -51,6 +51,7 @@ namespace pharmacy_warehouse_Domain.Models
         public ReturnStatus Status { get; private set; }
         public decimal TotalAmount { get; private set; }
         public DateTime ResponseDueAt { get; private set; }
+        public DateTime? OverdueAdminNotifiedAt { get; private set; }
         public DateTime? RespondedAt { get; private set; }
         public Guid? RespondedByWarehouseId { get; private set; }
         public string? RejectionReason { get; private set; }
@@ -66,6 +67,16 @@ namespace pharmacy_warehouse_Domain.Models
             Items.Add(item);
             TotalAmount = Items.Sum(i => i.LineTotal);
             UpdatedAt = DateTime.UtcNow;
+        }
+
+        // Set once by the overdue worker when admins are notified
+        // that the 48-hour response deadline passed.
+        public void MarkOverdueAdminNotified()
+        {
+            if (OverdueAdminNotifiedAt is not null)
+                return;
+            OverdueAdminNotifiedAt = DateTime.UtcNow;
+            UpdatedAt = OverdueAdminNotifiedAt.Value;
         }
 
         public void Approve(Guid warehouseId)
