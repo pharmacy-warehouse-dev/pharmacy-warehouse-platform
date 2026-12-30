@@ -64,7 +64,10 @@ public sealed class ApplicationDbContext
     public DbSet<OrderStatusHistory> OrderStatusHistories => Set<OrderStatusHistory>();
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
-
+    public DbSet<ReturnRequest> ReturnRequests => Set<ReturnRequest>();
+    public DbSet<ReturnRequestItem> ReturnRequestItems => Set<ReturnRequestItem>();
+    public DbSet<WarehouseRating> WarehouseRatings => Set<WarehouseRating>();
+    public DbSet<CommissionRecord> CommissionRecords => Set<CommissionRecord>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -98,7 +101,10 @@ public sealed class ApplicationDbContext
         ConfigureOrderStatusHistory(modelBuilder);
         ConfigureSupportTicket(modelBuilder);
         ConfigureSupportMessage(modelBuilder);
-
+        ConfigureReturnRequest(modelBuilder);
+        ConfigureReturnRequestItem(modelBuilder);
+        ConfigureWarehouseRating(modelBuilder);
+        ConfigureCommissionRecord(modelBuilder);
     }
 
     private static void ConfigureUser(ModelBuilder modelBuilder)
@@ -1106,4 +1112,90 @@ public sealed class ApplicationDbContext
         entity.HasIndex(x => new { x.TicketId, x.CreatedAt });
     }
 
+    private static void ConfigureReturnRequest(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<ReturnRequest>();
+        entity.ToTable("ReturnRequests", table =>
+        {
+            table.HasCheckConstraint("CK_ReturnRequests_Status", "\"Status\" IN (1, 2, 3, 4)");
+            table.HasCheckConstraint("CK_ReturnRequests_TotalAmount", "\"TotalAmount\" >= 0");
+        });
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.Reason).HasMaxLength(1000).IsRequired();
+        entity.Property(x => x.Status).HasConversion<int>().IsRequired();
+        entity.Property(x => x.TotalAmount).HasPrecision(18, 2).IsRequired();
+        entity.Property(x => x.RejectionReason).HasMaxLength(1000).IsRequired(false);
+        entity.HasIndex(x => new { x.PharmacyId, x.CreatedAt });
+        entity.HasIndex(x => new { x.WarehouseId, x.Status });
+        entity.HasIndex(x => x.OrderId);
+        entity.HasOne(x => x.Order).WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(x => x.Pharmacy).WithMany().HasForeignKey(x => x.PharmacyId).OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(x => x.Branch).WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(x => x.Warehouse).WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void ConfigureReturnRequestItem(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<ReturnRequestItem>();
+        entity.ToTable("ReturnRequestItems", table =>
+        {
+            table.HasCheckConstraint("CK_ReturnRequestItems_Quantity", "\"Quantity\" > 0");
+            table.HasCheckConstraint("CK_ReturnRequestItems_Prices", "\"UnitPrice\" >= 0 AND \"LineTotal\" >= 0");
+        });
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.UnitPrice).HasPrecision(18, 2).IsRequired();
+        entity.Property(x => x.LineTotal).HasPrecision(18, 2).IsRequired();
+        entity.HasIndex(x => new { x.ReturnRequestId, x.OrderItemId }).IsUnique();
+        entity.HasOne(x => x.ReturnRequest).WithMany(x => x.Items)
+            .HasForeignKey(x => x.ReturnRequestId).OnDelete(DeleteBehavior.Cascade);
+        entity.HasOne(x => x.OrderItem).WithMany()
+            .HasForeignKey(x => x.OrderItemId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void ConfigureWarehouseRating(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<WarehouseRating>();
+        entity.ToTable("WarehouseRatings", table =>
+        {
+            table.HasCheckConstraint("CK_WarehouseRatings_Stars",
+                "\"DeliverySpeed\" BETWEEN 1 AND 5 AND \"QuantityAccuracy\" BETWEEN 1 AND 5 AND \"Price\" BETWEEN 1 AND 5");
+        });
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.Comment).HasMaxLength(1000).IsRequired(false);
+        entity.Ignore(x => x.AverageRating);
+        entity.HasIndex(x => x.OrderId).IsUnique();
+        entity.HasIndex(x => new { x.WarehouseId, x.CreatedAt });
+        entity.HasOne(x => x.Order).WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(x => x.Pharmacy).WithMany().HasForeignKey(x => x.PharmacyId).OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(x => x.Warehouse).WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void ConfigureCommissionRecord(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<CommissionRecord>();
+        entity.ToTable("CommissionRecords", table =>
+        {
+            table.HasCheckConstraint("CK_CommissionRecords_Status", "\"Status\" IN (1, 2)");
+            table.HasCheckConstraint("CK_CommissionRecords_Amounts",
+                "\"OrderAmount\" >= 0 AND \"DiscountAmount\" >= 0 AND \"ReturnAmount\" >= 0 AND \"NetAmount\" >= 0 AND \"CommissionAmount\" >= 0");
+            table.HasCheckConstraint("CK_CommissionRecords_Rate",
+                "\"CommissionRateSnapshot\" >= 0 AND \"CommissionRateSnapshot\" <= 100");
+        });
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.OrderAmount).HasPrecision(18, 2).IsRequired();
+        entity.Property(x => x.DiscountAmount).HasPrecision(18, 2).IsRequired();
+        entity.Property(x => x.ReturnAmount).HasPrecision(18, 2).IsRequired();
+        entity.Property(x => x.NetAmount).HasPrecision(18, 2).IsRequired();
+        entity.Property(x => x.CommissionRateSnapshot).HasPrecision(5, 2).IsRequired();
+        entity.Property(x => x.CommissionAmount).HasPrecision(18, 2).IsRequired();
+        entity.Property(x => x.Status).HasConversion<int>().IsRequired();
+        entity.HasIndex(x => x.OrderId).IsUnique();
+        entity.HasIndex(x => new { x.WarehouseId, x.CreatedAt });
+        entity.HasOne(x => x.Order).WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(x => x.Warehouse).WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+    }
 }

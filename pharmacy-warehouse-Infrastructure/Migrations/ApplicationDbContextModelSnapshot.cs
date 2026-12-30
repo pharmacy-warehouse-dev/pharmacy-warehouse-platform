@@ -309,6 +309,67 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.CommissionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("CommissionAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("CommissionRateSnapshot")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("NetAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("OrderAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("ReturnAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique();
+
+                    b.HasIndex("WarehouseId", "CreatedAt");
+
+                    b.ToTable("CommissionRecords", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CommissionRecords_Amounts", "\"OrderAmount\" >= 0 AND \"DiscountAmount\" >= 0 AND \"ReturnAmount\" >= 0 AND \"NetAmount\" >= 0 AND \"CommissionAmount\" >= 0");
+
+                            t.HasCheckConstraint("CK_CommissionRecords_Rate", "\"CommissionRateSnapshot\" >= 0 AND \"CommissionRateSnapshot\" <= 100");
+
+                            t.HasCheckConstraint("CK_CommissionRecords_Status", "\"Status\" IN (1, 2)");
+                        });
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.ConnectionEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1032,6 +1093,112 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.ToTable("RefreshTokens");
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.ReturnRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PharmacyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RespondedByWarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ResponseDueAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("PharmacyId", "CreatedAt");
+
+                    b.HasIndex("WarehouseId", "Status");
+
+                    b.ToTable("ReturnRequests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ReturnRequests_Status", "\"Status\" IN (1, 2, 3, 4)");
+
+                            t.HasCheckConstraint("CK_ReturnRequests_TotalAmount", "\"TotalAmount\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.ReturnRequestItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("LineTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("OrderItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ReturnRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderItemId");
+
+                    b.HasIndex("ReturnRequestId", "OrderItemId")
+                        .IsUnique();
+
+                    b.ToTable("ReturnRequestItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ReturnRequestItems_Prices", "\"UnitPrice\" >= 0 AND \"LineTotal\" >= 0");
+
+                            t.HasCheckConstraint("CK_ReturnRequestItems_Quantity", "\"Quantity\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.SupportMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1581,6 +1748,54 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehouseRating", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DeliverySpeed")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PharmacyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Price")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("QuantityAccuracy")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique();
+
+                    b.HasIndex("PharmacyId");
+
+                    b.HasIndex("WarehouseId", "CreatedAt");
+
+                    b.ToTable("WarehouseRatings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WarehouseRatings_Stars", "\"DeliverySpeed\" BETWEEN 1 AND 5 AND \"QuantityAccuracy\" BETWEEN 1 AND 5 AND \"Price\" BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehouseServiceArea", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2094,6 +2309,25 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Navigation("WarehouseItem");
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.CommissionRecord", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Order", "Order")
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Warehouse");
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.ConnectionEvent", b =>
                 {
                     b.HasOne("pharmacy_warehouse_Domain.Models.WarehouseConnection", "WarehouseConnection")
@@ -2280,6 +2514,59 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.ReturnRequest", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.PharmacyBranch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Order", "Order")
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Pharmacy", "Pharmacy")
+                        .WithMany()
+                        .HasForeignKey("PharmacyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Pharmacy");
+
+                    b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.ReturnRequestItem", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.OrderItem", "OrderItem")
+                        .WithMany()
+                        .HasForeignKey("OrderItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.ReturnRequest", "ReturnRequest")
+                        .WithMany("Items")
+                        .HasForeignKey("ReturnRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("OrderItem");
+
+                    b.Navigation("ReturnRequest");
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.SupportMessage", b =>
                 {
                     b.HasOne("pharmacy_warehouse_Domain.Models.User", "SenderUser")
@@ -2393,6 +2680,33 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                     b.Navigation("Warehouse");
                 });
 
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehouseRating", b =>
+                {
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Order", "Order")
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Pharmacy", "Pharmacy")
+                        .WithMany()
+                        .HasForeignKey("PharmacyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("pharmacy_warehouse_Domain.Models.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Pharmacy");
+
+                    b.Navigation("Warehouse");
+                });
+
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.WarehouseServiceArea", b =>
                 {
                     b.HasOne("pharmacy_warehouse_Domain.Models.User", "ReviewedByAdmin")
@@ -2495,6 +2809,11 @@ namespace pharmacy_warehouse_Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("pharmacy_warehouse_Domain.Models.PrescriptionResponse", b =>
+                {
+                    b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("pharmacy_warehouse_Domain.Models.ReturnRequest", b =>
                 {
                     b.Navigation("Items");
                 });
