@@ -235,18 +235,11 @@ namespace Pharmacy_Warehouse_Application.Services
             var termDiscount = covering.Pricing!
                 .GetDiscountPercentage(paymentTerm)!.Value;
 
-<<<<<<< HEAD
-            // Effective discount: item discount plus the warehouse
-            // payment-term discount, capped at 100%.
+
             var effectiveDiscount = Math.Min(
                 100m, termDiscount);
-=======
-            // Effective discount: the warehouse payment-term (tier)
-            // discount only. The item discount is not summed with it
-            // and does not change the price.
-            var effectiveDiscount = termDiscount;
->>>>>>> origin/Pharmacy-phase
-
+ 
+  
             var netPrice = Math.Round(
                 item.ListPrice * (1 - effectiveDiscount / 100m), 2);
 
