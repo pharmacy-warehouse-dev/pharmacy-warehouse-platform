@@ -123,6 +123,7 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddScoped<IPharmacyBranchEmployeeService, PharmacyBranchEmployeeService>();
             builder.Services.AddScoped<IPharmacyWarehouseService, PharmacyWarehouseService>();
             builder.Services.AddScoped<IPharmacyCartService, PharmacyCartService>();
+            builder.Services.AddScoped<IShortageImportService, ShortageImportService>();
             builder.Services.AddScoped<IPharmacyOrderService, PharmacyOrderService>();
             builder.Services.AddScoped<IWarehouseOrderService, WarehouseOrderService>();
             builder.Services.AddScoped<IAdminOrderService, AdminOrderService>();
