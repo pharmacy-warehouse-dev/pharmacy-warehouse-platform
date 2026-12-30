@@ -59,6 +59,9 @@ public sealed class ApplicationDbContext
     public DbSet<WarehousePricing> WarehousePricings => Set<WarehousePricing>();
     public DbSet<Cart> Carts => Set<Cart>();
     public DbSet<CartItem> CartItems => Set<CartItem>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<OrderStatusHistory> OrderStatusHistories => Set<OrderStatusHistory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -88,6 +91,9 @@ public sealed class ApplicationDbContext
         ConfigureWarehousePricing(modelBuilder);
         ConfigureCart(modelBuilder);
         ConfigureCartItem(modelBuilder);
+        ConfigureOrder(modelBuilder);
+        ConfigureOrderItem(modelBuilder);
+        ConfigureOrderStatusHistory(modelBuilder);
 
     }
 
@@ -929,6 +935,128 @@ public sealed class ApplicationDbContext
             .HasForeignKey(x => x.WarehouseItemId)
             .OnDelete(DeleteBehavior.Restrict);
     }
+
+    private static void ConfigureOrder(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasSequence<long>("OrderNumberSequence")
+            .StartsAt(1)
+            .IncrementsBy(1);
+
+        var entity = modelBuilder.Entity<Order>();
+
+        entity.ToTable("Orders", table =>
+        {
+            table.HasCheckConstraint("CK_Orders_Status", "\"Status\" IN (1, 2, 3, 4, 5, 6, 7)");
+            table.HasCheckConstraint("CK_Orders_PaymentTerm", "\"PaymentTerm\" IN (1, 2, 3, 4, 5)");
+            table.HasCheckConstraint("CK_Orders_Totals", "\"Subtotal\" >= 0 AND \"DiscountTotal\" >= 0 AND \"Total\" >= 0");
+            table.HasCheckConstraint("CK_Orders_MinOrderAmountSnapshot", "\"MinOrderAmountSnapshot\" >= 0");
+        });
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.Sequence)
+            .HasDefaultValueSql("nextval('\"OrderNumberSequence\"')")
+            .ValueGeneratedOnAdd();
+        entity.Ignore(x => x.OrderNumber);
+        entity.Property(x => x.PharmacyId).IsRequired();
+        entity.Property(x => x.BranchId).IsRequired(false);
+        entity.Property(x => x.WarehouseId).IsRequired();
+        entity.Property(x => x.Status).HasConversion<int>().IsRequired();
+        entity.Property(x => x.PaymentTerm).HasConversion<int>().IsRequired();
+        entity.Property(x => x.Subtotal).HasPrecision(18, 2).IsRequired();
+        entity.Property(x => x.DiscountTotal).HasPrecision(18, 2).IsRequired();
+        entity.Property(x => x.Total).HasPrecision(18, 2).IsRequired();
+        entity.Property(x => x.MinOrderAmountSnapshot).HasPrecision(18, 2).IsRequired();
+        entity.Property(x => x.HasPendingModification).IsRequired();
+        entity.Property(x => x.RejectionReason).HasMaxLength(1000).IsRequired(false);
+        entity.Property(x => x.PlacedAt).IsRequired();
+        entity.Property(x => x.AcceptedAt).IsRequired(false);
+        entity.Property(x => x.CompletedAt).IsRequired(false);
+        entity.Property(x => x.CreatedAt).IsRequired();
+        entity.Property(x => x.UpdatedAt).IsRequired();
+
+        entity.HasIndex(x => x.Sequence).IsUnique();
+        entity.HasIndex(x => new { x.PharmacyId, x.CreatedAt });
+        entity.HasIndex(x => new { x.WarehouseId, x.Status });
+        entity.HasIndex(x => x.BranchId);
+        entity.HasIndex(x => x.Status);
+
+        entity.HasOne(x => x.Pharmacy)
+            .WithMany()
+            .HasForeignKey(x => x.PharmacyId)
+            .OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(x => x.Branch)
+            .WithMany()
+            .HasForeignKey(x => x.BranchId)
+            .OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(x => x.Warehouse)
+            .WithMany()
+            .HasForeignKey(x => x.WarehouseId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void ConfigureOrderItem(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<OrderItem>();
+
+        entity.ToTable("OrderItems", table =>
+        {
+            table.HasCheckConstraint("CK_OrderItems_Quantity", "\"Quantity\" > 0");
+            table.HasCheckConstraint("CK_OrderItems_ProposedQuantity", "\"ProposedQuantity\" IS NULL OR \"ProposedQuantity\" > 0");
+            table.HasCheckConstraint("CK_OrderItems_Prices", "\"ListUnitPrice\" >= 0 AND \"NetUnitPrice\" >= 0 AND \"LineTotal\" >= 0");
+            table.HasCheckConstraint("CK_OrderItems_DiscountPercentage", "\"DiscountPercentage\" >= 0 AND \"DiscountPercentage\" <= 100");
+        });
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.OrderId).IsRequired();
+        entity.Property(x => x.WarehouseItemId).IsRequired();
+        entity.Property(x => x.BarcodeSnapshot).HasMaxLength(64).IsRequired();
+        entity.Property(x => x.NameArSnapshot).HasMaxLength(300).IsRequired();
+        entity.Property(x => x.NameEnSnapshot).HasMaxLength(300).IsRequired(false);
+        entity.Property(x => x.Quantity).IsRequired();
+        entity.Property(x => x.ProposedQuantity).IsRequired(false);
+        entity.Property(x => x.ListUnitPrice).HasPrecision(18, 2).IsRequired();
+        entity.Property(x => x.DiscountPercentage).HasPrecision(5, 2).IsRequired();
+        entity.Property(x => x.NetUnitPrice).HasPrecision(18, 2).IsRequired();
+        entity.Property(x => x.LineTotal).HasPrecision(18, 2).IsRequired();
+        entity.Property(x => x.CreatedAt).IsRequired();
+        entity.Property(x => x.UpdatedAt).IsRequired();
+
+        entity.HasIndex(x => new { x.OrderId, x.WarehouseItemId }).IsUnique();
+        entity.HasIndex(x => x.WarehouseItemId);
+
+        entity.HasOne(x => x.Order)
+            .WithMany(x => x.Items)
+            .HasForeignKey(x => x.OrderId)
+            .OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(x => x.WarehouseItem)
+            .WithMany()
+            .HasForeignKey(x => x.WarehouseItemId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void ConfigureOrderStatusHistory(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<OrderStatusHistory>();
+
+        entity.ToTable("OrderStatusHistories", table =>
+        {
+            table.HasCheckConstraint("CK_OrderStatusHistories_FromStatus", "\"FromStatus\" IS NULL OR \"FromStatus\" IN (1, 2, 3, 4, 5, 6, 7)");
+            table.HasCheckConstraint("CK_OrderStatusHistories_ToStatus", "\"ToStatus\" IN (1, 2, 3, 4, 5, 6, 7)");
+        });
+        entity.HasKey(x => x.Id);
+        entity.Property(x => x.Id).ValueGeneratedNever();
+        entity.Property(x => x.OrderId).IsRequired();
+        entity.Property(x => x.FromStatus).HasConversion<int>().IsRequired(false);
+        entity.Property(x => x.ToStatus).HasConversion<int>().IsRequired();
+        entity.Property(x => x.ChangedByUserId).IsRequired();
+        entity.Property(x => x.Note).HasMaxLength(1000).IsRequired(false);
+        entity.Property(x => x.CreatedAt).IsRequired();
+
+        entity.HasIndex(x => new { x.OrderId, x.CreatedAt });
+
+        entity.HasOne(x => x.Order)
+            .WithMany()
+            .HasForeignKey(x => x.OrderId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
 }
-
-
