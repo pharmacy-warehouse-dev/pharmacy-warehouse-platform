@@ -13,6 +13,7 @@ namespace pharmacy_warehouse_platform.Controllers
     [ApiController]
     [Authorize(Roles = nameof(UserType.Pharmacy))]
     [Route("api/pharmacy")]
+    [Tags("Pharmacy - Returns, Ratings and Reports")]
     public sealed class PharmacyAfterOrderController : ControllerBase
     {
         private readonly IReturnService _returns;

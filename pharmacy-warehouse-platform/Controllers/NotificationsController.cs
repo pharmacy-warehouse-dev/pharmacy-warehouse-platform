@@ -11,6 +11,7 @@ namespace pharmacy_warehouse_platform.Controllers
     [ApiController]
     [Authorize]
     [Route("api/notifications")]
+    [Tags("Notifications - All Accounts")]
     public sealed class NotificationsController : ControllerBase
     {
         private readonly INotificationService _service;

@@ -12,6 +12,7 @@ namespace pharmacy_warehouse_platform.Controllers;
 [Route("api/support/tickets")]
 [Produces("application/json")]
 [Authorize(Roles = nameof(UserType.Pharmacy) + "," + nameof(UserType.Warehouse) + "," + nameof(UserType.Admin))]
+[Tags("Support Tickets - Pharmacy, Warehouse and Platform Admin")]
 public sealed class SupportTicketsController : ControllerBase
 {
     private readonly ISupportTicketService _ticketService;

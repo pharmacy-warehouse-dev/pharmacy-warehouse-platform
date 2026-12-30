@@ -13,6 +13,7 @@ namespace pharmacy_warehouse_platform.Controllers
     [ApiController]
     [Authorize(Roles = nameof(UserType.Pharmacy))]
     [Route("api/pharmacy")]
+    [Tags("Pharmacy - Drug Search and Offers")]
     public sealed class PharmacySearchController : ControllerBase
     {
         private readonly IPharmacySearchService _searchService;

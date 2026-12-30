@@ -22,6 +22,7 @@ public sealed class PharmacyOrdersController : ControllerBase
         _orderService = orderService;
     }
 
+    [Tags("Pharmacy Admin - Orders Confirmation")]
     [HttpPost]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(ApiResponse<CreateOrdersResultDto>), StatusCodes.Status201Created)]
@@ -40,6 +41,7 @@ public sealed class PharmacyOrdersController : ControllerBase
     }
 
 
+    [Tags("Pharmacy - Orders Tracking and Receipt")]
     [HttpGet]
     [ProducesResponseType(typeof(ApiResponse<PagedResponse<OrderSummaryDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]

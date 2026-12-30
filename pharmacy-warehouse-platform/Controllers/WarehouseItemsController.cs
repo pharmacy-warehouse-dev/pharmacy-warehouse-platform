@@ -15,6 +15,7 @@ namespace pharmacy_warehouse_platform.Controllers
     [ApiController]
     [Authorize(Roles = nameof(UserType.Warehouse))]
     [Route("api/warehouse/items")]
+    [Tags("Warehouse Admin - Items Management")]
     public sealed class WarehouseItemsController : ControllerBase
     {
         private readonly IWarehousePortalService _portalService;

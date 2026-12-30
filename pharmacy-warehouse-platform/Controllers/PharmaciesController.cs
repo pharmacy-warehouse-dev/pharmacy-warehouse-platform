@@ -30,6 +30,7 @@ public sealed class PharmaciesController : ControllerBase
         _warehouseService = warehouseService;
     }
 
+    [Tags("Pharmacy - Patient Requests and Covering Warehouses")]
     [HttpGet("requests")]
     [ProducesResponseType(typeof(ApiResponse<PharmacyRequestPageDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -43,6 +44,7 @@ public sealed class PharmaciesController : ControllerBase
         return ToActionResult(await _prescriptionRequestService.GetIncomingAsync(query, cancellationToken));
     }
 
+    [Tags("Pharmacy - Patient Requests and Covering Warehouses")]
     [HttpGet("requests/{id:guid}")]
     [ProducesResponseType(typeof(ApiResponse<PharmacyRequestDetailsDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
@@ -54,6 +56,7 @@ public sealed class PharmaciesController : ControllerBase
         return ToActionResult(await _prescriptionRequestService.GetDetailsAsync(id, cancellationToken));
     }
 
+    [Tags("Pharmacy - Patient Requests and Covering Warehouses")]
     [HttpPost("requests/{id:guid}/offers")]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(ApiResponse<OfferDto>), StatusCodes.Status201Created)]
@@ -69,6 +72,7 @@ public sealed class PharmaciesController : ControllerBase
         return ToActionResult(await _prescriptionRequestService.CreateOfferAsync(id, offer, cancellationToken));
     }
 
+    [Tags("Pharmacy - Patient Requests and Covering Warehouses")]
     [HttpPut("offers/{id:guid}")]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(ApiResponse<OfferDto>), StatusCodes.Status200OK)]
@@ -85,6 +89,7 @@ public sealed class PharmaciesController : ControllerBase
         return ToActionResult(await _prescriptionRequestService.UpdateOfferAsync(id, offer, cancellationToken));
     }
 
+    [Tags("Pharmacy - Patient Requests and Covering Warehouses")]
     [HttpGet("warehouses")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<PharmacyWarehouseDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -95,6 +100,7 @@ public sealed class PharmaciesController : ControllerBase
         return ToActionResult(await _warehouseService.GetCoveringWarehousesAsync(cancellationToken));
     }
 
+    [Tags("Pharmacy Admin - Branches and Employees")]
     [HttpPost("branches")]
     [Authorize(Roles = nameof(MemberRole.PharmacyAdmin))]
     [Consumes("application/json")]
@@ -111,6 +117,7 @@ public sealed class PharmaciesController : ControllerBase
         return ToActionResult(await _branchService.CreateBranchAsync(branch, cancellationToken));
     }
 
+    [Tags("Pharmacy Admin - Branches and Employees")]
     [HttpGet("branches")]
     [Authorize(Roles = nameof(MemberRole.PharmacyAdmin))]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<PharmacyBranchDto>>), StatusCodes.Status200OK)]
@@ -121,6 +128,7 @@ public sealed class PharmaciesController : ControllerBase
         return ToActionResult(await _branchService.GetBranchesAsync(cancellationToken));
     }
 
+    [Tags("Pharmacy Admin - Branches and Employees")]
     [HttpPut("branches/{id:guid}")]
     [Authorize(Roles = nameof(MemberRole.PharmacyAdmin))]
     [Consumes("application/json")]
@@ -138,6 +146,7 @@ public sealed class PharmaciesController : ControllerBase
         return ToActionResult(await _branchService.UpdateBranchAsync(id, branch, cancellationToken));
     }
 
+    [Tags("Pharmacy Admin - Branches and Employees")]
     [HttpPost("branches/{id:guid}/deactivate")]
     [Authorize(Roles = nameof(MemberRole.PharmacyAdmin))]
     [Consumes("application/json")]
@@ -155,6 +164,7 @@ public sealed class PharmaciesController : ControllerBase
         return ToActionResult(await _branchService.DeactivateBranchAsync(id, request, cancellationToken));
     }
 
+    [Tags("Pharmacy Admin - Branches and Employees")]
     [HttpPost("branches/{id:guid}/employees")]
     [Authorize(Roles = nameof(MemberRole.PharmacyAdmin))]
     [Consumes("application/json")]
@@ -172,6 +182,7 @@ public sealed class PharmaciesController : ControllerBase
         return ToActionResult(await _employeeService.CreateEmployeeAsync(id, request, cancellationToken));
     }
 
+    [Tags("Pharmacy Admin - Branches and Employees")]
     [HttpGet("branches/{id:guid}/employees")]
     [Authorize(Roles = nameof(MemberRole.PharmacyAdmin))]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<PharmacyEmployeeDto>>), StatusCodes.Status200OK)]
@@ -183,6 +194,7 @@ public sealed class PharmaciesController : ControllerBase
         return ToActionResult(await _employeeService.GetEmployeesAsync(id, cancellationToken));
     }
 
+    [Tags("Pharmacy Admin - Branches and Employees")]
     [HttpPost("employees/{id:guid}/deactivate")]
     [Authorize(Roles = nameof(MemberRole.PharmacyAdmin))]
     [Consumes("application/json")]

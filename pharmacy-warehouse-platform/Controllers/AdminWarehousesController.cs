@@ -16,6 +16,7 @@ namespace pharmacy_warehouse_platform.Controllers
     [Route("api/admin/warehouses")]
     [Produces("application/json")]
     [Authorize(Roles = nameof(UserType.Admin))]
+    [Tags("Platform Admin - Warehouse Accounts Management")]
     public sealed class AdminWarehousesController : ControllerBase
     {
         private readonly IAdminWarehouseService _warehouses;

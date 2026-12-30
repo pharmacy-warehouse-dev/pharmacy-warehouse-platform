@@ -12,6 +12,7 @@ namespace pharmacy_warehouse_platform.Controllers;
 [Route("api/admin/orders")]
 [Produces("application/json")]
 [Authorize(Roles = nameof(UserType.Admin))]
+[Tags("Platform Admin - Orders Oversight")]
 public sealed class AdminOrdersController : ControllerBase
 {
     private readonly IAdminOrderService _orderService;

@@ -13,6 +13,7 @@ namespace pharmacy_warehouse_platform.Controllers
     [ApiController]
     [Authorize(Roles = nameof(UserType.Warehouse))]
     [Route("api/warehouse/pricing-tiers")]
+    [Tags("Warehouse Admin - Pricing Tiers")]
     public sealed class WarehousePricingController : ControllerBase
     {
         private readonly IWarehousePricingService _pricingService;

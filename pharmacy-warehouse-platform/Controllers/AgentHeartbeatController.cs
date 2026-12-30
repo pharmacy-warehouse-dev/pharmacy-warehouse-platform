@@ -9,6 +9,7 @@ namespace pharmacy_warehouse_platform.Controllers
     [ApiController]
     [Authorize]
     [Route("api/agent")]
+    [Tags("Warehouse Agent - Heartbeat")]
     public sealed class AgentHeartbeatController
        : ControllerBase
     {

@@ -12,6 +12,7 @@ namespace pharmacy_warehouse_platform.Controllers
     [ApiController]
     [Authorize]
     [Route("api/agent/catalogue")]
+    [Tags("Warehouse Agent - Catalogue Sync")]
     public sealed class AgentCatalogueController : ControllerBase
     {
         private readonly IAgentCatalogueSyncService _catalogueSyncService;

@@ -15,6 +15,7 @@ namespace pharmacy_warehouse_platform.Controllers
     [ApiController]
     [Authorize(Roles = nameof(UserType.Admin))]
     [Route("api/admin/drugs")]
+    [Tags("Platform Admin - Drug Catalogue Management")]
     public sealed class AdminDrugsController : ControllerBase
     {
         private readonly IAdminDrugService _drugService;

@@ -14,6 +14,7 @@ namespace pharmacy_warehouse_platform.Controllers
     [ApiController]
     [Authorize(Roles = nameof(UserType.Warehouse))]
     [Route("api/warehouse")]
+    [Tags("Warehouse Admin - Returns, Ratings, Commission and Reports")]
     public sealed class WarehouseAfterOrderController : ControllerBase
     {
         private readonly IReturnService _returns;

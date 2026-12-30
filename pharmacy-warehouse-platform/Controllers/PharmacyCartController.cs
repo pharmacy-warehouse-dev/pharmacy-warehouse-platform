@@ -12,6 +12,7 @@ namespace pharmacy_warehouse_platform.Controllers;
 [Produces("application/json")]
 [Authorize(Roles = nameof(UserType.Pharmacy))]
 [Authorize(Roles = nameof(MemberRole.PharmacyAdmin) + "," + nameof(MemberRole.BranchEmployee))]
+[Tags("Pharmacy - Cart and Distribution")]
 public sealed class PharmacyCartController : ControllerBase
 {
     private readonly IPharmacyCartService _cartService;

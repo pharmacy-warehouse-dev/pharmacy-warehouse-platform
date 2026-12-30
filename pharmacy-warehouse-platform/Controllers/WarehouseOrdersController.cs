@@ -12,6 +12,7 @@ namespace pharmacy_warehouse_platform.Controllers;
 [Route("api/warehouse/orders")]
 [Produces("application/json")]
 [Authorize(Roles = nameof(UserType.Warehouse))]
+[Tags("Warehouse Admin - Orders Management")]
 public sealed class WarehouseOrdersController : ControllerBase
 {
     private readonly IWarehouseOrderService _orderService;

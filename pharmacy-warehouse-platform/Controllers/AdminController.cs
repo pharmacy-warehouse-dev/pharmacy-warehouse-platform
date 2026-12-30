@@ -23,6 +23,7 @@ public sealed class AdminController : ControllerBase
         _pharmacyBranchService = pharmacyBranchService;
     }
 
+    [Tags("Platform Admin - Dashboard and Audit Logs")]
     [HttpGet("summary")]
     [ProducesResponseType(typeof(ApiResponse<AdminSummaryDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -33,6 +34,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Dashboard and Audit Logs")]
     [HttpGet("audit-logs")]
     [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
     [ProducesResponseType(typeof(ApiResponse<PagedResponse<AuditLogItemDto>>), StatusCodes.Status200OK)]
@@ -48,6 +50,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Admin Accounts Management")]
     [HttpGet("admins")]
     [ProducesResponseType(typeof(ApiResponse<PagedResponse<AdminAccountDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
@@ -62,6 +65,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Admin Accounts Management")]
     [HttpGet("admins/{id:guid}")]
     [ProducesResponseType(typeof(ApiResponse<AdminAccountDetailsDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -73,6 +77,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Admin Accounts Management")]
     [HttpPost("admins")]
     [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
     [Consumes("application/json")]
@@ -90,6 +95,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Admin Accounts Management")]
     [HttpPost("admins/{id:guid}/approve")]
     [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
     [ProducesResponseType(typeof(ApiResponse<AdminAccountDetailsDto>), StatusCodes.Status200OK)]
@@ -103,6 +109,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Admin Accounts Management")]
     [HttpPost("admins/{id:guid}/reject")]
     [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
     [Consumes("application/json")]
@@ -121,6 +128,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Admin Accounts Management")]
     [HttpPut("admins/{id:guid}/role")]
     [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
     [Consumes("application/json")]
@@ -139,6 +147,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Admin Accounts Management")]
     [HttpPost("admins/{id:guid}/deactivate")]
     [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
     [Consumes("application/json")]
@@ -157,6 +166,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Admin Accounts Management")]
     [HttpPost("admins/{id:guid}/reactivate")]
     [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
     [ProducesResponseType(typeof(ApiResponse<AdminAccountStatusDto>), StatusCodes.Status200OK)]
@@ -170,6 +180,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Pharmacy Accounts Management")]
     [HttpGet("pharmacies")]
     [ProducesResponseType(typeof(ApiResponse<PagedResponse<AdminPharmacyListItemDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
@@ -184,6 +195,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Pharmacy Accounts Management")]
     [HttpGet("pharmacies/{id:guid}")]
     [ProducesResponseType(typeof(ApiResponse<AdminPharmacyDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -195,6 +207,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Pharmacy Accounts Management")]
     [HttpPost("pharmacies/{id:guid}/approve")]
     [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
     [ProducesResponseType(typeof(ApiResponse<AdminPharmacyDetailDto>), StatusCodes.Status200OK)]
@@ -208,6 +221,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Pharmacy Accounts Management")]
     [HttpPost("pharmacies/{id:guid}/reject")]
     [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
     [Consumes("application/json")]
@@ -226,6 +240,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Pharmacy Accounts Management")]
     [HttpPost("pharmacies/{id:guid}/deactivate")]
     [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
     [Consumes("application/json")]
@@ -244,6 +259,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Pharmacy Accounts Management")]
     [HttpPost("pharmacies/{id:guid}/reactivate")]
     [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
     [ProducesResponseType(typeof(ApiResponse<AdminPharmacyStatusDto>), StatusCodes.Status200OK)]
@@ -257,6 +273,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Pharmacy Accounts Management")]
     [HttpPut("pharmacies/{id:guid}/credit-eligibility")]
     [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
     [Consumes("application/json")]
@@ -275,6 +292,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Pharmacy Branch Approvals")]
     [HttpGet("pharmacy-branches")]
     [ProducesResponseType(typeof(ApiResponse<PagedResponse<AdminPharmacyBranchListItemDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
@@ -289,6 +307,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Pharmacy Branch Approvals")]
     [HttpGet("pharmacy-branches/{id:guid}")]
     [ProducesResponseType(typeof(ApiResponse<AdminPharmacyBranchDetailsDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -300,6 +319,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Pharmacy Branch Approvals")]
     [HttpPost("pharmacy-branches/{id:guid}/approve")]
     [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
     [ProducesResponseType(typeof(ApiResponse<AdminPharmacyBranchDetailsDto>), StatusCodes.Status200OK)]
@@ -313,6 +333,7 @@ public sealed class AdminController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Tags("Platform Admin - Pharmacy Branch Approvals")]
     [HttpPost("pharmacy-branches/{id:guid}/reject")]
     [Authorize(Roles = nameof(AdminRole.SuperAdmin))]
     [Consumes("application/json")]

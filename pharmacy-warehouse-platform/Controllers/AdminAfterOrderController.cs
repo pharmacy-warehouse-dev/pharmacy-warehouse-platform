@@ -13,6 +13,7 @@ namespace pharmacy_warehouse_platform.Controllers
     [ApiController]
     [Authorize(Roles = nameof(UserType.Admin))]
     [Route("api/admin")]
+    [Tags("Platform Admin - Commission and Sales Reports")]
     public sealed class AdminAfterOrderController : ControllerBase
     {
         private readonly ICommissionService _commission;

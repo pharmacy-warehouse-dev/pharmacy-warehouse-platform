@@ -11,6 +11,7 @@ namespace pharmacy_warehouse_platform.Controllers;
 [Route("api/pharmacy/cart/import")]
 [Produces("application/json")]
 [Authorize(Roles = nameof(UserType.Pharmacy))]
+[Tags("Pharmacy - Shortage Sheet Import")]
 public sealed class PharmacyShortageImportController : ControllerBase
 {
     private readonly IShortageImportService _importService;
@@ -21,7 +22,6 @@ public sealed class PharmacyShortageImportController : ControllerBase
     }
 
     [HttpPost("excel")]
-    [Tags("PharmacyCart")]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(ApiResponse<ShortageImportResultDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
@@ -38,7 +38,6 @@ public sealed class PharmacyShortageImportController : ControllerBase
     }
 
     [HttpPost("confirm")]
-    [Tags("PharmacyCart")]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(ApiResponse<ConfirmShortageImportResultDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
