@@ -88,12 +88,15 @@ namespace Pharmacy_Warehouse_Application.Services
                 await _returns.AddNotificationAsync(Notification.CreateNotification(
                     order.WarehouseId, NotificationType.InApp,
                     $"New return request for order {order.OrderNumber}. Please respond within 48 hours."), token);
-
+                // ExecuteInTransactionAsync only commits/rollbacks; it
+                // does not call SaveChanges, so flush explicitly.
+                await _unitOfWork.SaveChangesAsync(token);
                 return ServiceResult<ReturnDto>.Success(ToDto(request, order), "Return request created.", 201);
-            }, result => result.Succeeded, ct);
+             }, result => result.Succeeded, ct);
         }
 
-        public async Task<ServiceResult<PagedResponse<ReturnDto>>> ListForPharmacyAsync(ReturnListQuery query, CancellationToken ct = default)
+
+         public async Task<ServiceResult<PagedResponse<ReturnDto>>> ListForPharmacyAsync(ReturnListQuery query, CancellationToken ct = default)
         {
             var accessResult = await _pharmacyAccess.GetCurrentAsync(requireOperating: false, ct);
             if (!accessResult.Succeeded)
@@ -140,6 +143,9 @@ namespace Pharmacy_Warehouse_Application.Services
                     request.PharmacyId, NotificationType.InApp,
                     $"Your return request for order {request.Order.OrderNumber} was approved."), token);
 
+
+
+               await _unitOfWork.SaveChangesAsync(ct);
                 return ServiceResult<ReturnDto>.Success(ToDto(request), "Return approved.");
             }, result => result.Succeeded, ct);
         }
@@ -164,6 +170,8 @@ namespace Pharmacy_Warehouse_Application.Services
                     request.PharmacyId, NotificationType.InApp,
                     $"Your return request for order {request.Order.OrderNumber} was rejected: {dto.Reason}"), token);
 
+
+                await _unitOfWork.SaveChangesAsync(ct);
                 return ServiceResult<ReturnDto>.Success(ToDto(request), "Return rejected.");
             }, result => result.Succeeded, ct);
         }
