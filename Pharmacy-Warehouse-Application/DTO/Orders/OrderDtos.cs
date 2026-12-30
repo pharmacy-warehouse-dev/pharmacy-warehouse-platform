@@ -107,3 +107,26 @@ public sealed class OrderStatusHistoryDto
     public string? Note { get; init; }
     public DateTime CreatedAt { get; init; }
 }
+
+public sealed class ModifyOrderQuantityRequestDto
+{
+    [Required]
+    [MinLength(1)]
+    public IReadOnlyList<ModifyOrderItemQuantityDto> Items { get; init; }
+}
+
+public sealed class ModifyOrderItemQuantityDto
+{
+    [Required]
+    public Guid OrderItemId { get; init; }
+
+    [Range(1, int.MaxValue)]
+    public int ProposedQuantity { get; init; }
+}
+
+public sealed class RejectOrderRequestDto
+{
+    [Required]
+    [StringLength(1000, MinimumLength = 1)]
+    public string Reason { get; init; }
+}
