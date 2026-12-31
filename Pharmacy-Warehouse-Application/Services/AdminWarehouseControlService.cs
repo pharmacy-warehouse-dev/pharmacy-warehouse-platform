@@ -47,9 +47,14 @@ namespace Pharmacy_Warehouse_Application.Services
                 return ServiceResult<WarehouseSettingsResponseDto>.Failure(
                     adminIdResult.Message, adminIdResult.StatusCode);
 
-            if (request is null)
+            if (request is null || request.SearchVisible is null
+                || request.CanReceiveOrders is null
+                || request.CreditPurchaseEnabled is null
+                || request.CommissionPercentage is null
+                || request.MinOrderAmount is null)
                 return ServiceResult<WarehouseSettingsResponseDto>.Failure(
-                    "Request is required.", 400);
+                    "SearchVisible, CanReceiveOrders, CreditPurchaseEnabled, CommissionPercentage and MinOrderAmount are required.",
+                    400);
 
             if (request.CommissionPercentage < 0
                 || request.CommissionPercentage > 100
@@ -67,7 +72,7 @@ namespace Pharmacy_Warehouse_Application.Services
             // A warehouse that is not approved yet cannot be made
             // visible in search or allowed to receive orders.
             if (warehouse.ApprovalStatus != ApprovalState.Approved
-                && (request.SearchVisible || request.CanReceiveOrders))
+                && (request.SearchVisible.Value || request.CanReceiveOrders.Value))
                 return ServiceResult<WarehouseSettingsResponseDto>.Failure(
                     "The warehouse must be approved before search visibility or order intake can be enabled.",
                     409);
@@ -83,27 +88,27 @@ namespace Pharmacy_Warehouse_Application.Services
             }
 
             Track(nameof(warehouse.SearchVisible),
-                warehouse.SearchVisible, request.SearchVisible);
+                warehouse.SearchVisible, request.SearchVisible.Value);
             Track(nameof(warehouse.CanReceiveOrders),
-                warehouse.CanReceiveOrders, request.CanReceiveOrders);
+                warehouse.CanReceiveOrders, request.CanReceiveOrders.Value);
             Track(nameof(warehouse.CreditPurchaseEnabled),
-                warehouse.CreditPurchaseEnabled, request.CreditPurchaseEnabled);
+                warehouse.CreditPurchaseEnabled, request.CreditPurchaseEnabled.Value);
             Track(nameof(warehouse.CommissionPercentage),
-                warehouse.CommissionPercentage, request.CommissionPercentage);
+                warehouse.CommissionPercentage, request.CommissionPercentage.Value);
             Track(nameof(warehouse.MinOrderAmount),
-                warehouse.MinOrderAmount, request.MinOrderAmount);
+                warehouse.MinOrderAmount, request.MinOrderAmount.Value);
 
-            if (request.SearchVisible) warehouse.EnableSearch();
+            if (request.SearchVisible.Value) warehouse.EnableSearch();
             else warehouse.DisableSearch();
 
-            if (request.CanReceiveOrders) warehouse.EnableOrderReceiving();
+            if (request.CanReceiveOrders.Value) warehouse.EnableOrderReceiving();
             else warehouse.DisableOrderReceiving();
 
-            if (request.CreditPurchaseEnabled) warehouse.EnableCreditPurchase();
+            if (request.CreditPurchaseEnabled.Value) warehouse.EnableCreditPurchase();
             else warehouse.DisableCreditPurchase();
 
-            warehouse.SetCommissionPercentage(request.CommissionPercentage);
-            warehouse.SetMinimumOrderAmount(request.MinOrderAmount);
+            warehouse.SetCommissionPercentage(request.CommissionPercentage.Value);
+            warehouse.SetMinimumOrderAmount(request.MinOrderAmount.Value);
 
             // One audit row per changed field: who, what, old -> new,
             // and when (the row's CreatedAt).
@@ -260,10 +265,12 @@ namespace Pharmacy_Warehouse_Application.Services
 
             var serviceArea = await _repository.GetCurrentServiceAreaAsync(
                 warehouseId, cancellationToken);
+
+            // Sprint contract: PUT draws a new polygon or edits the
+            // existing one, so no existing area means create it.
             if (serviceArea is null)
-                return ServiceResult<WarehouseServiceAreaDetailsDto>.Failure(
-                    "This warehouse has no service area yet. Use POST to create it.",
-                    404);
+                return await CreateServiceAreaAsync(
+                    principal, warehouseId, request, cancellationToken);
 
             if (!warehouse.IsActive)
                 return ServiceResult<WarehouseServiceAreaDetailsDto>.Failure(

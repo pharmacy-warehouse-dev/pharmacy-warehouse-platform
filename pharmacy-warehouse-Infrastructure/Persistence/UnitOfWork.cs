@@ -55,6 +55,19 @@ public sealed class UnitOfWork : ICancellableUnitOfWork
         {
             throw new DuplicatePrescriptionOfferException(exception);
         }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation,
+                ConstraintName: "IX_CartItems_CartId_WarehouseItemId"
+                    or "IX_Carts_BranchId"
+                    or "IX_Carts_PharmacyId_NoBranch"
+            })
+        {
+            // A concurrent cart write won the race; the caller
+            // answers 409 instead of a server error.
+            throw new ConcurrencyConflictException(exception);
+        }
     }
 
     public async Task ExecuteInTransactionAsync(

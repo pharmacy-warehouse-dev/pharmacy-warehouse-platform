@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using NetTopologySuite.Geometries;
+using pharmacy_warehouse_Domain.Enums.agentenum;
 using pharmacy_warehouse_Domain.Enums.UserEnums;
 using pharmacy_warehouse_Domain.Models;
 
@@ -12,6 +14,7 @@ public static class DatabaseSeeder
 {
     private const string SeedReviewerEmail = "seed.reviewer@example.test";
     private const string SeedPatientEmail = "patient.test@example.com";
+    private const string SeedWarehouseEmail = "warehouse1@example.com";
 
     private static readonly SeedAdmin[] DemoAdmins =
     [
@@ -120,7 +123,8 @@ public static class DatabaseSeeder
         bool seedDemoPharmacies,
         string? demoPharmacyPassword,
         string? demoPatientPassword,
-        string? demoAdminPassword = null)
+        string? demoAdminPassword = null,
+        string? demoWarehousePassword = null)
     {
         var roleManager = services.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
         var userManager = services.GetRequiredService<UserManager<User>>();
@@ -152,6 +156,18 @@ public static class DatabaseSeeder
         else
         {
             await SeedDemoPharmaciesAsync(userManager, dbContext, demoPharmacyPassword);
+        }
+
+        if (string.IsNullOrWhiteSpace(demoWarehousePassword))
+        {
+            services.GetRequiredService<ILoggerFactory>()
+                .CreateLogger(nameof(DatabaseSeeder))
+                .LogWarning(
+                    "Demo warehouse was not seeded. Set SeedData:WarehousePassword to a development-only password to enable it.");
+        }
+        else
+        {
+            await SeedDemoWarehouseAsync(userManager, dbContext, demoWarehousePassword);
         }
 
         if (string.IsNullOrWhiteSpace(demoPatientPassword))
@@ -372,6 +388,143 @@ public static class DatabaseSeeder
             EnsureSucceeded(result, $"creating demo pharmacy '{seed.Email}'");
         }
     }
+    // Development-only demo warehouse covering Nasr City, with items
+    // and pricing, so the pharmacy search, cart, and order flow can
+    // be tested right after startup. Idempotent: existing rows are
+    // kept, missing rows are added, and the connection heartbeat is
+    // refreshed on every startup. The heartbeat monitor marks the
+    // warehouse offline after 150 seconds without a heartbeat, so
+    // restart the API to bring the demo warehouse back online.
+    private static async Task SeedDemoWarehouseAsync(
+        UserManager<User> userManager,
+        ApplicationDbContext dbContext,
+        string password)
+    {
+        var existingUser = await userManager.FindByEmailAsync(SeedWarehouseEmail);
+        Warehouse warehouse;
+        if (existingUser is null)
+        {
+            var reviewer = await dbContext.Admins
+                .Where(admin => admin.IsActiveUser && admin.ApprovalStatus == ApprovalState.Approved)
+                .OrderBy(admin => admin.CreatedAt)
+                .FirstOrDefaultAsync();
+
+            if (reviewer is null)
+            {
+                reviewer = new Admin(SeedReviewerEmail, "+201000000099", "Seed", "Reviewer", AdminRole.SupportAdmin);
+                reviewer.ApproveRegistration();
+                reviewer.Activate();
+
+                var reviewerResult = await userManager.CreateAsync(reviewer);
+                EnsureSucceeded(reviewerResult, $"creating seed reviewer '{SeedReviewerEmail}'");
+            }
+
+            warehouse = Warehouse.CreateWarehouse(
+                SeedWarehouseEmail,
+                "+201000000051",
+                "Demo",
+                "Warehouse",
+                "Nasr City Demo Warehouse",
+                "https://example.test/licenses/demo-warehouse.png",
+                "Cairo",
+                "Demo Warehouse Street 1, Nasr City",
+                "+201000000061",
+                "+201000000071",
+                reviewer.Id);
+            warehouse.SetMinimumOrderAmount(500m);
+            warehouse.SetCommissionPercentage(5m);
+            warehouse.EnableCreditPurchase();
+
+            var createResult = await userManager.CreateAsync(warehouse, password);
+            EnsureSucceeded(createResult, $"creating demo warehouse '{SeedWarehouseEmail}'");
+        }
+        else if (existingUser is Warehouse existingWarehouse)
+        {
+            warehouse = existingWarehouse;
+        }
+        else
+        {
+            throw new InvalidOperationException(
+                $"Cannot seed warehouse '{SeedWarehouseEmail}' because that email belongs to another account type.");
+        }
+
+        var reviewerId = warehouse.ReviewedByAdminId ?? warehouse.CreatedByAdminId ?? Guid.Empty;
+
+        if (!await dbContext.WarehouseServiceAreas.AnyAsync(area => area.WarehouseId == warehouse.Id))
+        {
+            // Box around Nasr City covering the demo pharmacies there.
+            var polygon = new Polygon(new LinearRing(
+            [
+                new Coordinate(31.20, 29.95),
+                new Coordinate(31.50, 29.95),
+                new Coordinate(31.50, 30.20),
+                new Coordinate(31.20, 30.20),
+                new Coordinate(31.20, 29.95)
+            ]))
+            {
+                SRID = 4326
+            };
+
+            var serviceArea = new WarehouseServiceArea(Guid.NewGuid(), warehouse.Id, polygon);
+            serviceArea.Approve(warehouse, reviewerId);
+            dbContext.WarehouseServiceAreas.Add(serviceArea);
+        }
+
+        if (!await dbContext.WarehousePricings.AnyAsync(pricing => pricing.WarehouseId == warehouse.Id))
+        {
+            dbContext.WarehousePricings.Add(WarehousePricing.Create(
+                warehouse.Id,
+                cashTier: 10,
+                credit15DiscountPercentage: 8m,
+                credit30DiscountPercentage: 6m,
+                credit45DiscountPercentage: 4m,
+                credit60DiscountPercentage: 2m));
+        }
+
+        var demoItems = new (string Barcode, string NameAr, string NameEn, decimal Quantity, decimal ListPrice)[]
+        {
+            ("6221000000001", "بانادول اكسترا", "Panadol Extra", 500m, 100m),
+            ("6221000000002", "اوجمنتين 1 جم", "Augmentin 1g", 300m, 200m),
+            ("6221000000003", "كونكور 5 مجم", "Concor 5mg", 200m, 150m),
+            ("6221000000004", "فيتامين سي", "Vitamin C", 1000m, 50m),
+            ("6221000000005", "انسولين", "Insulin", 100m, 300m)
+        };
+
+        var existingBarcodes = await dbContext.WarehouseItems
+            .Where(item => item.WarehouseId == warehouse.Id)
+            .Select(item => item.Barcode)
+            .ToListAsync();
+
+        foreach (var demoItem in demoItems)
+        {
+            if (existingBarcodes.Contains(demoItem.Barcode))
+                continue;
+
+            dbContext.WarehouseItems.Add(WarehouseItem.CreateFromSync(
+                warehouse.Id,
+                demoItem.Barcode,
+                demoItem.NameAr,
+                demoItem.Quantity,
+                demoItem.ListPrice,
+                discountPercentage: 0m,
+                nameEn: demoItem.NameEn,
+                unitName: "Box",
+                expiryDate: DateOnly.FromDateTime(DateTime.UtcNow.AddYears(2))));
+        }
+
+        var connection = await dbContext.WarehouseConnections
+            .FirstOrDefaultAsync(item => item.WarehouseId == warehouse.Id);
+        if (connection is null)
+        {
+            connection = new WarehouseConnection(warehouse.Id, ConnectionMode.ReadWrite, "seed");
+            dbContext.WarehouseConnections.Add(connection);
+        }
+        connection.RecordHeartbeat(DateTimeOffset.UtcNow);
+        connection.RecordSync(DateTimeOffset.UtcNow);
+
+        await dbContext.SaveChangesAsync();
+    }
+
     public static async Task SeedRolesOnlyAsync(IServiceProvider services)
     {
         var roleManager =

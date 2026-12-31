@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Pharmacy_Warehouse_Application.DTO.shared;
 using Pharmacy_Warehouse_Application.DTO.warehouseitemdtos;
 using Pharmacy_Warehouse_Application.Interfaces.admin_warehouse;
+using Pharmacy_Warehouse_Application.Services;
 using pharmacy_warehouse_Domain.Enums.UserEnums;
 
 namespace pharmacy_warehouse_platform.Controllers
@@ -14,6 +15,7 @@ namespace pharmacy_warehouse_platform.Controllers
     [ApiController]
     [Authorize(Roles = nameof(UserType.Warehouse))]
     [Route("api/warehouse/items")]
+    [Tags("Warehouse Admin - Items Management")]
     public sealed class WarehouseItemsController : ControllerBase
     {
         private readonly IWarehousePortalService _portalService;
@@ -93,3 +95,4 @@ namespace pharmacy_warehouse_platform.Controllers
         }
     }
 }
+

@@ -589,6 +589,41 @@ public sealed class AdminService : IAdminService
 
     public Task<ServiceResult<AdminPharmacyStatusDto>> ReactivatePharmacyAsync(Guid id, CancellationToken cancellationToken = default) => SetPharmacyActiveStatusAsync(id, null, false, cancellationToken);
 
+    public async Task<ServiceResult<AdminPharmacyDetailDto>> SetPharmacyCreditEligibilityAsync(Guid id, UpdateCreditEligibilityDto request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (_currentUser.UserId is not Guid adminId || adminId == Guid.Empty)
+            return ServiceResult<AdminPharmacyDetailDto>.Failure("Authentication is required.", StatusCodes.Status401Unauthorized);
+
+        if (request.CreditEligible is not bool creditEligible)
+        {
+            var errors = new Dictionary<string, string[]> { ["creditEligible"] = ["Credit eligibility is required."] };
+            return ServiceResult<AdminPharmacyDetailDto>.Failure("Validation failed.", StatusCodes.Status400BadRequest, errors);
+        }
+
+        var pharmacy = await _pharmacies.GetByIdAsync(id, cancellationToken);
+        if (pharmacy is null)
+            return ServiceResult<AdminPharmacyDetailDto>.Failure("Pharmacy was not found.", StatusCodes.Status404NotFound);
+
+        if (pharmacy.CreditEligible != creditEligible)
+        {
+            try
+            {
+                var previousStatus = pharmacy.CreditEligible ? "CreditEligible" : "NotCreditEligible";
+                pharmacy.SetCreditEligibility(creditEligible);
+                await RecordAuditAsync(adminId, "PharmacyCreditEligibilityChanged", "Pharmacy", pharmacy.Id, previousStatus, creditEligible ? "CreditEligible" : "NotCreditEligible", null, cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            catch (ConcurrencyConflictException)
+            {
+                return ServiceResult<AdminPharmacyDetailDto>.Failure("The pharmacy was changed by another admin. Refresh the details and try again.", StatusCodes.Status409Conflict);
+            }
+        }
+
+        return ServiceResult<AdminPharmacyDetailDto>.Success(MapPharmacyDetails(pharmacy), "Pharmacy credit eligibility updated successfully.");
+    }
+
     private async Task<ServiceResult<AdminPharmacyStatusDto>> SetPharmacyActiveStatusAsync(Guid id, string? deactivationReason, bool deactivate, CancellationToken cancellationToken)
     {
         if (_currentUser.UserId is not Guid adminId || adminId == Guid.Empty)
@@ -758,6 +793,7 @@ public sealed class AdminService : IAdminService
             Location = new GeoPointDto { Latitude = pharmacy.LocationPin.Y, Longitude = pharmacy.LocationPin.X },
             RejectionReason = pharmacy.RejectionReason,
             IsActive = pharmacy.IsActive,
+            CreditEligible = pharmacy.CreditEligible,
             ReviewedByAdminId = pharmacy.ReviewedByAdminId,
             ReviewedAt = pharmacy.ReviewedAt,
             DeactivationReason = pharmacy.DeactivationReason

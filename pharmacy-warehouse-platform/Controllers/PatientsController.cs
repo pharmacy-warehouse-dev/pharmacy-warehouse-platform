@@ -16,6 +16,7 @@ namespace pharmacy_warehouse_platform.Controllers
     [Route("api/[controller]")]
     [Produces("application/json")]
     [Authorize(Roles = nameof(UserType.Patient))]
+    [Tags("Patient - Prescription Requests")]
     public sealed class PatientsController : ControllerBase
     {
         private readonly IAuthService _authService;

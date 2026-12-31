@@ -16,6 +16,7 @@ namespace pharmacy_warehouse_platform.Controllers
     [ApiController]
     [Route("api/auth")]
     [Produces("application/json")]
+    [Tags("Authentication - All Accounts")]
     public sealed class AuthController : ControllerBase
     {
         private readonly IAuthService _authService;

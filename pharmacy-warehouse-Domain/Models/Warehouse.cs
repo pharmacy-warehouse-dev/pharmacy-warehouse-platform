@@ -35,8 +35,8 @@ namespace pharmacy_warehouse_Domain.Models
                 whatsappPhone);
 
             IsActive = false;
-            SearchVisible = true;
-            CanReceiveOrders = true;
+            SearchVisible = false;
+            CanReceiveOrders = false;
             CreditPurchaseEnabled = false;
         }
 
@@ -54,9 +54,9 @@ namespace pharmacy_warehouse_Domain.Models
 
         public bool IsActive { get; private set; }
 
-        public bool SearchVisible { get; private set; } = true;
+        public bool SearchVisible { get; private set; }
 
-        public bool CanReceiveOrders { get; private set; } = true;
+        public bool CanReceiveOrders { get; private set; }
 
         public bool CreditPurchaseEnabled { get; private set; }
 
@@ -127,6 +127,8 @@ namespace pharmacy_warehouse_Domain.Models
             ApproveRegistration();
 
             IsActive = true;
+            SearchVisible = true;
+            CanReceiveOrders = true;
             CreatedByAdminId = adminId;
             ReviewedByAdminId = adminId;
             RejectionReason = null;
@@ -140,6 +142,8 @@ namespace pharmacy_warehouse_Domain.Models
              ApproveRegistration();
 
             IsActive = true;
+            SearchVisible = true;
+            CanReceiveOrders = true;
             ReviewedByAdminId = adminId;
             RejectionReason = null;
             UpdatedAt = DateTime.UtcNow;
@@ -161,6 +165,8 @@ namespace pharmacy_warehouse_Domain.Models
             RejectRegistration();
 
             IsActive = false;
+            SearchVisible = false;
+            CanReceiveOrders = false;
             ReviewedByAdminId = adminId;
             RejectionReason = reason.Trim();
             UpdatedAt = DateTime.UtcNow;
@@ -183,8 +189,8 @@ namespace pharmacy_warehouse_Domain.Models
 
             ResubmitRegistration(isActiveUser: true);
             IsActive = false;
-            SearchVisible = true;
-            CanReceiveOrders = true;
+            SearchVisible = false;
+            CanReceiveOrders = false;
             ReviewedByAdminId = null;
             RejectionReason = null;
             DeactivationReason = null;

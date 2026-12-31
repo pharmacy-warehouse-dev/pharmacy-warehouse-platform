@@ -8,9 +8,9 @@ namespace pharmacy_warehouse_platform.Controllers;
 
 [ApiController]
 [Route("api/prescription-requests")]
-[Tags("Images")]
 [Produces("application/json")]
 [Authorize(Roles = nameof(UserType.Patient) + "," + nameof(UserType.Pharmacy))]
+[Tags("Patient - Prescription Images")]
 public sealed class PrescriptionRequestImagesController : ControllerBase
 {
     private readonly IPrescriptionRequestImageService _imageService;

@@ -11,6 +11,8 @@ using Pharmacy_Warehouse_Application.Interfaces.Authentication;
 using Pharmacy_Warehouse_Application.Interfaces.currentuser;
 using Pharmacy_Warehouse_Application.Interfaces.imagestorage;
 using Pharmacy_Warehouse_Application.Interfaces.notification;
+using Pharmacy_Warehouse_Application.Interfaces.orders;
+using Pharmacy_Warehouse_Application.Interfaces.support;
 using Pharmacy_Warehouse_Application.Interfaces.Persistence;
 using Pharmacy_Warehouse_Application.Interfaces.pharmacy;
 using Pharmacy_Warehouse_Application.Interfaces.prescription;
@@ -27,6 +29,8 @@ using pharmacy_warehouse_platform.Swagger;
 using pharmacy_warehouse_platform.Services;
 using pharmacy_warehouse_platform.Middleware;
 using Pharmacy_Warehouse_Application.Interfaces.admin_warehouse;
+using Pharmacy_Warehouse_Application.Interfaces.warehouse;
+using Pharmacy_Warehouse_Application.Interfaces.returns;
 
 namespace pharmacy_warehouse_platform
 {
@@ -118,6 +122,14 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddScoped<IPharmacyAccessService, PharmacyAccessService>();
             builder.Services.AddScoped<IPharmacyBranchService, PharmacyBranchService>();
             builder.Services.AddScoped<IPharmacyBranchEmployeeService, PharmacyBranchEmployeeService>();
+            builder.Services.AddScoped<IPharmacyWarehouseService, PharmacyWarehouseService>();
+            builder.Services.AddScoped<IPharmacyCartService, PharmacyCartService>();
+            builder.Services.AddScoped<IShortageImportService, ShortageImportService>();
+            builder.Services.AddScoped<IPharmacyOrderService, PharmacyOrderService>();
+            builder.Services.AddScoped<IWarehouseOrderService, WarehouseOrderService>();
+            builder.Services.AddScoped<IAdminOrderService, AdminOrderService>();
+            builder.Services.AddScoped<ISupportTicketService, SupportTicketService>();
+            builder.Services.AddScoped<IAdminSupportTicketService, AdminSupportTicketService>();
             builder.Services.AddScoped<
                 IPrescriptionRequestExpirationService,
                 PrescriptionRequestExpirationService>();
@@ -147,17 +159,35 @@ namespace pharmacy_warehouse_platform
             builder.Services.AddScoped<IAdminWarehouseRepository, AdminWarehouseRepository>();
             builder.Services.AddScoped<IWarehouseConnectionRepo, WarehouseConnectionRepo>();
             builder.Services.AddHostedService<AgentHeartbeatMonitorWorker>();
+            if (builder.Environment.IsDevelopment()
+                && !string.IsNullOrWhiteSpace(builder.Configuration["SeedData:WarehousePassword"]))
+            {
+                builder.Services.AddHostedService<DemoWarehouseHeartbeatWorker>();
+            }
             builder.Services.AddHostedService<WhatsAppNotificationWorker>();
             builder.Services.AddHostedService<PrescriptionRequestExpirationWorker>();
+            builder.Services.AddHostedService<ReturnOverdueNotificationWorker>();
             builder.Services.AddScoped<IAdminDrugRepository, AdminDrugRepository>();
             builder.Services.AddScoped<IAdminDrugService, AdminDrugService>();
             builder.Services.AddScoped<IAgentCatalogueRepository, AgentCatalogueRepository>();
             builder.Services.AddScoped<IAgentCatalogueSyncService, AgentCatalogueSyncService>();
-            builder.Services.AddScoped<IAgentCatalogueRepository, AgentCatalogueRepository>();
-            builder.Services.AddScoped<IAgentCatalogueSyncService, AgentCatalogueSyncService>();
             builder.Services.AddScoped<IAdminWarehouseControlService, AdminWarehouseControlService>();
             builder.Services.AddScoped<IWarehousePortalService,WarehousePortalService>();
-            builder.Services.AddScoped<IWarehousePortalRepository, WarehousePortalRepository>();    
+            builder.Services.AddScoped<IWarehousePortalRepository, WarehousePortalRepository>();   
+            builder.Services.AddScoped<IWarehousePricingService, WarehousePricingService>();
+            builder.Services.AddScoped<IWarehousePricingRepository, Warehousepricingrepository>();
+            builder.Services.AddScoped<IPharmacySearchService, PharmacySearchService>();
+            builder.Services.AddScoped<IPharmacySearchRepository, PharmacySearchRepository>();
+            builder.Services.AddScoped<ICoveringWarehouseService, CoveringWarehouseService>();
+            builder.Services.AddScoped<ICommissionService,CommissionService>();
+            builder.Services.AddScoped<IRatingService,RatingService>();
+            builder.Services.AddScoped<IReportService,ReportService>();
+            builder.Services.AddScoped<IReturnService,ReturnService>();
+            builder.Services.AddScoped<IReturnRepository, ReturnsRepo>();
+            builder.Services.AddScoped<IReportRepository,ReportRepository>();
+            builder.Services.AddScoped<IRatingRepository, Ratingrepository>();
+            builder.Services.AddScoped<ICommissionRepository, commissionRepository>();
+
 
             var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>();
 
@@ -264,7 +294,9 @@ namespace pharmacy_warehouse_platform
                         demoPatientPassword:
                             builder.Configuration["SeedData:PatientPassword"],
                         demoAdminPassword:
-                            builder.Configuration["SeedData:AdminPassword"]);
+                            builder.Configuration["SeedData:AdminPassword"],
+                        demoWarehousePassword:
+                            builder.Configuration["SeedData:WarehousePassword"]);
                 }
             }
 

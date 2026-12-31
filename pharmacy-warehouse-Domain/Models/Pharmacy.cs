@@ -70,6 +70,8 @@ namespace pharmacy_warehouse_Domain.Models
 
         public bool IsActive { get; private set; }
 
+        public bool CreditEligible { get; private set; }
+
         public ICollection<PharmacyBranch> BranchLocations { get; private set; }
             = new List<PharmacyBranch>();
 
@@ -198,6 +200,12 @@ namespace pharmacy_warehouse_Domain.Models
             IsActive = false;
             DeactivationReason = reason.Trim();
             ConcurrencyStamp = Guid.NewGuid().ToString();
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        public void SetCreditEligibility(bool creditEligible)
+        {
+            CreditEligible = creditEligible;
             UpdatedAt = DateTime.UtcNow;
         }
 
